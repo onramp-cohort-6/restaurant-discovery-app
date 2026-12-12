@@ -39,32 +39,33 @@ This file is the team's shared memory. Every developer updates it in the same PR
 
 Update your row in every PR. Status: Planned, In progress, Done, Waiting (with the reason) or Descoped.
 
-| Area               | Feature                                                                                   | Owner | Milestone | Status               | PR  |
-| ------------------ | ----------------------------------------------------------------------------------------- | ----- | --------- | -------------------- | --- |
-| Foundation         | Team CLAUDE.md                                                                            | Dev 1 | M0        | In progress          | —   |
-| Foundation         | Schema: tenancy cleanup, catalogue, claims, reviews, AI tables                            | Dev 1 | M0        | In progress          | —   |
-| Foundation         | Schema: imports                                                                           | Dev 1 | M1        | Waiting (instructor) | —   |
-| Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims | Dev 1 | M0        | Planned              | —   |
-| Foundation         | Tenant scoping: Prisma extension, request and role guards                                 | Dev 2 | M0        | Planned              | —   |
-| Foundation         | AI client, embedding queue, `vectorSearch()`                                              | Dev 3 | M0        | Planned              | —   |
-| Foundation         | Docker with pgvector, CI                                                                  | Dev 3 | M0        | Planned              | —   |
-| Discovery          | Import job (our own generated file)                                                       | Dev 1 | M1        | Waiting (instructor) | —   |
-| Discovery          | Browse and filter, keyword search, public pages                                           | Dev 1 | M1        | Planned              | —   |
-| Discovery          | Branch and restaurant pages                                                               | Dev 1 | M1        | Planned              | —   |
-| Discovery          | AI search: embed-branch job, quota, refinement                                            | Dev 1 | M2        | Planned              | —   |
-| Discovery          | Sign-up, profile and settings                                                             | Dev 1 | M2        | Planned              | —   |
-| Discovery          | Favourites and For You                                                                    | Dev 1 | M3        | Planned              | —   |
-| Discovery          | Import logs page (admin)                                                                  | Dev 1 | M3        | Waiting (instructor) | —   |
-| Reviews and AI     | Write, edit and delete reviews; ratings; scores                                           | Dev 2 | M1        | Planned              | —   |
-| Reviews and AI     | Review summaries; AI-picked tags (proposed)                                               | Dev 2 | M2        | Planned              | —   |
-| Reviews and AI     | Report and moderation                                                                     | Dev 2 | M2        | Planned              | —   |
-| Reviews and AI     | Reviews inbox and replies                                                                 | Dev 2 | M2        | Planned              | —   |
-| Reviews and AI     | Review analysis, suggested replies, insights                                              | Dev 2 | M3        | Planned              | —   |
-| Reviews and AI     | Analytics page and owner dashboard                                                        | Dev 2 | M3        | Planned              | —   |
-| Business and admin | Claims and the admin claims queue                                                         | Dev 3 | M1        | Planned              | —   |
-| Business and admin | Owner portal: settings, branches, staff                                                   | Dev 3 | M2        | Planned              | —   |
-| Business and admin | Admin restaurants and users                                                               | Dev 3 | M3        | Planned              | —   |
-| Business and admin | Row-level security (schema PR 7) and isolation tests                                      | Dev 3 | M3        | Planned              | —   |
+| Area               | Feature                                                                                        | Owner | Milestone | Status               | PR  |
+| ------------------ | ---------------------------------------------------------------------------------------------- | ----- | --------- | -------------------- | --- |
+| Foundation         | Team CLAUDE.md                                                                                 | Dev 1 | M0        | Done                 | #2  |
+| Foundation         | Schema: tenancy cleanup (remove the kit's Organization feature, platform roles, `suspendedAt`) | Dev 1 | M0        | In progress          | —   |
+| Foundation         | Schema: catalogue, claims, reviews, AI tables                                                  | Dev 1 | M0        | In progress          | —   |
+| Foundation         | Schema: imports                                                                                | Dev 1 | M1        | Waiting (instructor) | —   |
+| Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | Planned              | —   |
+| Foundation         | Tenant scoping: Prisma extension, request and role guards                                      | Dev 2 | M0        | Planned              | —   |
+| Foundation         | AI client, embedding queue, `vectorSearch()`                                                   | Dev 3 | M0        | Planned              | —   |
+| Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | Planned              | —   |
+| Discovery          | Import job (our own generated file)                                                            | Dev 1 | M1        | Waiting (instructor) | —   |
+| Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Planned              | —   |
+| Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Planned              | —   |
+| Discovery          | AI search: embed-branch job, quota, refinement                                                 | Dev 1 | M2        | Planned              | —   |
+| Discovery          | Sign-up, profile and settings                                                                  | Dev 1 | M2        | Planned              | —   |
+| Discovery          | Favourites and For You                                                                         | Dev 1 | M3        | Planned              | —   |
+| Discovery          | Import logs page (admin)                                                                       | Dev 1 | M3        | Waiting (instructor) | —   |
+| Reviews and AI     | Write, edit and delete reviews; ratings; scores                                                | Dev 2 | M1        | Planned              | —   |
+| Reviews and AI     | Review summaries; AI-picked tags (proposed)                                                    | Dev 2 | M2        | Planned              | —   |
+| Reviews and AI     | Report and moderation                                                                          | Dev 2 | M2        | Planned              | —   |
+| Reviews and AI     | Reviews inbox and replies                                                                      | Dev 2 | M2        | Planned              | —   |
+| Reviews and AI     | Review analysis, suggested replies, insights                                                   | Dev 2 | M3        | Planned              | —   |
+| Reviews and AI     | Analytics page and owner dashboard                                                             | Dev 2 | M3        | Planned              | —   |
+| Business and admin | Claims and the admin claims queue                                                              | Dev 3 | M1        | Planned              | —   |
+| Business and admin | Owner portal: settings, branches, staff                                                        | Dev 3 | M2        | Planned              | —   |
+| Business and admin | Admin restaurants and users                                                                    | Dev 3 | M3        | Planned              | —   |
+| Business and admin | Row-level security (schema PR 7) and isolation tests                                           | Dev 3 | M3        | Planned              | —   |
 
 ## Open questions
 

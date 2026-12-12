@@ -1,0 +1,38 @@
+-- Hand-written data step (flagged in the PR): ORG_ADMIN is removed below, so
+-- existing org admins become members first; otherwise the enum change fails on
+-- databases that still hold the starter kit's seed data.
+UPDATE "User" SET "role" = 'MEMBER' WHERE "role" = 'ORG_ADMIN';
+
+-- AlterEnum
+BEGIN;
+CREATE TYPE "UserRole_new" AS ENUM ('SUPER_ADMIN', 'MEMBER');
+ALTER TABLE "public"."User" ALTER COLUMN "role" DROP DEFAULT;
+ALTER TABLE "User" ALTER COLUMN "role" TYPE "UserRole_new" USING ("role"::text::"UserRole_new");
+ALTER TYPE "UserRole" RENAME TO "UserRole_old";
+ALTER TYPE "UserRole_new" RENAME TO "UserRole";
+DROP TYPE "public"."UserRole_old";
+ALTER TABLE "User" ALTER COLUMN "role" SET DEFAULT 'MEMBER';
+COMMIT;
+
+-- DropForeignKey
+ALTER TABLE "Organization" DROP CONSTRAINT "Organization_approvedById_fkey";
+
+-- DropForeignKey
+ALTER TABLE "Organization" DROP CONSTRAINT "Organization_createdById_fkey";
+
+-- DropForeignKey
+ALTER TABLE "User" DROP CONSTRAINT "User_organizationId_fkey";
+
+-- DropIndex
+DROP INDEX "User_organizationId_idx";
+
+-- AlterTable
+ALTER TABLE "User" DROP COLUMN "organizationId",
+ADD COLUMN     "suspendedAt" TIMESTAMP(3);
+
+-- DropTable
+DROP TABLE "Organization";
+
+-- DropEnum
+DROP TYPE "OrganizationStatus";
+

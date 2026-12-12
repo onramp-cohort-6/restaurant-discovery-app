@@ -11,42 +11,29 @@ datasource db {
   schemas  = ["public", "private"]
 }
 
+// Platform role only. A user's role inside a restaurant (OWNER or MANAGER)
+// lives on their membership.
 enum UserRole {
-  SUPER_ADMIN // Manages all organizations (can also accept org registrations)
-  ORG_ADMIN // Manages a single organization (can also invite members to their org)
-  MEMBER
-
-  @@schema("public")
-}
-
-enum OrganizationStatus {
-  PENDING // Awaiting super admin approval
-  ACTIVE // Approved and operational
-  REJECTED // Denied by super admin
-  SUSPENDED
-  INACTIVE
+  SUPER_ADMIN // Portal admin: claims, moderation, users, restaurants
+  MEMBER // Everyone else: diners, owners and managers
 
   @@schema("public")
 }
 
 model User {
-  id             String   @id @default(uuid())
-  email          String   @unique
-  isConfirmed    Boolean  @default(false)
-  name           String
-  role           UserRole @default(MEMBER)
-  organizationId String? // null for SUPER_ADMIN users
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id          String    @id @default(uuid())
+  email       String    @unique
+  isConfirmed Boolean   @default(false)
+  name        String
+  role        UserRole  @default(MEMBER)
+  suspendedAt DateTime? // Set by an admin; a suspended user can't sign in or use a session
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
-  sessions              Session[]
-  magicLinks            MagicLink[]
-  profile               UserProfile?
-  organization          Organization?  @relation("OrganizationMembers", fields: [organizationId], references: [id], onDelete: SetNull)
-  createdOrganization   Organization?  @relation("OrganizationCreator")
-  approvedOrganizations Organization[] @relation("OrganizationApprover")
+  sessions   Session[]
+  magicLinks MagicLink[]
+  profile    UserProfile?
 
-  @@index([organizationId])
   @@schema("public")
 }
 
@@ -98,25 +85,4 @@ model MagicLink {
 
   @@index([userId])
   @@schema("private")
-}
-
-model Organization {
-  id           String             @id @default(uuid())
-  name         String
-  status       OrganizationStatus @default(PENDING)
-  description  String?            @db.Text
-  website      String?
-  createdById  String             @unique // User can only create one organization
-  approvedById String?
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
-  approvedAt   DateTime? // When super admin approved
-
-  createdBy  User   @relation("OrganizationCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  approvedBy User?  @relation("OrganizationApprover", fields: [approvedById], references: [id], onDelete: SetNull)
-  users      User[] @relation("OrganizationMembers")
-
-  @@index([approvedById])
-  @@index([status])
-  @@schema("public")
 }
