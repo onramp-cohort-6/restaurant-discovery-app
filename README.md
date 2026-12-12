@@ -16,15 +16,15 @@ A generic full-stack starter for bootcamp projects. Multi-tenant auth scaffoldin
 
 ## What's included
 
-| Layer       | Tech                                                               |
-| ----------- | ------------------------------------------------------------------ |
-| API         | NestJS 11, Zod validation, BullMQ                                  |
-| Web         | Next.js 16 (App Router), React 19, Tailwind v4, shadcn/ui, SWR     |
-| Database    | PostgreSQL 18 via Prisma                                           |
-| Queue       | Redis + BullMQ                                                     |
-| Email (dev) | Mailpit                                                            |
-| Build       | Turborepo                                                          |
-| AI guidance | Single [`AGENTS.md`](AGENTS.md) for Claude / Cursor / Codex / etc. |
+| Layer       | Tech                                                                      |
+| ----------- | ------------------------------------------------------------------------- |
+| API         | NestJS 11, Zod validation, BullMQ                                         |
+| Web         | Next.js 16 (App Router), React 19, Tailwind v4, shadcn/ui, SWR            |
+| Database    | PostgreSQL 18 via Prisma                                                  |
+| Queue       | Redis + BullMQ                                                            |
+| Email (dev) | Mailpit                                                                   |
+| Build       | Turborepo                                                                 |
+| AI guidance | Single [`CLAUDE.md`](CLAUDE.md) for Claude Code, kept current in every PR |
 
 Pre-built: cookie-based magic-link auth, multi-tenant organization model (`SUPER_ADMIN` / `ORG_ADMIN` / `MEMBER` roles), BullMQ-backed email sending.
 
@@ -83,7 +83,7 @@ There are no passwords. Request a link at <http://localhost:3000/login>, then op
 
 ## Working with AI assistants
 
-If you use Claude Code, Cursor, Codex, or another AI coding assistant: read [`AGENTS.md`](AGENTS.md) — it documents the conventions and rules every contributor (human or AI) should follow when working in this repo.
+The team works with Claude Code: read [`CLAUDE.md`](CLAUDE.md). It holds the project's scope, the feature status and the conventions every contributor (human or AI) follows in this repo, and every PR keeps it current. The reasons behind the database schema are in [`docs/schema-logic.md`](docs/schema-logic.md).
 
 The shadcn MCP server is pre-configured in `.mcp.json` if you want your AI assistant to add UI components directly.
 

@@ -1,0 +1,185 @@
+# Schema logic: why the tables look the way they do
+
+A plain-language companion to the schema doc (https://claude.ai/artifact/AvUueEi7DTWb3s8AU5YJWR). Every PR that changes the schema updates this file too (see `CLAUDE.md`). The doc says _what_ the 27 tables are; this file says _why_. Written 10 Dec 2026 and updated 11 Dec after the instructor's review: Restaurant is now the tenant, and a manager manages exactly one branch. The team approved the schema on 11 Dec.
+
+## The big idea
+
+The app is two things in one database:
+
+1. **A public catalogue.** Every restaurant, branch and review is visible to diners, claimed or not. Most listings are never claimed.
+2. **Private business areas.** Each restaurant's staff, insights and AI data are visible only to that restaurant.
+
+**The tenant is the `Restaurant` itself.** Every restaurant is a tenant from the moment it is imported, and every row of its data carries `restaurantId` from the start. Claiming a restaurant doesn't create anything new for its data: it just gives the restaurant an owner (an OWNER membership) and sets `Restaurant.claimedAt`.
+
+## Three kinds of tables
+
+| Kind                 | `restaurantId`                        | Tables                                                                                                                                       | Why                                                                                                                                        |
+| -------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Global               | none                                  | User, UserProfile, Session, MagicLink, UserCuisine, Cuisine, Area, Tag, Claim, ClaimDocument, ReviewReport, Favourite, ImportRun, ImportItem | They belong to a person, to the platform or to admins, not to a restaurant. Claim and ImportItem point to a restaurant but aren't its data |
+| Tenant data, public  | required, set when the row is created | Branch, OpeningHours, BranchPhoto, BranchTag, Review, ReviewReply, ReviewSummary, BranchEmbedding                                            | Diners read all of it; the restaurant's staff write it once it's claimed                                                                   |
+| Tenant data, private | required, set when the row is created | Membership, ReviewEmbedding, ReviewMention, BranchInsight                                                                                    | Only the restaurant's staff may read it, so it sits behind row-level security                                                              |
+
+`Restaurant` itself is the tenant. Every `restaurantId` is a real foreign key to it, and it never changes after the row is created.
+
+In the Tables tab: blue header = public tenant data, orange header = private tenant data, plain = global.
+
+## Identity and tenancy
+
+| Table                  | What it is                                                                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `User`                 | The account: email, name, platform role (SUPER_ADMIN or MEMBER), suspended or not. Everyone has one: diners, owners, managers, admins |
+| `UserProfile`          | Optional personal details (phone, address, bio). From the starter kit                                                                 |
+| `Session`, `MagicLink` | Login, from the kit. In the `private` Postgres schema                                                                                 |
+| `Membership`           | A person's **job** at one restaurant: OWNER, or MANAGER of exactly one branch (`branchId`)                                            |
+| `UserCuisine`          | The 3 cuisines a diner picks at sign-up; "For You" starts from them                                                                   |
+
+**Account vs job.** `User` is the passport, `Membership` is the employee badge. Maria has both. Sara the diner has only the account. Owners and managers are still diners too: they browse and review other restaurants.
+
+Rules and where they're enforced:
+
+| Rule                                                    | Enforced by                                                                              |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| One owner per restaurant, no co-owners                  | Partial unique index: one OWNER membership per restaurant                                |
+| One restaurant per owner                                | Partial unique index: one OWNER membership per user                                      |
+| A manager works for one restaurant only                 | Service check: one membership per user                                                   |
+| A manager manages exactly one branch; an owner has none | CHECK on `Membership`: MANAGER ⇒ `branchId` set, OWNER ⇒ `branchId` null                 |
+| A manager's branch belongs to their restaurant          | Composite foreign key: `(branchId, restaurantId)` must match a branch of that restaurant |
+
+## Catalogue
+
+| Table                    | What it is                                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `Restaurant`             | The brand and the tenant: name, logo, description, one cuisine, `claimedAt`. Managed by the owner                        |
+| `Branch`                 | One location: address, map link, area, phone, price per person, rating. This is what diners search, favourite and review |
+| `Cuisine`, `Area`, `Tag` | Shared lookup lists                                                                                                      |
+| `OpeningHours`           | One row per opening period                                                                                               |
+| `BranchPhoto`            | Photo files, with display order                                                                                          |
+| `BranchTag`              | Ambiance tags on a branch, with where each came from                                                                     |
+
+Why it's built this way:
+
+- **Restaurant and Branch are separate** because the requirements split them: restaurant-level settings belong to the owner, while hours, photos and replies happen per branch, and managers work per branch. Search results are branches ("gets 8 branches").
+- **`claimedAt` marks a claimed restaurant.** Imports skip claimed restaurants (the owner's edits win), and the review-analysis and insight jobs run only for claimed ones.
+- **Search fields sit on Branch**: area, price and rating. Cuisine comes from its restaurant.
+- **No coordinates (decided 11 Dec).** Branch stores `mapUrl`, a link that opens the location in a maps app. "Near downtown" means "in the Downtown area", so `areaId` is required: one Area per district. The import reads the district from the source's address; the LLM is only a fallback for free-text addresses, and owners pick the area from a list.
+- **Cuisine is required, with an "Other" cuisine.** The import maps source cuisine names to the fixed list: a mapping in code first, then the LLM for names it doesn't know, limited to the list's slugs. Anything still unmatched becomes Other.
+- **Small column rules:** `ratingAvg` is rounded to 1 decimal place; `dayOfWeek` 0 = Sunday, as in JavaScript; a review body is at most 2,000 characters; author columns are `SetNull` when an account is deleted (deletion itself comes later).
+- **Opening hours are rows, not a JSON blob**, so SQL can answer "open now". Times are minutes after midnight in Beirut's timezone (`Asia/Beirut`, the launch city); `closesAt` above 1440 means it closes after midnight.
+- **Tags remember their source** (IMPORT, OWNER, AI, ADMIN). The owner or a manager adds tags in the branch editor once the claim is approved; the claim form itself has no tags (decided 11 Dec). `active = false` means the owner removed the tag, so a later import or AI run can't bring it back.
+- **`ratingAvg` and `ratingCount` are stored on Branch** so search can sort on them quickly. They're recalculated in SQL from visible reviews on every review write, never by adding or subtracting, so they can't drift.
+- **`externalSource` + `externalId` are unique** so a re-import updates the same row instead of creating duplicates.
+- **`archivedAt`** soft-deletes a closed branch without losing its reviews.
+
+## Claims
+
+| Table           | What it is                                                                                                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Claim`         | "I own this restaurant": points to the restaurant; business name, registration number, phone, status (PENDING, NEEDS_INFO, APPROVED, REJECTED). No tags: the owner adds them after approval |
+| `ClaimDocument` | Uploaded proof. Several per claim, so asking for more proof just adds a file                                                                                                                |
+
+- **Global, not tenant data:** the claimant isn't the restaurant's staff yet; admins decide.
+- **In the `private` Postgres schema:** registration documents are sensitive. Files are only served through an admin route.
+- **One open claim per account at a time:** a partial unique index.
+- **Approving a claim is one short transaction:** set `Restaurant.claimedAt` (only if it's still null, so two approvals can't both win), create the claimant's OWNER membership, and mark the claim APPROVED. The owner then adds ambiance tags in the branch editor. No data row changes: reviews, branches and the rest already carry `restaurantId`, so "past reviews become visible to the owner" happens on its own.
+
+## Reviews and social
+
+| Table          | What it is                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `Review`       | A diner review, or one imported from the source site (`source` = DINER or IMPORT; imported ones have `authorName` and no user) |
+| `ReviewReply`  | The owner's or manager's public reply. One per review                                                                          |
+| `ReviewReport` | Someone flags a review for admins. One report per person per review                                                            |
+| `Favourite`    | A diner's saved branches. One flat list                                                                                        |
+
+- **Overall `rating` is required;** Food, Service, Value and Quiet are optional. Imported reviews skip the breakdown.
+- **No "one review per branch" unique key:** a diner may review the same branch again after 7 days. That's a service check, not a database rule.
+- **Soft deletes:** the author deletes (`deletedAt`), an admin hides (`hiddenAt`, with who and why) and can unhide. Owners can only reply and report, never hide.
+- **One view, `VisibleReview`** (not deleted, not hidden), is what every reader uses: pages, averages, summaries, search, embeddings. A hidden review can't leak into AI output by accident.
+- **Replies are public tenant data:** diners read them, and only the restaurant's staff write them. A composite foreign key keeps a reply in the same restaurant as its review.
+- **"New reviews" on the owner dashboard** = reviews with no reply yet. No extra column.
+
+## AI
+
+| Table             | Visible to              | What it is                                                                                        |
+| ----------------- | ----------------------- | ------------------------------------------------------------------------------------------------- |
+| `ReviewSummary`   | Everyone                | The branch page card: headline, "Loved" and "Watch out" lists, from the newest 50 visible reviews |
+| `BranchEmbedding` | Everyone                | The vector behind diner AI search ("quiet Italian spot under $30")                                |
+| `ReviewEmbedding` | That restaurant's staff | Review vectors used to suggest replies                                                            |
+| `ReviewMention`   | That restaurant's staff | What each review praises or complains about (aspect + sentiment + detail)                         |
+| `BranchInsight`   | The owner               | Monthly praise and complaints per branch, counted from `ReviewMention`                            |
+
+- **Background jobs write every AI table; pages only read them.** That keeps pages fast and LLM costs predictable. Suggested replies are drafted on click and not stored.
+- **Embeddings come from OpenAI `text-embedding-3-small`** (decided 11 Dec): 1,536 numbers per vector, so the columns are `vector(1536)`. That fits pgvector's HNSW index, which handles up to 2,000 dimensions.
+- **`sourceHash`** lets a job skip regenerating when the input reviews haven't changed. **`model`** records which model produced the output.
+- **Branch vectors are public, review vectors are private,** because diner search covers every branch, claimed or not, while reply suggestions exist only for claimed restaurants.
+- **`BranchInsight`** = one row per branch per calendar month, refreshed nightly. Admins can't see it. Its `praise` and `complaints` are Json lists of `{aspect, count, example}` (decided 11 Dec): written once a month and only displayed.
+- **`ReviewMention.reviewCreatedAt`** is a copy of the review's date, so monthly counts don't need a join.
+
+## Imports
+
+| Table        | What it is                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| `ImportRun`  | One import run: source, status, counts (created, updated, skipped, failed), who started it |
+| `ImportItem` | One line per record touched, with the action taken and what changed                        |
+
+- **Every import is logged,** as the requirements ask, and the admin panel reads these tables.
+- **The owner's edits win:** once a restaurant is claimed, an import leaves it alone and logs `SKIPPED_CLAIMED`.
+
+## How tenants stay apart
+
+1. **Prisma extension:** adds `where restaurantId = …` to owner-portal queries and tenant jobs in one central place, not in each handler.
+2. **Row-level security (RLS) in Postgres** (decided 11 Dec: it's in the plan, as PR 7) on the private tenant tables (Membership, ReviewEmbedding, ReviewMention, BranchInsight). The app connects as a non-superuser role, so even raw SQL is filtered. Users can always read their own memberships, so a request can find its restaurant. Admins pass on `Membership` but never on the insight tables.
+3. **`vectorSearch()`:** the only way to run a vector search, and it refuses a call without a scope (public, or one restaurant).
+
+Plus two ways to keep the data itself consistent:
+
+- **`restaurantId` is set when a row is created and never changes.** The service copies it from the branch. Composite foreign keys on `(branchId, restaurantId)` and `(reviewId, restaurantId)` make the database refuse a row whose `restaurantId` doesn't match its branch or review. No trigger is needed.
+- **The membership is loaded on every request,** so a role change or a suspension applies at once.
+
+## Kept out of the database on purpose
+
+| Data                       | Lives in                                          |
+| -------------------------- | ------------------------------------------------- |
+| AI search quota (30 a day) | Redis counter                                     |
+| Search refinement state    | The browser                                       |
+| Suggested reply drafts     | Not stored; drafted on click                      |
+| Page views                 | Not tracked; analytics come from stored data only |
+
+## What Prisma can't express
+
+These go in hand-written migration SQL (made with `--create-only` and flagged in the PR): the pgvector extension and its HNSW indexes, `pg_trgm` keyword-search indexes, the `VisibleReview` view, the partial unique indexes (one owner per restaurant, one restaurant per owner, one open claim per user), CHECKs (ratings 1–5, opening minutes in range, a manager has a branch and an owner doesn't) and the RLS policies. The composite foreign keys are plain Prisma relations.
+
+## Questions the team may ask
+
+**Why is there no `Organization` table any more?**
+Each organization was always exactly one restaurant, so it only acted as a "this restaurant is claimed" pointer, and it forced a step that stamped `organizationId` onto every row at claim time. The instructor suggested making the restaurant the tenant (11 Dec). Now every row has its `restaurantId` from the start, claiming is one small transaction, and the confusing `Organization.createdById` is gone.
+
+**Why doesn't Restaurant have an `ownerId`, or Branch a `managerId`?**
+The owner is the OWNER membership of the restaurant, so an `ownerId` column would be a second copy that can drift. A manager's branch is stored on their membership (`Membership.branchId`), not on the branch: removing a manager is one deleted row, and a branch can still have more than one manager.
+
+**Why separate User and Membership? Isn't a manager just a user?**
+A manager _is_ a user; the membership is their job. Keeping the job separate means removing a manager is one deleted row (they keep their diner account, reviews and favourites), and the staff list is protected by RLS like other private tenant data. **The Final Project Guide also requires it:** "a `Membership` linking users to one or more tenants with a role". The starter kit put the role and `organizationId` straight on `User`; we moved them out.
+
+**The Guide says every semantic search must filter by tenant. Doesn't the public diner search break that?**
+Diner search has to compare branches of every restaurant, so it can't be locked to one. We decided on 11 Dec to keep it public. Branch vectors are built only from what the public branch page already shows, so no restaurant's private data can appear in another's results, which is the Guide's stated goal. Everything private (review vectors, mentions, insights) is always filtered by `restaurantId`, and review vectors alone meet the "embeddings scoped per tenant" must-have. We tell the instructor before the AI PR.
+
+**Why is `restaurantId` repeated on OpeningHours, BranchPhoto and the rest when Branch already has it?**
+The Guide asks for the tenant id on every tenant table, and both the Prisma filter and RLS check a column on the row itself. The composite foreign keys make sure the copy always matches the branch.
+
+## Coming from Mongo
+
+| Mongo habit                                          | Here                                                                                                   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Collection / document                                | Table / row                                                                                            |
+| Store another document's `_id`                       | Foreign key, and the database checks the row exists                                                    |
+| An array of ids inside a document (favourites, tags) | A join table: Favourite, BranchTag, UserCuisine                                                        |
+| Embed opening hours inside the branch document       | Separate rows, so SQL can filter "open now"                                                            |
+| Unique index                                         | Unique constraint (`@@unique`)                                                                         |
+| Filter `{ deleted: false }` in every query           | One view, `VisibleReview`                                                                              |
+| Remember to add `tenantId` to every query            | The Prisma extension adds `restaurantId`; RLS blocks private rows in the database even if code forgets |
+
+## Still open
+
+All 10 column choices were decided on 11 Dec. What's left is the data source. Reliable data to scrape is scarce, so the team is leaning towards seeding the data instead, and will ask the instructor. If the import feature is descoped, the Imports tables (`ImportRun`, `ImportItem`) and the import columns (`externalSource`, `externalId`, the IMPORT enum values) can go too. If it stays, the import can read a file we generate ourselves. The launch city is Beirut.
+
+Also not recorded yet: the LLM provider for review summaries, insights, turning search sentences into filters, and suggested replies. Embeddings are OpenAI; the Guide asks for the AI provider to be chosen and documented.

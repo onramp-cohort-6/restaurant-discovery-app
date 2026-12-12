@@ -45,7 +45,7 @@ proxy.ts            # Auth proxy (cookie checks + redirects)
 
 ## Conventions
 
-See [`../../AGENTS.md`](../../AGENTS.md) for the full set. Highlights:
+See [`../../CLAUDE.md`](../../CLAUDE.md) for the full set. Highlights:
 
 - Default to server components; opt in to `'use client'` only when needed.
 - All API types come from `@repo/contracts`.

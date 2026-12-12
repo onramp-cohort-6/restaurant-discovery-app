@@ -30,7 +30,7 @@ src/
 
 ## Conventions
 
-See [`../../AGENTS.md`](../../AGENTS.md) for the full set. Highlights:
+See [`../../CLAUDE.md`](../../CLAUDE.md) for the full set. Highlights:
 
 - One schema per file. Export both schema and inferred type.
 - No business logic — shape only.
