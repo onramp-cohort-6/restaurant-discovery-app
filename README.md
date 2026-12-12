@@ -26,7 +26,7 @@ A generic full-stack starter for bootcamp projects. Multi-tenant auth scaffoldin
 | Build       | Turborepo                                                                 |
 | AI guidance | Single [`CLAUDE.md`](CLAUDE.md) for Claude Code, kept current in every PR |
 
-Pre-built: cookie-based magic-link auth, multi-tenant organization model (`SUPER_ADMIN` / `ORG_ADMIN` / `MEMBER` roles), BullMQ-backed email sending.
+Pre-built: cookie-based magic-link auth, platform roles (`SUPER_ADMIN` / `MEMBER`), BullMQ-backed email sending. The tenant is a restaurant: see [`CLAUDE.md`](CLAUDE.md) and [`docs/schema-logic.md`](docs/schema-logic.md).
 
 ## Prerequisites
 
@@ -55,8 +55,7 @@ There are no passwords. Request a link at <http://localhost:3000/login>, then op
 | Role          | Email                          |
 | ------------- | ------------------------------ |
 | `SUPER_ADMIN` | `admin@bootcamp-starter.local` |
-| `ORG_ADMIN`   | `admin@techcorp.example.com`   |
-| `MEMBER`      | `member@techcorp.example.com`  |
+| `MEMBER`      | `member@example.com`           |
 
 ## Everyday commands
 

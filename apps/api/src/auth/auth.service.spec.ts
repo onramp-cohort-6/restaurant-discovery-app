@@ -24,7 +24,6 @@ describe('AuthService', () => {
     email: 'user@example.com',
     name: 'User',
     role: 'MEMBER',
-    organizationId: null,
     isConfirmed: true,
   };
   const magicLink = {
