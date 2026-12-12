@@ -1,0 +1,207 @@
+# CLAUDE.md
+
+Rules for Claude Code in this repo. The whole team uses Claude Code, so this file is the single source of project conventions. Read it before writing code.
+
+## What this repo is
+
+The Restaurant Discovery App: diners in Beirut browse restaurants, review them and search with AI; owners manage their restaurant, branches and staff; admins moderate. It is built on the bootcamp's Turborepo starter kit.
+
+- **Approved schema and architecture:** https://claude.ai/artifact/AvUueEi7DTWb3s8AU5YJWR (approved by the team on 11 Dec 2026). Don't change the data model without telling the team first.
+- **Why the schema looks the way it does:** [`docs/schema-logic.md`](docs/schema-logic.md). Read it before changing the schema, writing a query on tenant data, or answering a question about a table.
+- **Work split:** three areas (Discovery, Reviews and AI, Business and admin), as in the team's milestone plan.
+
+## Keeping this file current
+
+This file is the team's shared memory. Every developer updates it in the same PR as the code:
+
+- **Every PR that adds or changes a feature, page, endpoint, job, env var, command, convention or schema** updates this file: its row in "Feature status" (status and PR number), plus any rule or section the change affects.
+- **Schema changes also update [`docs/schema-logic.md`](docs/schema-logic.md)** in the same PR: the table, the rule and the reason.
+- **Keep entries short:** what exists and where, not how it works. The code holds the details.
+- **The code wins:** if this file contradicts the code, fix this file in your PR.
+- **Reviewers check it:** a PR that changes behaviour without updating this file isn't done.
+- **Claude:** before opening a PR, update the "Feature status" row, any section your change touches, and `docs/schema-logic.md` if the schema changed.
+
+## Project scope
+
+**Who uses it**
+
+- **Visitors** browse and filter listings without signing in.
+- **Diners** also get AI search, favourites, reviews and For You picks.
+- **Owners** run exactly one restaurant and all its branches: settings, branches, staff, replies, analytics and insights.
+- **Managers** work on exactly one branch of one restaurant: its hours, photos and details, and replies to its reviews.
+- **Admins** (SUPER_ADMIN) handle the claims queue, review moderation, users, restaurants and import logs. They never see owner insights.
+
+**Deferred, if time allows:** owners adding a restaurant that was never imported or seeded; moving reviews to a new owner when a restaurant is sold; revoking a claim.
+
+**Dates:** M0 foundation Dec 11–12, M1 Dec 13–16, M2 Dec 17–20, M3 Dec 21–22 (last feature merge), freeze Dec 23, rehearsal Dec 24, demo Dec 25.
+
+## Feature status
+
+Update your row in every PR. Status: Planned, In progress, Done, Waiting (with the reason) or Descoped.
+
+| Area               | Feature                                                                                   | Owner | Milestone | Status               | PR  |
+| ------------------ | ----------------------------------------------------------------------------------------- | ----- | --------- | -------------------- | --- |
+| Foundation         | Team CLAUDE.md                                                                            | Dev 1 | M0        | In progress          | —   |
+| Foundation         | Schema: tenancy cleanup, catalogue, claims, reviews, AI tables                            | Dev 1 | M0        | In progress          | —   |
+| Foundation         | Schema: imports                                                                           | Dev 1 | M1        | Waiting (instructor) | —   |
+| Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims | Dev 1 | M0        | Planned              | —   |
+| Foundation         | Tenant scoping: Prisma extension, request and role guards                                 | Dev 2 | M0        | Planned              | —   |
+| Foundation         | AI client, embedding queue, `vectorSearch()`                                              | Dev 3 | M0        | Planned              | —   |
+| Foundation         | Docker with pgvector, CI                                                                  | Dev 3 | M0        | Planned              | —   |
+| Discovery          | Import job (our own generated file)                                                       | Dev 1 | M1        | Waiting (instructor) | —   |
+| Discovery          | Browse and filter, keyword search, public pages                                           | Dev 1 | M1        | Planned              | —   |
+| Discovery          | Branch and restaurant pages                                                               | Dev 1 | M1        | Planned              | —   |
+| Discovery          | AI search: embed-branch job, quota, refinement                                            | Dev 1 | M2        | Planned              | —   |
+| Discovery          | Sign-up, profile and settings                                                             | Dev 1 | M2        | Planned              | —   |
+| Discovery          | Favourites and For You                                                                    | Dev 1 | M3        | Planned              | —   |
+| Discovery          | Import logs page (admin)                                                                  | Dev 1 | M3        | Waiting (instructor) | —   |
+| Reviews and AI     | Write, edit and delete reviews; ratings; scores                                           | Dev 2 | M1        | Planned              | —   |
+| Reviews and AI     | Review summaries; AI-picked tags (proposed)                                               | Dev 2 | M2        | Planned              | —   |
+| Reviews and AI     | Report and moderation                                                                     | Dev 2 | M2        | Planned              | —   |
+| Reviews and AI     | Reviews inbox and replies                                                                 | Dev 2 | M2        | Planned              | —   |
+| Reviews and AI     | Review analysis, suggested replies, insights                                              | Dev 2 | M3        | Planned              | —   |
+| Reviews and AI     | Analytics page and owner dashboard                                                        | Dev 2 | M3        | Planned              | —   |
+| Business and admin | Claims and the admin claims queue                                                         | Dev 3 | M1        | Planned              | —   |
+| Business and admin | Owner portal: settings, branches, staff                                                   | Dev 3 | M2        | Planned              | —   |
+| Business and admin | Admin restaurants and users                                                               | Dev 3 | M3        | Planned              | —   |
+| Business and admin | Row-level security (schema PR 7) and isolation tests                                      | Dev 3 | M3        | Planned              | —   |
+
+## Open questions
+
+Remove an item once it's answered, and record the answer where it belongs in this file.
+
+- **Instructor:** is seeded data acceptable instead of scraped listings, and does the import feature stay?
+- **LLM provider** for search filters, reasons, summaries, insights and suggested replies (embeddings are OpenAI).
+- **Instructor heads-up:** diner AI search reads public branch embeddings across restaurants (before Dec 17).
+- **Auth tests:** how the Guide's register, login, refresh and logout tests map onto the kit's magic-link sign-in.
+- **Unowned:** a rate limit on magic-link requests.
+
+## Stack
+
+- **`apps/api`** — NestJS 11 on port 3001
+- **`apps/web`** — Next.js 16 (App Router) + React 19 + Tailwind v4 + shadcn/ui on port 3000
+- **`packages/database`** — Prisma 7 + PostgreSQL 18 (pgvector), exported as `@repo/db`
+- **`packages/contracts`** — Zod schemas shared by api + web, exported as `@repo/contracts`
+- **AI** — OpenAI `text-embedding-3-small` for embeddings (`vector(1536)`); the chat model is still to be chosen
+- **Docker services** — Postgres :5433, Redis :6380, Mailpit :8025
+
+## Dev workflow
+
+```bash
+npm run setup        # first run: .env files, install, docker services, migrate, seed (safe to re-run)
+npm run dev          # web :3000, api :3001, mailpit :8025
+```
+
+## Conventions (read before editing)
+
+### Shared contracts — the most important rule
+
+Every request/response shape on the wire is a Zod schema in `packages/contracts/src/<resource>/`. Both the API and the web app import from `@repo/contracts`.
+
+**Never** define a DTO inline in `apps/api` or a request/response type in `apps/web`. If it's on the wire, it lives in contracts. This is the single most-violated rule and the source of most type-drift bugs.
+
+After changing contracts, run `npx tsc -p packages/contracts` to rebuild before downstream type-checking.
+
+### Multi-tenancy
+
+- **The tenant is a `Restaurant`:** one restaurant with all its branches. It exists from the moment it is imported or seeded; `Restaurant.claimedAt` is set when an admin approves an ownership claim.
+- **Tenant column: `restaurantId`,** required on every table of restaurant data, set when the row is created and never changed. Copy it from the parent branch or review; composite foreign keys on `(id, restaurantId)` reject a mismatch.
+- **Roles:** `User.role` is the platform role (SUPER_ADMIN or MEMBER). The role inside a restaurant is `Membership(userId, restaurantId, role, branchId)`: OWNER (no branch) or MANAGER (exactly one branch). A user holds at most one membership.
+- **Public vs private tenant data:** Branch, OpeningHours, BranchPhoto, BranchTag, Review, ReviewReply, ReviewSummary and BranchEmbedding are public; diners read them across restaurants. Membership, ReviewEmbedding, ReviewMention and BranchInsight are private to the restaurant's staff and sit behind row-level security. Admins never read the insight tables.
+- **Every owner-portal query and tenant job is scoped by `restaurantId`.** Even `findUnique` becomes `findFirst({ where: { id, restaurantId } })`. Once the tenant Prisma extension lands, scope through it instead of by hand in each handler.
+- **Managers** read and write only their own branch (`Membership.branchId`).
+- **Vector search** only through `vectorSearch()`, always with a scope: public (branch embeddings) or one restaurant (review embeddings).
+- **BullMQ jobs** carry `restaurantId` (and `branchId` where relevant) and apply the same scoping.
+
+Cross-tenant leakage is the #1 security bug in multi-tenant apps.
+
+### Data rules that are easy to get wrong
+
+- **Reviews are read through the `VisibleReview` view** (not deleted, not hidden): pages, averages, summaries, search and embeddings.
+- **`Branch.ratingAvg` and `ratingCount`** are recalculated in SQL from `VisibleReview`, in the same transaction as every review write, never by adding or subtracting. `ratingAvg` is rounded to 1 decimal place.
+- **Opening hours:** `dayOfWeek` 0 = Sunday (JavaScript's `getDay()`); `opensAt` and `closesAt` are minutes after midnight in `Asia/Beirut`; `closesAt` above 1440 means closing after midnight.
+- **No coordinates:** a branch has `mapUrl`; "near X" means the branch's `Area`.
+- **Review body:** required, at most 2,000 characters, checked in the Zod contract.
+- **AI output** (summaries, mentions, insights, embeddings) is written by background jobs and stored; pages never call the LLM. Suggested replies are drafted on click, never stored and never posted automatically.
+
+### NestJS (`apps/api`)
+
+- One folder per feature: `src/<feature>/<feature>.{controller,service,module}.ts`. Register the module in `app.module.ts`.
+- Validate every request body / query with `ZodValidationPipe` from `src/common/pipes/`. Schemas come from `@repo/contracts`. Pass it to the parameter (`@Body(new ZodValidationPipe(schema))`), not `@UsePipes`, which would also run it on `@CurrentUser()` and route params.
+- Database access only through `PrismaService` (extends `PrismaClient`, in `src/database/`). Never `new PrismaClient()` outside `packages/database`.
+- Routes are protected by default (global `AuthGuard`). Use `@Public()` for what visitors can reach (browse, branch and restaurant pages, keyword search), `@Roles(...)` to restrict by role, `@CurrentUser()` to get the calling user.
+- Cookie-based sessions (`bootcamp_starter_session`, `HttpOnly`, 7-day TTL). Magic-link auth only — no passwords.
+- Async work goes through BullMQ. See `src/mail/` for the canonical pattern: constants → module → service → processor.
+- Errors: throw NestJS exceptions (`NotFoundException`, `UnauthorizedException`, `BadRequestException`). Don't return error envelopes.
+- Environment variables are validated at startup in `src/config/env.ts`. Add new ones there, in `env.d.ts`, in `.env.example`, and in `turbo.json`.
+- Tests: `*.spec.ts` next to the code (mock `PrismaService`), `test/*.e2e-spec.ts` for e2e. CI runs both. Every business rule gets a unit test.
+- Logging: every service uses NestJS's `Logger` (`private readonly logger = new Logger(MyService.name)`). **Never `console.log` in `apps/api/src/`.** `console.*` is fine in CLI scripts under `packages/database/prisma/seeders/` because they're one-shot scripts, not the running server.
+
+### Next.js (`apps/web`)
+
+- Default to server components. Add `'use client'` only when you need state, effects, hooks, or browser APIs.
+- Protected routes go under `app/(authenticated)/`. The `proxy.ts` middleware short-circuits unauthed access. Public pages (browse, branch and restaurant pages, sign-up, sign-in) must stay reachable when signed out.
+- Data fetching = SWR hooks under `hooks/`, one per resource. Type with `@repo/contracts` types.
+- API calls go through `lib/api.ts`. Errors become `ApiError` instances — catch in submit handlers and toast.
+- Forms = `react-hook-form` + `zodResolver(<schema from contracts>)`. See `app/login/page.tsx`.
+- UI primitives live in `components/ui/` and come from shadcn. **Don't hand-edit them.** Use `npx shadcn@latest add <component>` or the shadcn MCP server (configured in `.mcp.json`).
+- Tailwind v4. Use the design tokens (`primary-base`, `primary-100`, `gray-*`, `error`) defined in `globals.css`.
+- Error / loading UX: `app/loading.tsx`, `app/error.tsx`, `app/not-found.tsx` provide global defaults. Add route-scoped versions under any segment when a specific area needs different treatment.
+- Don't leave `console.log` in committed code. Use `console.error` for unexpected failures you want surfaced (the `app/error.tsx` boundary already does this); for everything else, surface to the user via `toast`.
+
+### Prisma (`packages/database`)
+
+- Two schemas: `public` for user-facing models, `private` for sensitive data (`Session`, `MagicLink`, `Claim`, `ClaimDocument`). Every model declares `@@schema(...)`.
+- UUID primary keys (`@id @default(uuid())`), `createdAt`/`updatedAt` on every mutable model.
+- Index every FK with `@@index([fkField])`, unless the field is already `@unique`. Indexes on tenant tables start with `restaurantId`.
+- Cascade for owned children, `SetNull` for soft refs (author columns such as `Review.userId` are `SetNull`).
+- Create migrations with `npm run db:migrate -- --name <change>` (also regenerates the client). Don't hand-edit the SQL Prisma generates.
+- **The one exception:** what Prisma can't express — pgvector, HNSW and `pg_trgm` indexes, the `VisibleReview` view, partial unique indexes, CHECK constraints, row-level security — goes in a migration created with `npm run db:migrate -- --create-only --name <change>`, with the SQL added by hand and flagged in the PR description.
+- **Schema changes go through the schema owner (Dev 1).** After the M0 schema PRs, no feature branch adds a migration without telling the team first. The reasons behind each table are in [`docs/schema-logic.md`](docs/schema-logic.md).
+- Migrations and `prisma generate` are interactive — when scripting, always pass `--name <name>` explicitly to avoid hangs.
+
+### Contracts (`packages/contracts`)
+
+- One schema per file. Filename matches purpose: `<resource>-create.request.ts`, `<resource>-list.response.ts`, `<resource>.response.ts`.
+- Export both the schema and the inferred type:
+  ```ts
+  export const fooSchema = z.object({ ... });
+  export type Foo = z.infer<typeof fooSchema>;
+  ```
+- Update both the folder `index.ts` and `packages/contracts/src/index.ts` after adding a file.
+- No business logic (`.refine()` with DB lookups, etc.) — shape only.
+
+## Git and pull requests
+
+- Branch from `main`; never push to `main` directly.
+- PR titles follow Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`). PRs are squash-merged, so the title becomes the commit on `main`.
+- Every PR needs green CI and one teammate's approval. Reviews rotate: Dev 1 reviews Dev 2, Dev 2 reviews Dev 3, Dev 3 reviews Dev 1.
+- "Done" means: works end to end on seeded data, its endpoints are in `packages/contracts`, and the PR is approved.
+
+## Quality gates
+
+There are **no local git hooks**. CI runs on every PR (`.github/workflows/ci.yml`):
+
+```bash
+npm run lint
+npm run check-types
+npm test
+npm run format:check
+npm run build
+npm run test:e2e     # needs npm run services:init
+```
+
+Run those commands locally before pushing if you want a pre-flight check.
+
+## Things NOT to do
+
+- Don't commit `.env` files or secrets.
+- Don't add Husky / lint-staged / pre-commit hooks. Quality gates live in CI.
+- Don't define DTOs in `apps/api` or `apps/web` — put them in `packages/contracts`.
+- Don't access Prisma directly from controllers — go through a service that uses `PrismaService`.
+- Don't run an owner-portal query or a tenant job without `restaurantId`.
+- Don't query embeddings except through `vectorSearch()`.
+- Don't call the LLM during a page request.
+- Don't hand-edit files under `apps/web/components/ui/`.
+- Don't hand-edit the SQL Prisma generates (hand-written SQL only for the exception above).
+- Don't run `prisma migrate dev` without `--name` in scripts — it prompts and will hang.

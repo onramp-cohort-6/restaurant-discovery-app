@@ -30,7 +30,7 @@ npm run db:generate                    # Regenerate Prisma client
 
 ## Conventions
 
-See [`../../AGENTS.md`](../../AGENTS.md) for the full set. Highlights:
+See [`../../CLAUDE.md`](../../CLAUDE.md) for the full set. Highlights:
 
 - UUID primary keys, `createdAt`/`updatedAt` on every mutable model.
 - `@@index` on every foreign key that isn't already `@unique`.

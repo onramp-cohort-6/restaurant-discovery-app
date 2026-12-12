@@ -35,18 +35,19 @@
 
 **Multi-tenancy & security**
 
-- [ ] Every query on tenant-scoped data filters by `organizationId`
+- [ ] Every owner-portal query and tenant job is scoped by `restaurantId`
 - [ ] Role checks consider the user's role in the active tenant
 - [ ] Embeddings / vector searches and BullMQ jobs carry and apply the tenant context
 - [ ] No secrets or `.env` files committed; new env vars added to `.env.example`
 
 **Database**
 
-- [ ] Schema changes come with a migration created by `npm run db:migrate -- --name <change>` (no hand-edited SQL)
+- [ ] Schema changes come with a migration created by `npm run db:migrate -- --name <change>`; hand-written SQL only for what Prisma can't express, flagged in the description
 - [ ] Seed data updated if needed
 
 **Docs & review**
 
 - [ ] Architecture document updated (ERD, API contract, AI integration, data privacy) if affected
+- [ ] `CLAUDE.md` updated (feature status row, rules, env vars, commands), and `docs/schema-logic.md` for schema changes
 - [ ] Branch is up to date with `main` and targets `main`
 - [ ] At least one teammate has been requested as reviewer

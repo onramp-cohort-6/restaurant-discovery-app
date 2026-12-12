@@ -33,7 +33,7 @@ src/
 
 ## Conventions
 
-See [`../../AGENTS.md`](../../AGENTS.md) for the full set. Highlights:
+See [`../../CLAUDE.md`](../../CLAUDE.md) for the full set. Highlights:
 
 - DTOs come from [`@repo/contracts`](../../packages/contracts/) — never define them in this app.
 - Validate every request with `ZodValidationPipe`.
