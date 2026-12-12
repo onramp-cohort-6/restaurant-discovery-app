@@ -95,7 +95,7 @@ npm run dev          # web :3000, api :3001, mailpit :8025
 
 ## Seed data
 
-`npm run db:seed` loads Beirut sample data (safe to re-run): 9 cuisines (including "Other"), 8 Beirut areas, 10 ambiance tags, 9 restaurants with 11 branches (Cedar & Thyme and Trattoria Sole are claimed, each with an owner and a manager), 5 diners, 25 reviews (one hidden, one deleted), favourites, and two open claims (one PENDING, one NEEDS_INFO). Accounts are listed in the README. Seeded restaurants and branches have `externalSource = 'seed'`.
+`npm run db:seed` loads Beirut sample data (safe to re-run): 9 cuisines (including "Other"), 24 Beirut neighbourhoods, 10 ambiance tags, 9 restaurants with 11 branches (Cedar & Thyme and Trattoria Sole are claimed, each with an owner and a manager), 5 diners, 25 reviews (one hidden, one deleted), favourites, and two open claims (one PENDING, one NEEDS_INFO). Accounts are listed in the README. Seeded restaurants and branches have `externalSource = 'seed'`.
 
 ## Conventions (read before editing)
 
