@@ -336,8 +336,10 @@ model Membership {
 
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  // Branches are archived, never deleted, so a manager's branch can't disappear
-  branch     Branch?    @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: Restrict)
+  // Branches are archived, never deleted: deleting a branch that still has a
+  // manager fails. NoAction (not Restrict) checks at the end of the statement,
+  // so deleting a whole restaurant still cascades cleanly.
+  branch     Branch?    @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: NoAction)
 
   @@unique([userId, restaurantId])
   @@index([restaurantId])

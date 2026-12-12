@@ -1,4 +1,4 @@
-import { PrismaClient } from '../../src/generated/prisma/client';
+import { PrismaClient, Prisma } from '../../src/generated/prisma/client';
 
 // Beirut sample data: 2 claimed restaurants (an owner and a manager each) and
 // unclaimed listings, with diners, reviews, favourites and open claims.
@@ -514,6 +514,14 @@ export async function seedRestaurants(prisma: PrismaClient) {
     return;
   }
 
+  // All or nothing: a failure halfway must not leave partial data that the
+  // "already seeded" check above would then skip on every later run.
+  await prisma.$transaction((tx) => seedRestaurantRows(tx), {
+    timeout: 60_000,
+  });
+}
+
+async function seedRestaurantRows(prisma: Prisma.TransactionClient) {
   // Accounts: diners, owners and managers (all MEMBER on the platform)
   const staff = RESTAURANTS.flatMap((r) => [
     ...(r.owner ? [r.owner] : []),
