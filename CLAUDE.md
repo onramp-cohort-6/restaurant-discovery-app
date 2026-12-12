@@ -43,9 +43,9 @@ Update your row in every PR. Status: Planned, In progress, Done, Waiting (with t
 | ------------------ | ---------------------------------------------------------------------------------------------- | ----- | --------- | -------------------- | --- |
 | Foundation         | Team CLAUDE.md                                                                                 | Dev 1 | M0        | Done                 | #2  |
 | Foundation         | Schema: tenancy cleanup (remove the kit's Organization feature, platform roles, `suspendedAt`) | Dev 1 | M0        | In progress          | #3  |
-| Foundation         | Schema: catalogue, claims, reviews, AI tables                                                  | Dev 1 | M0        | In progress          | —   |
+| Foundation         | Schema: catalogue, claims, reviews, AI tables                                                  | Dev 1 | M0        | In progress          | #4  |
 | Foundation         | Schema: imports                                                                                | Dev 1 | M1        | Waiting (instructor) | —   |
-| Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | In progress          | —   |
+| Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | In progress          | #4  |
 | Foundation         | Tenant scoping: Prisma extension, request and role guards                                      | Dev 2 | M0        | Planned              | —   |
 | Foundation         | AI client, embedding queue, `vectorSearch()`                                                   | Dev 3 | M0        | Planned              | —   |
 | Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | Planned              | —   |
