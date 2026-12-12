@@ -45,7 +45,7 @@ Update your row in every PR. Status: Planned, In progress, Done, Waiting (with t
 | Foundation         | Schema: tenancy cleanup (remove the kit's Organization feature, platform roles, `suspendedAt`) | Dev 1 | M0        | In progress          | #3  |
 | Foundation         | Schema: catalogue, claims, reviews, AI tables                                                  | Dev 1 | M0        | In progress          | —   |
 | Foundation         | Schema: imports                                                                                | Dev 1 | M1        | Waiting (instructor) | —   |
-| Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | Planned              | —   |
+| Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | In progress          | —   |
 | Foundation         | Tenant scoping: Prisma extension, request and role guards                                      | Dev 2 | M0        | Planned              | —   |
 | Foundation         | AI client, embedding queue, `vectorSearch()`                                                   | Dev 3 | M0        | Planned              | —   |
 | Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | Planned              | —   |
@@ -92,6 +92,10 @@ Remove an item once it's answered, and record the answer where it belongs in thi
 npm run setup        # first run: .env files, install, docker services, migrate, seed (safe to re-run)
 npm run dev          # web :3000, api :3001, mailpit :8025
 ```
+
+## Seed data
+
+`npm run db:seed` loads Beirut sample data (safe to re-run): 9 cuisines (including "Other"), 8 Beirut areas, 10 ambiance tags, 9 restaurants with 11 branches (Cedar & Thyme and Trattoria Sole are claimed, each with an owner and a manager), 5 diners, 25 reviews (one hidden, one deleted), favourites, and two open claims (one PENDING, one NEEDS_INFO). Accounts are listed in the README. Seeded restaurants and branches have `externalSource = 'seed'`.
 
 ## Conventions (read before editing)
 
@@ -158,6 +162,8 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - Cascade for owned children, `SetNull` for soft refs (author columns such as `Review.userId` are `SetNull`).
 - Create migrations with `npm run db:migrate -- --name <change>` (also regenerates the client). Don't hand-edit the SQL Prisma generates.
 - **The one exception:** what Prisma can't express — pgvector, HNSW and `pg_trgm` indexes, the `VisibleReview` view, partial unique indexes, CHECK constraints, row-level security — goes in a migration created with `npm run db:migrate -- --create-only --name <change>`, with the SQL added by hand and flagged in the PR description.
+- **Hand-written constraints survive later migrations:** Prisma ignores partial indexes, CHECKs and views when it generates a migration, so it won't drop them. Check each new migration anyway.
+- **`VisibleReview` is `SELECT *` from `Review`:** a migration that adds a column to `Review` must also recreate the view.
 - **Schema changes go through the schema owner (Dev 1).** After the M0 schema PRs, no feature branch adds a migration without telling the team first. The reasons behind each table are in [`docs/schema-logic.md`](docs/schema-logic.md).
 - Migrations and `prisma generate` are interactive — when scripting, always pass `--name <name>` explicitly to avoid hangs.
 

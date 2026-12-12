@@ -50,12 +50,16 @@ npm run dev
 
 ### Signing in
 
-There are no passwords. Request a link at <http://localhost:3000/login>, then open it from Mailpit. The seed creates one account per role:
+There are no passwords. Request a link at <http://localhost:3000/login>, then open it from Mailpit. The seed creates these accounts:
 
-| Role          | Email                          |
-| ------------- | ------------------------------ |
-| `SUPER_ADMIN` | `admin@bootcamp-starter.local` |
-| `MEMBER`      | `member@example.com`           |
+| Account                          | Email                                                                 |
+| -------------------------------- | --------------------------------------------------------------------- |
+| Portal admin (`SUPER_ADMIN`)     | `admin@bootcamp-starter.local`                                        |
+| Diners                           | `member@example.com`, `jad@`, `rita@`, `hadi@`, `yasmine@example.com` |
+| Owner of Cedar & Thyme           | `owner.cedar@example.com`                                             |
+| Manager of Cedar & Thyme Hamra   | `manager.cedar@example.com`                                           |
+| Owner of Trattoria Sole          | `owner.sole@example.com`                                              |
+| Manager of Trattoria Sole Verdun | `manager.sole@example.com`                                            |
 
 ## Everyday commands
 
