@@ -1,7 +1,7 @@
 import { PrismaClient } from '../../src/generated/prisma/client';
 
 // Fixed lists. Imports map source names onto them; anything unmatched becomes
-// the "other" cuisine (an unknown district fails the import row instead).
+// the "other" cuisine (an unknown area fails the import row instead).
 const CUISINES = [
   { slug: 'lebanese', name: 'Lebanese' },
   { slug: 'italian', name: 'Italian' },
@@ -11,6 +11,12 @@ const CUISINES = [
   { slug: 'armenian', name: 'Armenian' },
   { slug: 'mexican', name: 'Mexican' },
   { slug: 'indian', name: 'Indian' },
+  { slug: 'mediterranean', name: 'Mediterranean' },
+  { slug: 'seafood', name: 'Seafood' },
+  { slug: 'asian', name: 'Asian' },
+  { slug: 'latin', name: 'Latin' },
+  { slug: 'deli', name: 'Deli' },
+  { slug: 'international', name: 'International' },
   { slug: 'other', name: 'Other' },
 ];
 
@@ -18,7 +24,7 @@ const CUISINES = [
 // sit inside bigger quarters (Hamra and Raouche are in Ras Beirut), so an
 // import picks the most specific name in an address. "Near downtown" means
 // a branch in the Downtown area.
-const AREAS = [
+const BEIRUT_NEIGHBOURHOODS = [
   { slug: 'achrafieh', name: 'Achrafieh' },
   { slug: 'ain-el-mreisseh', name: 'Ain El Mreisseh' },
   { slug: 'ain-el-tineh', name: 'Ain El Tineh' },
@@ -45,7 +51,44 @@ const AREAS = [
   { slug: 'zuqaq-el-blat', name: 'Zuqaq El Blat' },
 ];
 
-// Ambiance tags. "Quiet" in search matches the quiet tag only.
+// Towns elsewhere in Lebanon. A town is one area and its own city.
+const TOWNS = [
+  { slug: 'adma', name: 'Adma' },
+  { slug: 'antelias', name: 'Antelias' },
+  { slug: 'baalbek', name: 'Baalbek' },
+  { slug: 'batroun', name: 'Batroun' },
+  { slug: 'bayada', name: 'Bayada' },
+  { slug: 'beirut-airport', name: 'Beirut Airport' },
+  { slug: 'broummana', name: 'Broummana' },
+  { slug: 'chtaura', name: 'Chtaura' },
+  { slug: 'dbayeh', name: 'Dbayeh' },
+  { slug: 'elissar', name: 'Elissar' },
+  { slug: 'faqra', name: 'Faqra' },
+  { slug: 'faraya', name: 'Faraya' },
+  { slug: 'furn-el-chebbak', name: 'Furn El Chebbak' },
+  { slug: 'halat', name: 'Halat' },
+  { slug: 'hazmieh', name: 'Hazmieh' },
+  { slug: 'jal-el-dib', name: 'Jal El Dib' },
+  { slug: 'jbeil', name: 'Jbeil' },
+  { slug: 'jeita', name: 'Jeita' },
+  { slug: 'kaslik', name: 'Kaslik' },
+  { slug: 'khaldeh', name: 'Khaldeh' },
+  { slug: 'kleiat', name: 'Kleiat' },
+  { slug: 'naccache', name: 'Naccache' },
+  { slug: 'qsaibeh', name: 'Qsaibeh' },
+  { slug: 'tripoli', name: 'Tripoli' },
+  { slug: 'zalka', name: 'Zalka' },
+  { slug: 'zgharta', name: 'Zgharta' },
+  { slug: 'zouk-mosbeh', name: 'Zouk Mosbeh' },
+];
+
+// "In Beirut" means any area whose city is Beirut
+const AREAS = [
+  ...BEIRUT_NEIGHBOURHOODS.map((area) => ({ ...area, city: 'Beirut' })),
+  ...TOWNS.map((area) => ({ ...area, city: area.name })),
+];
+
+// Ambiance and amenity tags. "Quiet" in search matches the quiet tag only.
 const TAGS = [
   { slug: 'quiet', name: 'Quiet' },
   { slug: 'romantic', name: 'Romantic' },
@@ -57,6 +100,17 @@ const TAGS = [
   { slug: 'rooftop', name: 'Rooftop' },
   { slug: 'vegan-friendly', name: 'Vegan-friendly' },
   { slug: 'pet-friendly', name: 'Pet-friendly' },
+  { slug: 'breakfast', name: 'Breakfast' },
+  { slug: 'reservations', name: 'Takes reservations' },
+  { slug: 'delivery', name: 'Delivery' },
+  { slug: 'takeaway', name: 'Takeaway' },
+  { slug: 'wifi', name: 'Wi-Fi' },
+  { slug: 'free-parking', name: 'Free parking' },
+  { slug: 'shisha', name: 'Shisha' },
+  { slug: 'non-smoking', name: 'Non-smoking area' },
+  { slug: 'gluten-free', name: 'Gluten-free options' },
+  { slug: 'wheelchair-accessible', name: 'Wheelchair accessible' },
+  { slug: 'happy-hour', name: 'Happy hour' },
 ];
 
 export async function seedCatalogueLists(prisma: PrismaClient) {

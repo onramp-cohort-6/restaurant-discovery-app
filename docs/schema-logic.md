@@ -49,24 +49,26 @@ Rules and where they're enforced:
 
 ## Catalogue
 
-| Table                    | What it is                                                                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `Restaurant`             | The brand and the tenant: name, logo, description, one cuisine, `claimedAt`. Managed by the owner                        |
-| `Branch`                 | One location: address, map link, area, phone, price per person, rating. This is what diners search, favourite and review |
-| `Cuisine`, `Area`, `Tag` | Shared lookup lists                                                                                                      |
-| `OpeningHours`           | One row per opening period                                                                                               |
-| `BranchPhoto`            | Photo files, with display order                                                                                          |
-| `BranchTag`              | Ambiance tags on a branch, with where each came from                                                                     |
+| Table                    | What it is                                                                                                                        |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `Restaurant`             | The brand and the tenant: name, logo, description, one cuisine, `claimedAt`. Managed by the owner                                 |
+| `Branch`                 | One location: map link, area, optional address, phone, price per person, rating. This is what diners search, favourite and review |
+| `Cuisine`, `Area`, `Tag` | Shared lookup lists. An area is a Beirut neighbourhood or a town, and `Area.city` groups them                                     |
+| `OpeningHours`           | One row per opening period                                                                                                        |
+| `BranchPhoto`            | Photo files, with display order                                                                                                   |
+| `BranchTag`              | Ambiance tags on a branch, with where each came from                                                                              |
 
 Why it's built this way:
 
 - **Restaurant and Branch are separate** because the requirements split them: restaurant-level settings belong to the owner, while hours, photos and replies happen per branch, and managers work per branch. Search results are branches ("gets 8 branches").
 - **`claimedAt` marks a claimed restaurant.** Imports skip claimed restaurants (the owner's edits win), and the review-analysis and insight jobs run only for claimed ones.
 - **Search fields sit on Branch**: area, price and rating. Cuisine comes from its restaurant.
-- **No coordinates (decided 11 Dec).** Branch stores `mapUrl`, a link that opens the location in a maps app. "Near downtown" means "in the Downtown area", so `areaId` is required: one Area per district. The import reads the district from the source's address; the LLM is only a fallback for free-text addresses, and owners pick the area from a list.
+- **No coordinates (decided 11 Dec).** Branch stores `mapUrl`, a link that opens the location in a maps app. "Near downtown" means "in the Downtown area", so `areaId` is required. Owners pick the area from a list.
+- **Areas cover Lebanon (decided 14 Dec).** The listings span the whole country, so an area is either a Beirut neighbourhood or a town elsewhere, and `Area.city` groups them: "in Hamra" filters on the area, "in Beirut" on `city = 'Beirut'`. A town is one area and its own city.
+- **`address` is optional (decided 14 Dec).** The real listings have a map link but no street address, so a branch page shows the map link and the area.
 - **Cuisine is required, with an "Other" cuisine.** The import maps source cuisine names to the fixed list: a mapping in code first, then the LLM for names it doesn't know, limited to the list's slugs. Anything still unmatched becomes Other.
 - **Small column rules:** `ratingAvg` is rounded to 1 decimal place; `dayOfWeek` 0 = Sunday, as in JavaScript; a review body is at most 2,000 characters; author columns are `SetNull` when an account is deleted (deletion itself comes later).
-- **Opening hours are rows, not a JSON blob**, so SQL can answer "open now". Times are minutes after midnight in Beirut's timezone (`Asia/Beirut`, the launch city); `closesAt` above 1440 means it closes after midnight.
+- **Opening hours are rows, not a JSON blob**, so SQL can answer "open now". Times are minutes after midnight in Lebanon's timezone (`Asia/Beirut`); `closesAt` above 1440 means it closes after midnight.
 - **Tags remember their source** (IMPORT, OWNER, AI, ADMIN). The owner or a manager adds tags in the branch editor once the claim is approved; the claim form itself has no tags (decided 11 Dec). `active = false` means the owner removed the tag, so a later import or AI run can't bring it back.
 - **`ratingAvg` and `ratingCount` are stored on Branch** so search can sort on them quickly. They're recalculated in SQL from visible reviews on every review write, never by adding or subtracting, so they can't drift.
 - **`externalSource` + `externalId` are unique** so a re-import updates the same row instead of creating duplicates.
@@ -182,6 +184,6 @@ The Guide asks for the tenant id on every tenant table, and both the Prisma filt
 
 ## Still open
 
-All 10 column choices were decided on 11 Dec. What's left is the data source. Reliable data to scrape is scarce, so the team is leaning towards seeding the data instead, and will ask the instructor. If the import feature is descoped, the Imports tables (`ImportRun`, `ImportItem`) and the import columns (`externalSource`, `externalId`, the IMPORT enum values) can go too. If it stays, the import can read a file we generate ourselves. The launch city is Beirut.
+All 10 column choices were decided on 11 Dec. The data source was settled on 14 Dec: the instructor shared real listings from across Lebanon, so the import feature stays and imports that file. We keep restaurants only (cafés, bars, bakeries, wine bars and wineries are left out), and each listing's cuisine and area were checked by hand. The listings are real, so they are never committed: the file lives in the git-ignored `packages/database/data/` folder. The reviews and opening hours in that file are generated samples.
 
 Also not recorded yet: the LLM provider for review summaries, insights, turning search sentences into filters, and suggested replies. Embeddings are OpenAI; the Guide asks for the AI provider to be chosen and documented.
