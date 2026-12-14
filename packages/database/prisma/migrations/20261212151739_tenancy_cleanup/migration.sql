@@ -1,7 +1,13 @@
 -- Hand-written (flagged in the PR): the whole migration is one transaction, so
--- a failure part-way leaves the database unchanged and the migration can simply
--- be retried. Prisma's generated enum change had its own BEGIN/COMMIT, which
--- committed the role change on its own; it was replaced by this outer one.
+-- a failure part-way leaves the database unchanged. Prisma's generated enum
+-- change had its own BEGIN/COMMIT, which committed the role change on its own;
+-- it was replaced by this outer one.
+--
+-- If it fails: Prisma only prints "current transaction is aborted"; the real
+-- error is in `docker compose logs postgres`. Fix the cause, then, in
+-- packages/database, mark the failed attempt as rolled back before retrying:
+--   npx prisma migrate resolve --rolled-back 20261212151739_tenancy_cleanup
+--   npm run db:deploy
 BEGIN;
 
 -- Hand-written data step (flagged in the PR): ORG_ADMIN is removed below, so
