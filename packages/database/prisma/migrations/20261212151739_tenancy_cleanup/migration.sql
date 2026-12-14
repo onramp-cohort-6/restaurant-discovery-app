@@ -1,10 +1,15 @@
+-- Hand-written (flagged in the PR): the whole migration is one transaction, so
+-- a failure part-way leaves the database unchanged and the migration can simply
+-- be retried. Prisma's generated enum change had its own BEGIN/COMMIT, which
+-- committed the role change on its own; it was replaced by this outer one.
+BEGIN;
+
 -- Hand-written data step (flagged in the PR): ORG_ADMIN is removed below, so
 -- existing org admins become members first; otherwise the enum change fails on
 -- databases that still hold the starter kit's seed data.
 UPDATE "User" SET "role" = 'MEMBER' WHERE "role" = 'ORG_ADMIN';
 
 -- AlterEnum
-BEGIN;
 CREATE TYPE "UserRole_new" AS ENUM ('SUPER_ADMIN', 'MEMBER');
 ALTER TABLE "public"."User" ALTER COLUMN "role" DROP DEFAULT;
 ALTER TABLE "User" ALTER COLUMN "role" TYPE "UserRole_new" USING ("role"::text::"UserRole_new");
@@ -12,7 +17,6 @@ ALTER TYPE "UserRole" RENAME TO "UserRole_old";
 ALTER TYPE "UserRole_new" RENAME TO "UserRole";
 DROP TYPE "public"."UserRole_old";
 ALTER TABLE "User" ALTER COLUMN "role" SET DEFAULT 'MEMBER';
-COMMIT;
 
 -- DropForeignKey
 ALTER TABLE "Organization" DROP CONSTRAINT "Organization_approvedById_fkey";
@@ -35,4 +39,6 @@ DROP TABLE "Organization";
 
 -- DropEnum
 DROP TYPE "OrganizationStatus";
+
+COMMIT;
 
