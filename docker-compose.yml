@@ -6,7 +6,10 @@ services:
   postgres:
     # Postgres 18 with the pgvector extension. The tag is pinned on purpose so CI
     # and every laptop run the same pgvector version; bump it in its own PR.
-    image: pgvector/pgvector:0.8.7-pg18
+    # Keep the -trixie (Debian 13) variant: postgres:18 is Debian 13, and a
+    # database created on one Debian release warns about a collation version
+    # mismatch on another (and CREATE DATABASE fails), breaking migrate dev.
+    image: pgvector/pgvector:0.8.7-pg18-trixie
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres

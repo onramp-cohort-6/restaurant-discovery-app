@@ -133,4 +133,5 @@ When something looks off, run `npm run setup` again first. It fixes most of thes
 - **`Invalid environment variables` on API startup** — compare `apps/api/.env` with `apps/api/.env.example`.
 - **Start over** — `docker compose down -v` (wipes local DB data), then `npm run setup`.
 - **`extension "vector" is not available`** — your Postgres container still runs the old image without pgvector. Run `docker compose pull`, then `npm run services:init`. Your data is kept.
+- **`collation version mismatch` warning, or `template database "template1" has a collation version mismatch`** — your database was created on a different Debian release than the Postgres image now running (the `-trixie` image is Debian 13; if you ran a clean setup while we were on the Debian 12 image, your database is Debian 12). Rebuild the local database: `docker compose down`, then `docker volume rm bootcamp-starter_postgres_data`, then `npm run setup`. This deletes your local database (the seed brings it back) and keeps uploaded files.
 - **Database is empty after pulling** — older versions of `docker-compose.yml` did not store Postgres data in the named volume. Run `npm run setup`.
