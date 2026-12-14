@@ -42,7 +42,7 @@ Update your row in every PR. Status: Planned, In progress, Done, Waiting (with t
 | Area               | Feature                                                                                        | Owner | Milestone | Status               | PR  |
 | ------------------ | ---------------------------------------------------------------------------------------------- | ----- | --------- | -------------------- | --- |
 | Foundation         | Team CLAUDE.md                                                                                 | Dev 1 | M0        | Done                 | #2  |
-| Foundation         | Schema: tenancy cleanup (Organization removed; roles SUPER_ADMIN, MEMBER; `suspendedAt` added) | Dev 1 | M0        | In progress          | #3  |
+| Foundation         | Schema: tenancy cleanup (Organization removed; roles SUPER_ADMIN, MEMBER; `suspendedAt` added) | Dev 1 | M0        | Done                 | #3  |
 | Foundation         | Schema: catalogue, claims, reviews, AI tables                                                  | Dev 1 | M0        | In progress          | #4  |
 | Foundation         | Schema: imports                                                                                | Dev 1 | M1        | Waiting (instructor) | —   |
 | Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | In progress          | #4  |
