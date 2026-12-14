@@ -23,6 +23,7 @@ A generic full-stack starter for bootcamp projects. Multi-tenant auth scaffoldin
 | Database    | PostgreSQL 18 via Prisma                                                  |
 | Queue       | Redis + BullMQ                                                            |
 | Email (dev) | Mailpit                                                                   |
+| Files (dev) | RustFS (S3-compatible), via the AWS SDK                                   |
 | Build       | Turborepo                                                                 |
 | AI guidance | Single [`CLAUDE.md`](CLAUDE.md) for Claude Code, kept current in every PR |
 
@@ -45,8 +46,9 @@ npm run dev
 - Web: <http://localhost:3000>
 - API: <http://localhost:3001>
 - Mailpit (catches every email the app sends): <http://localhost:8025>
+- RustFS console (uploaded files, sign in with `rustfsadmin` / `rustfsadmin`): <http://localhost:9001>
 
-`npm run setup` checks Node and Docker, creates the `.env` files, installs dependencies, starts Postgres + Redis + Mailpit, applies the migrations and seeds sample data. It is safe to re-run, and it never overwrites your `.env` files.
+`npm run setup` checks Node and Docker, creates the `.env` files, installs dependencies, starts Postgres + Redis + Mailpit + RustFS, applies the migrations and seeds sample data. It is safe to re-run. It never overwrites your `.env` files, but adds any variable that `.env.example` gained since.
 
 ### Signing in
 
@@ -66,7 +68,7 @@ There are no passwords. Request a link at <http://localhost:3000/login>, then op
 | Command                         | What it does                                             |
 | ------------------------------- | -------------------------------------------------------- |
 | `npm run dev`                   | Run web + api with hot reload (`Ctrl+C` to stop)         |
-| `npm run services:init`         | Start Postgres + Redis + Mailpit (after a reboot)        |
+| `npm run services:init`         | Start Postgres + Redis + Mailpit + RustFS (after reboot) |
 | `npm run services:stop`         | Stop them, keeping your data                             |
 | `npm run setup`                 | Re-run after pulling changes that touch deps or database |
 | `npm run format`                | Format code                                              |
@@ -126,12 +128,13 @@ npm run db:migrate -- --name add_projects
 When something looks off, run `npm run setup` again first. It fixes most of these.
 
 - **Docker is not running** — start Docker Desktop and wait until it says it is ready.
-- **Port already in use** — postgres uses :5433, redis :6380, mailpit :8025/:1025, web :3000, api :3001. Stop the conflicting process.
+- **Port already in use** — postgres uses :5433, redis :6380, mailpit :8025/:1025, rustfs :9000/:9001, web :3000, api :3001. Stop the conflicting process.
 - **`Can't reach database server`** — the services are not running. `npm run services:init`.
 - **`@repo/contracts` types not found** — run `npx tsc -p packages/contracts` once.
 - **Prisma client out of date** — `npm run db:generate`.
-- **`Invalid environment variables` on API startup** — compare `apps/api/.env` with `apps/api/.env.example`.
-- **Start over** — `docker compose down -v` (wipes local DB data), then `npm run setup`.
+- **`Invalid environment variables` on API startup** — run `npm run setup` to add new variables to your `.env`, or compare `apps/api/.env` with `apps/api/.env.example`.
+- **`Could not set up bucket` warning on API startup** — RustFS wasn't running when the API started. The API still starts, but uploads and downloads fail until the bucket exists, and it only tries to create it at startup. Run `npm run services:init`, then restart the API (stop `npm run dev` and start it again). The bucket shows up in the console at <http://localhost:9001>.
+- **Start over** — `docker compose down -v`, then `npm run setup`. This wipes **all** local data: the database **and every uploaded file** in RustFS. The seed brings the database rows back, but not the files. To stop the services and keep your data, use `npm run services:stop` instead.
 - **`extension "vector" is not available`** — your Postgres container still runs the old image without pgvector. Run `docker compose pull`, then `npm run services:init`. Your data is kept.
 - **`collation version mismatch` warning, or `template database "template1" has a collation version mismatch`** — your database was created on a different Debian release than the Postgres image now running (the `-trixie` image is Debian 13; if you ran a clean setup while we were on the Debian 12 image, your database is Debian 12). Rebuild the local database: `docker compose down`, then `docker volume rm bootcamp-starter_postgres_data`, then `npm run setup`. This deletes your local database (the seed brings it back) and keeps uploaded files.
 - **Database is empty after pulling** — older versions of `docker-compose.yml` did not store Postgres data in the named volume. Run `npm run setup`.

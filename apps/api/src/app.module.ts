@@ -6,6 +6,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { MailModule } from './mail/mail.module';
 import { DatabaseModule } from './database/database.module';
+import { StorageModule } from './storage/storage.module';
 import { validateEnv } from './config/env';
 
 @Module({
@@ -17,6 +18,9 @@ import { validateEnv } from './config/env';
       },
     }),
     DatabaseModule,
+    // Loaded here so the API checks the bucket at startup; features that store
+    // files (claim documents, photos, logos) import StorageModule themselves
+    StorageModule,
     AuthModule,
     MailModule,
   ],

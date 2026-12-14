@@ -50,6 +50,7 @@ Update your row in every PR. Status: Planned, In progress, Done, Waiting (with t
 | Foundation         | Tenant scoping: Prisma extension, request and role guards                                      | Dev 2 | M0        | Planned              | —   |
 | Foundation         | AI client, embedding queue, `vectorSearch()`                                                   | Dev 3 | M0        | Planned              | —   |
 | Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | In progress          | #5  |
+| Foundation         | File storage: RustFS, `StorageService`                                                         | Dev 3 | M0        | In progress          | #6  |
 | Discovery          | Import job (our own generated file)                                                            | Dev 1 | M1        | Waiting (instructor) | —   |
 | Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Planned              | —   |
 | Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Planned              | —   |
@@ -85,13 +86,13 @@ Remove an item once it's answered, and record the answer where it belongs in thi
 - **`packages/database`** — Prisma 7 + PostgreSQL 18 with pgvector 0.8.7 (image `pgvector/pgvector:0.8.7-pg18-trixie`, pinned; keep the Debian 13 `-trixie` variant to match the OS existing databases were created on), exported as `@repo/db`
 - **`packages/contracts`** — Zod schemas shared by api + web, exported as `@repo/contracts`
 - **AI** — OpenAI `text-embedding-3-small` for embeddings (`vector(1536)`); the chat model is still to be chosen
-- **Docker services** — Postgres :5433, Redis :6380, Mailpit :8025
+- **Docker services** — Postgres :5433, Redis :6380, Mailpit :8025, RustFS (S3-compatible file storage) :9000, console :9001
 
 ## Dev workflow
 
 ```bash
 npm run setup        # first run: .env files, install, docker services, migrate, seed (safe to re-run)
-npm run dev          # web :3000, api :3001, mailpit :8025
+npm run dev          # web :3000, api :3001, mailpit :8025, rustfs console :9001
 ```
 
 ## Seed data
@@ -138,6 +139,8 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - Routes are protected by default (global `AuthGuard`). Use `@Public()` for what visitors can reach (browse, branch and restaurant pages, keyword search), `@Roles(...)` to restrict by role, `@CurrentUser()` to get the calling user.
 - Cookie-based sessions (`bootcamp_starter_session`, `HttpOnly`, 7-day TTL). Magic-link auth only — no passwords.
 - Async work goes through BullMQ. See `src/mail/` for the canonical pattern: constants → module → service → processor.
+- Files go through `StorageService.upload(target, buffer)` (`src/storage/`; import `StorageModule`), the only way to write to the bucket. It checks the file's real type (from its bytes, not the browser's `mimetype`) and size against `UPLOAD_LIMITS` in `@repo/contracts`, then builds the key on the server from the owner's IDs: `claims/<claimId>/documents/<uuid>`, `restaurants/<restaurantId>/branches/<branchId>/photos/<uuid>`, `restaurants/<restaurantId>/logo/<uuid>`. Never build a key from the uploader's filename. Save the returned `key`, `contentType` and `size` on the row (`ClaimDocument.path`, `BranchPhoto.path`, `Restaurant.logoPath`), never a URL, and hand out a fresh presigned link with `getDownloadUrl()` only to a caller allowed to see the file. A new kind of upload adds an entry to `UPLOAD_LIMITS` and a key layout in `object-key.ts`. Local storage is RustFS; config is the `S3_*` env vars.
+- `DevelopmentOnlyGuard` (`src/common/guards/`) makes a route answer 404 in production; use it for demo and debug endpoints.
 - Errors: throw NestJS exceptions (`NotFoundException`, `UnauthorizedException`, `BadRequestException`). Don't return error envelopes.
 - Environment variables are validated at startup in `src/config/env.ts`. Add new ones there, in `env.d.ts`, in `.env.example`, and in `turbo.json`.
 - Tests: `*.spec.ts` next to the code (mock `PrismaService`), `test/*.e2e-spec.ts` for e2e. CI runs both. Every business rule gets a unit test.
