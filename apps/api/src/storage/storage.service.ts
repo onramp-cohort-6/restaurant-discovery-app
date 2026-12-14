@@ -1,8 +1,10 @@
 import {
+  BadRequestException,
   Injectable,
   Logger,
   OnModuleDestroy,
   OnModuleInit,
+  PayloadTooLargeException,
 } from '@nestjs/common';
 import {
   CreateBucketCommand,
@@ -14,6 +16,18 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { UPLOAD_LIMITS, type UploadContentType } from '@repo/contracts';
+import { detectContentType } from './detect-content-type';
+import { buildObjectKey, type UploadTarget } from './object-key';
+
+export type { UploadTarget } from './object-key';
+
+/** What to save on the owning row after an upload */
+export interface StoredObject {
+  key: string;
+  contentType: UploadContentType;
+  size: number;
+}
 
 // Long enough to start a download, short enough that a leaked link soon expires
 const DOWNLOAD_URL_TTL_SECONDS = 5 * 60;
@@ -54,7 +68,38 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
     this.client.destroy();
   }
 
-  async putObject(
+  /**
+   * Checks an uploaded file against its kind's limits (actual bytes, not the
+   * browser's claim), then stores it under a key built here from the owner's
+   * IDs. Save the returned key, content type and size on the owning row; the
+   * uploader's filename is only for display and downloads.
+   */
+  async upload(target: UploadTarget, body: Buffer): Promise<StoredObject> {
+    const limits = UPLOAD_LIMITS[target.kind];
+
+    if (body.length === 0) {
+      throw new BadRequestException('The file is empty.');
+    }
+    if (body.length > limits.maxBytes) {
+      throw new PayloadTooLargeException(
+        `The file is larger than ${limits.maxBytes / (1024 * 1024)} MB.`,
+      );
+    }
+
+    const contentType = detectContentType(body);
+    const allowed: readonly string[] = limits.contentTypes;
+    if (!contentType || !allowed.includes(contentType)) {
+      throw new BadRequestException(
+        `This file type isn't accepted. Upload one of: ${limits.contentTypes.join(', ')}.`,
+      );
+    }
+
+    const key = buildObjectKey(target);
+    await this.putObject(key, body, contentType);
+    return { key, contentType, size: body.length };
+  }
+
+  private async putObject(
     key: string,
     body: Buffer,
     contentType: string,

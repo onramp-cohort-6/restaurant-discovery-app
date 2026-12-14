@@ -1,10 +1,16 @@
-import { Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Logger,
+  PayloadTooLargeException,
+} from '@nestjs/common';
 import {
   CreateBucketCommand,
   HeadBucketCommand,
   NotFound,
+  PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { UPLOAD_LIMITS } from '@repo/contracts';
 import { attachmentDisposition, StorageService } from './storage.service';
 
 describe('StorageService bucket setup on startup', () => {
@@ -80,6 +86,100 @@ describe('StorageService bucket setup on startup', () => {
     expect(commandsSent().some((c) => c instanceof CreateBucketCommand)).toBe(
       false,
     );
+  });
+});
+
+describe('StorageService.upload', () => {
+  const restaurantId = '0b6f1c2e-6c3a-4f5e-9d2a-1a2b3c4d5e6f';
+  const claimId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+  const pdf = Buffer.from('%PDF-1.7 rest of the document');
+  let send: jest.SpyInstance;
+  let storage: StorageService;
+
+  beforeEach(() => {
+    send = jest
+      .spyOn(S3Client.prototype, 'send')
+      .mockResolvedValue({} as never);
+    storage = new StorageService();
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  const putSent = () =>
+    send.mock.calls
+      .map(([command]: [unknown]) => command)
+      .filter((c): c is PutObjectCommand => c instanceof PutObjectCommand);
+
+  it('stores the file under a key built from the owner, with its real type', async () => {
+    const stored = await storage.upload(
+      { kind: 'restaurantLogo', restaurantId },
+      png,
+    );
+
+    expect(stored.key).toMatch(
+      new RegExp(`^restaurants/${restaurantId}/logo/`),
+    );
+    expect(stored).toMatchObject({
+      contentType: 'image/png',
+      size: png.length,
+    });
+    const puts = putSent();
+    expect(puts).toHaveLength(1);
+    expect(puts[0]?.input).toMatchObject({
+      Key: stored.key,
+      ContentType: 'image/png',
+    });
+  });
+
+  it('accepts a PDF for a claim document', async () => {
+    await expect(
+      storage.upload({ kind: 'claimDocument', claimId }, pdf),
+    ).resolves.toMatchObject({ contentType: 'application/pdf' });
+  });
+
+  it('refuses a type the kind does not accept, without storing anything', async () => {
+    // A real PDF is fine for a claim, but not as a logo
+    await expect(
+      storage.upload({ kind: 'restaurantLogo', restaurantId }, pdf),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(putSent()).toHaveLength(0);
+  });
+
+  it('refuses bytes that are not a known type, whatever the file claims to be', async () => {
+    const script = Buffer.from('<script>alert(1)</script>');
+    await expect(
+      storage.upload({ kind: 'claimDocument', claimId }, script),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(putSent()).toHaveLength(0);
+  });
+
+  it('refuses a file over the size limit, without storing anything', async () => {
+    const tooBig = Buffer.concat([
+      png,
+      Buffer.alloc(UPLOAD_LIMITS.restaurantLogo.maxBytes),
+    ]);
+    await expect(
+      storage.upload({ kind: 'restaurantLogo', restaurantId }, tooBig),
+    ).rejects.toBeInstanceOf(PayloadTooLargeException);
+    expect(putSent()).toHaveLength(0);
+  });
+
+  it('accepts a file exactly at the size limit', async () => {
+    const atLimit = Buffer.concat([
+      png,
+      Buffer.alloc(UPLOAD_LIMITS.restaurantLogo.maxBytes - png.length),
+    ]);
+    await expect(
+      storage.upload({ kind: 'restaurantLogo', restaurantId }, atLimit),
+    ).resolves.toMatchObject({ size: UPLOAD_LIMITS.restaurantLogo.maxBytes });
+  });
+
+  it('refuses an empty file', async () => {
+    await expect(
+      storage.upload({ kind: 'claimDocument', claimId }, Buffer.alloc(0)),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(putSent()).toHaveLength(0);
   });
 });
 
