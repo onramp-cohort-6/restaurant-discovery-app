@@ -129,7 +129,7 @@ When something looks off, run `npm run setup` again first. It fixes most of thes
 - **`@repo/contracts` types not found** — run `npx tsc -p packages/contracts` once.
 - **Prisma client out of date** — `npm run db:generate`.
 - **`Invalid environment variables` on API startup** — run `npm run setup` to add new variables to your `.env`, or compare `apps/api/.env` with `apps/api/.env.example`.
-- **`Could not set up bucket` warning on API startup** — RustFS isn't running. `npm run services:init`. The API still starts; only file uploads and downloads fail.
-- **Start over** — `docker compose down -v` (wipes local DB data), then `npm run setup`.
+- **`Could not set up bucket` warning on API startup** — RustFS wasn't running when the API started. The API still starts, but uploads and downloads fail until the bucket exists, and it only tries to create it at startup. Run `npm run services:init`, then restart the API (stop `npm run dev` and start it again). The bucket shows up in the console at <http://localhost:9001>.
+- **Start over** — `docker compose down -v`, then `npm run setup`. This wipes **all** local data: the database **and every uploaded file** in RustFS. The seed brings the database rows back, but not the files. To stop the services and keep your data, use `npm run services:stop` instead.
 - **`extension "vector" is not available`** — your Postgres container still runs the old image without pgvector. Run `docker compose pull`, then `npm run services:init`. Your data is kept.
 - **Database is empty after pulling** — older versions of `docker-compose.yml` did not store Postgres data in the named volume. Run `npm run setup`.
