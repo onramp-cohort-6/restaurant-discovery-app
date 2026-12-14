@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { LucideIcon } from 'lucide-react';
-import { LayoutDashboard, Settings, LogOut, Building2 } from 'lucide-react';
-import { useAuth, useUser } from '@/hooks/use-auth';
+import { LayoutDashboard, Settings, LogOut } from 'lucide-react';
+import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
 import {
   Sidebar,
@@ -27,8 +27,9 @@ interface NavItem {
   disabled?: boolean;
 }
 
-// Navigation items for ORG_ADMIN and MEMBER roles
-const orgNavItems: NavItem[] = [
+// Navigation items for every signed-in user. Role-specific sections (owner
+// portal, admin pages) are added by the features that build them.
+const mainNavItems: NavItem[] = [
   {
     title: 'Dashboard',
     url: '/dashboard',
@@ -36,24 +37,7 @@ const orgNavItems: NavItem[] = [
   },
 ];
 
-// Navigation items for SUPER_ADMIN role
-const superAdminNavItems: NavItem[] = [
-  {
-    title: 'Organizations',
-    url: '/organizations',
-    icon: Building2,
-  },
-];
-
-const orgSecondaryNavItems: NavItem[] = [
-  {
-    title: 'Settings',
-    url: '/settings',
-    icon: Settings,
-  },
-];
-
-const superAdminSecondaryNavItems: NavItem[] = [
+const secondaryNavItems: NavItem[] = [
   {
     title: 'Settings',
     url: '/settings',
@@ -64,13 +48,6 @@ const superAdminSecondaryNavItems: NavItem[] = [
 export function AppSidebar() {
   const pathname = usePathname();
   const { logout } = useAuth();
-  const { user } = useUser({ redirectOnUnauthenticated: false });
-
-  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
-  const mainNavItems = isSuperAdmin ? superAdminNavItems : orgNavItems;
-  const secondaryNavItems = isSuperAdmin
-    ? superAdminSecondaryNavItems
-    : orgSecondaryNavItems;
 
   const isActive = (url: string) => {
     if (url === '/dashboard') {
@@ -97,7 +74,7 @@ export function AppSidebar() {
         {/* Main Navigation */}
         <SidebarGroup>
           <SidebarGroupLabel className="mb-2 px-2 text-xs font-medium uppercase tracking-wider text-gray-500">
-            {isSuperAdmin ? 'Administration' : 'Main'}
+            Main
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>

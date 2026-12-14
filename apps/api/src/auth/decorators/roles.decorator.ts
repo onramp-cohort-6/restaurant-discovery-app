@@ -13,8 +13,8 @@ export const ROLES_KEY = 'roles';
  * getAdminData() { ... }
  *
  * @example
- * @Roles('SUPER_ADMIN', 'ORG_ADMIN')
- * @Get('admin-data')
+ * @Roles('SUPER_ADMIN', 'MEMBER')
+ * @Get('signed-in-data')
  * getData() { ... }
  */
 export const Roles = (...roles: UserRole[]) => SetMetadata(ROLES_KEY, roles);

@@ -24,7 +24,6 @@ src/
   index.ts        # re-exports everything
   common/         # shared primitives (dateSchema, etc.)
   auth/           # /auth/* schemas
-  organizations/  # /organizations/* schemas
   users/          # user role + /users/me schemas
 ```
 

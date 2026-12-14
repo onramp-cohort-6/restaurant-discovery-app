@@ -10,7 +10,6 @@ export function toUserResponse(user: User): UserResponse {
     email: user.email,
     name: user.name,
     role: user.role,
-    organizationId: user.organizationId,
     isConfirmed: user.isConfirmed,
   };
 }

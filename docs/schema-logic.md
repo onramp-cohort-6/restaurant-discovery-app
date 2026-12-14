@@ -35,6 +35,8 @@ In the Tables tab: blue header = public tenant data, orange header = private ten
 
 **Account vs job.** `User` is the passport, `Membership` is the employee badge. Maria has both. Sara the diner has only the account. Owners and managers are still diners too: they browse and review other restaurants.
 
+**Platform roles and suspension.** The starter kit had a third platform role, ORG_ADMIN; it went with the `Organization` table. The migration that removed it first turns any ORG_ADMIN user into a MEMBER, because changing the enum fails while a row still holds the old value (only the kit's seed accounts had it). `User.suspendedAt` marks an account an admin has suspended. Nothing checks it yet: the request guard (Dev 2) will reject suspended accounts, and admins set it from the admin users page (M3).
+
 Rules and where they're enforced:
 
 | Rule                                                    | Enforced by                                                                              |

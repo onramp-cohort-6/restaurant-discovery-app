@@ -7,7 +7,6 @@ export const userResponseSchema = z.object({
   email: z.email(),
   name: z.string(),
   role: userRoleSchema,
-  organizationId: z.uuid().nullable(),
   isConfirmed: z.boolean(),
 });
 export type UserResponse = z.infer<typeof userResponseSchema>;

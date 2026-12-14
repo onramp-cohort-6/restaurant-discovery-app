@@ -24,7 +24,6 @@ nest generate controller <name>
 ```
 src/
   auth/           # Magic-link auth, guards, decorators, session service
-  organizations/  # Multi-tenant org admin endpoints
   database/       # PrismaService — the single Prisma client wrapper
   mail/           # BullMQ queue + processor for outbound email
   config/         # Environment variable validation
@@ -38,4 +37,4 @@ See [`../../CLAUDE.md`](../../CLAUDE.md) for the full set. Highlights:
 - DTOs come from [`@repo/contracts`](../../packages/contracts/) — never define them in this app.
 - Validate every request with `ZodValidationPipe`.
 - Database access only through injected `PrismaService`.
-- Tenant-scoped queries always filter by `organizationId`.
+- Owner-portal queries and tenant jobs are always scoped by `restaurantId`.
