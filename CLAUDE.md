@@ -157,7 +157,7 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - Index every FK with `@@index([fkField])`, unless the field is already `@unique`. Indexes on tenant tables start with `restaurantId`.
 - Cascade for owned children, `SetNull` for soft refs (author columns such as `Review.userId` are `SetNull`).
 - Create migrations with `npm run db:migrate -- --name <change>` (also regenerates the client). Don't hand-edit the SQL Prisma generates.
-- **The one exception:** what Prisma can't express — pgvector, HNSW and `pg_trgm` indexes, the `VisibleReview` view, partial unique indexes, CHECK constraints, row-level security — goes in a migration created with `npm run db:migrate -- --create-only --name <change>`, with the SQL added by hand and flagged in the PR description.
+- **The one exception:** what Prisma can't express — pgvector, HNSW and `pg_trgm` indexes, the `VisibleReview` view, partial unique indexes, CHECK constraints, row-level security, data steps such as converting old values, and running a migration in one transaction — goes in a migration created with `npm run db:migrate -- --create-only --name <change>`, with the SQL added by hand and flagged in the PR description.
 - **Schema changes go through the schema owner (Dev 1).** After the M0 schema PRs, no feature branch adds a migration without telling the team first. The reasons behind each table are in [`docs/schema-logic.md`](docs/schema-logic.md).
 - Migrations and `prisma generate` are interactive — when scripting, always pass `--name <name>` explicitly to avoid hangs.
 
