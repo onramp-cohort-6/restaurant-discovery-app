@@ -30,9 +30,20 @@ model User {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  sessions   Session[]
-  magicLinks MagicLink[]
-  profile    UserProfile?
+  sessions          Session[]
+  magicLinks        MagicLink[]
+  profile           UserProfile?
+  memberships       Membership[]
+  favouriteCuisines UserCuisine[]
+  uploadedPhotos    BranchPhoto[]
+  claims            Claim[]        @relation("ClaimClaimant")
+  reviewedClaims    Claim[]        @relation("ClaimReviewer")
+  reviews           Review[]       @relation("ReviewAuthor")
+  hiddenReviews     Review[]       @relation("ReviewHider")
+  replies           ReviewReply[]
+  reports           ReviewReport[] @relation("ReportReporter")
+  resolvedReports   ReviewReport[] @relation("ReportResolver")
+  favourites        Favourite[]
 
   @@schema("public")
 }
@@ -85,4 +96,413 @@ model MagicLink {
 
   @@index([userId])
   @@schema("private")
+}
+
+// ---------------------------------------------------------------------------
+// Tenancy: the tenant is a Restaurant. Every table of restaurant data carries a
+// required restaurantId, set when the row is created and never changed.
+// Composite foreign keys on (id, restaurantId) keep child rows inside the same
+// restaurant as their branch or review. Reasons: docs/schema-logic.md
+// ---------------------------------------------------------------------------
+
+enum MembershipRole {
+  OWNER // Runs the restaurant and all its branches; no branchId
+  MANAGER // Runs exactly one branch (Membership.branchId)
+
+  @@schema("public")
+}
+
+enum TagSource {
+  IMPORT
+  OWNER
+  AI
+  ADMIN
+
+  @@schema("public")
+}
+
+enum ClaimStatus {
+  PENDING
+  NEEDS_INFO
+  APPROVED
+  REJECTED
+
+  @@schema("private")
+}
+
+enum ReviewSource {
+  DINER
+  IMPORT
+
+  @@schema("public")
+}
+
+enum ReportReason {
+  SPAM
+  FAKE
+  ABUSIVE
+  OFF_TOPIC
+  OTHER
+
+  @@schema("public")
+}
+
+enum ReportStatus {
+  OPEN
+  KEPT
+  HIDDEN
+
+  @@schema("public")
+}
+
+// --- Catalogue -------------------------------------------------------------
+
+model Cuisine {
+  id        String   @id @default(uuid())
+  slug      String   @unique
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  restaurants Restaurant[]
+  fans        UserCuisine[]
+
+  @@schema("public")
+}
+
+// A Beirut district; "near downtown" means a branch in the Downtown area
+model Area {
+  id        String   @id @default(uuid())
+  slug      String   @unique
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  branches Branch[]
+
+  @@schema("public")
+}
+
+model Tag {
+  id        String   @id @default(uuid())
+  slug      String   @unique
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  branchTags BranchTag[]
+
+  @@schema("public")
+}
+
+// The tenant. Exists from import or seed; claimedAt is set when an admin
+// approves an ownership claim.
+model Restaurant {
+  id             String    @id @default(uuid())
+  cuisineId      String
+  name           String
+  description    String?   @db.Text
+  logoPath       String?
+  claimedAt      DateTime?
+  externalSource String?
+  externalId     String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  cuisine      Cuisine        @relation(fields: [cuisineId], references: [id], onDelete: Restrict)
+  branches     Branch[]
+  memberships  Membership[]
+  openingHours OpeningHours[]
+  photos       BranchPhoto[]
+  branchTags   BranchTag[]
+  reviews      Review[]
+  replies      ReviewReply[]
+  claims       Claim[]
+
+  @@unique([externalSource, externalId])
+  @@index([cuisineId])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Restaurant_name_trgm_idx")
+  @@index([description(ops: raw("gin_trgm_ops"))], type: Gin, map: "Restaurant_description_trgm_idx")
+  @@schema("public")
+}
+
+model Branch {
+  id                String    @id @default(uuid())
+  restaurantId      String
+  areaId            String
+  name              String
+  address           String
+  mapUrl            String? // Opens the location in a maps app; no coordinates are stored
+  phone             String?
+  avgPricePerPerson Int? // USD
+  ratingAvg         Float? // Rounded to 1 decimal; recalculated from VisibleReview on every review write
+  ratingCount       Int       @default(0)
+  externalSource    String?
+  externalId        String?
+  archivedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  restaurant   Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  area         Area           @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  openingHours OpeningHours[]
+  photos       BranchPhoto[]
+  tags         BranchTag[]
+  managers     Membership[]
+  reviews      Review[]
+  favourites   Favourite[]
+
+  @@unique([id, restaurantId]) // Target of the "same restaurant" composite foreign keys
+  @@unique([externalSource, externalId])
+  @@index([restaurantId])
+  @@index([areaId])
+  @@index([avgPricePerPerson])
+  @@index([ratingAvg])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Branch_name_trgm_idx")
+  @@schema("public")
+}
+
+model OpeningHours {
+  id           String   @id @default(uuid())
+  branchId     String
+  restaurantId String
+  dayOfWeek    Int // 0 = Sunday, as in JavaScript's getDay()
+  opensAt      Int // Minutes after midnight, Asia/Beirut
+  closesAt     Int // Minutes after midnight; above 1440 means closing after midnight
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  branch     Branch     @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([branchId, restaurantId])
+  @@index([restaurantId])
+  @@schema("public")
+}
+
+model BranchPhoto {
+  id           String   @id @default(uuid())
+  branchId     String
+  restaurantId String
+  path         String
+  position     Int
+  uploadedById String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  branch     Branch     @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  uploadedBy User?      @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([branchId, restaurantId])
+  @@index([restaurantId])
+  @@index([uploadedById])
+  @@schema("public")
+}
+
+model BranchTag {
+  id           String    @id @default(uuid())
+  branchId     String
+  tagId        String
+  restaurantId String
+  source       TagSource
+  active       Boolean   @default(true) // false = removed by the owner; imports and AI can't bring it back
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  branch     Branch     @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  tag        Tag        @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([branchId, tagId])
+  @@index([branchId, restaurantId])
+  @@index([tagId])
+  @@index([restaurantId])
+  @@schema("public")
+}
+
+// A user's job at one restaurant. OWNER has no branch; MANAGER has exactly one
+// (CHECK in SQL). One OWNER per restaurant and one OWNER membership per user
+// (partial unique indexes in SQL). A user holds at most one membership
+// (service check).
+model Membership {
+  id           String         @id @default(uuid())
+  userId       String
+  restaurantId String
+  role         MembershipRole
+  branchId     String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  // Branches are archived, never deleted: deleting a branch that still has a
+  // manager fails. NoAction (not Restrict) checks at the end of the statement,
+  // so deleting a whole restaurant still cascades cleanly.
+  branch     Branch?    @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: NoAction)
+
+  @@unique([userId, restaurantId])
+  @@index([restaurantId])
+  @@index([branchId, restaurantId])
+  @@schema("public")
+}
+
+// The 3 cuisines a diner picks at sign-up; For You starts from them
+model UserCuisine {
+  id        String   @id @default(uuid())
+  userId    String
+  cuisineId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cuisine Cuisine @relation(fields: [cuisineId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, cuisineId])
+  @@index([cuisineId])
+  @@schema("public")
+}
+
+// --- Claims (private schema) -------------------------------------------------
+
+// "I own this restaurant". No tags: the owner adds them after approval. One
+// PENDING or NEEDS_INFO claim per user (partial unique index in SQL).
+model Claim {
+  id                 String      @id @default(uuid())
+  restaurantId       String
+  claimantId         String
+  status             ClaimStatus @default(PENDING)
+  businessName       String
+  registrationNumber String
+  contactPhone       String
+  decisionReason     String?     @db.Text
+  reviewedById       String?
+  reviewedAt         DateTime?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  restaurant Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  claimant   User            @relation("ClaimClaimant", fields: [claimantId], references: [id], onDelete: Cascade)
+  reviewedBy User?           @relation("ClaimReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  documents  ClaimDocument[]
+
+  @@index([status, createdAt])
+  @@index([restaurantId])
+  @@index([claimantId])
+  @@index([reviewedById])
+  @@schema("private")
+}
+
+model ClaimDocument {
+  id           String   @id @default(uuid())
+  claimId      String
+  path         String
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  createdAt    DateTime @default(now())
+
+  claim Claim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([claimId])
+  @@schema("private")
+}
+
+// --- Reviews and social ------------------------------------------------------
+
+// Read reviews through the VisibleReview view (not deleted, not hidden).
+// Ratings are 1-5 (CHECK in SQL); the body is at most 2,000 characters (Zod).
+model Review {
+  id            String       @id @default(uuid())
+  branchId      String
+  restaurantId  String
+  userId        String? // Null for imported reviews, or once the author's account is deleted
+  source        ReviewSource @default(DINER)
+  authorName    String? // Imported reviews only
+  externalId    String?
+  rating        Int
+  foodRating    Int?
+  serviceRating Int?
+  valueRating   Int?
+  quietRating   Int?
+  body          String       @db.Text
+  editedAt      DateTime?
+  deletedAt     DateTime? // Soft delete by the author
+  hiddenAt      DateTime? // Hidden by an admin
+  hiddenById    String?
+  hiddenReason  String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  branch     Branch         @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  restaurant Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  user       User?          @relation("ReviewAuthor", fields: [userId], references: [id], onDelete: SetNull)
+  hiddenBy   User?          @relation("ReviewHider", fields: [hiddenById], references: [id], onDelete: SetNull)
+  reply      ReviewReply?
+  reports    ReviewReport[]
+
+  @@unique([id, restaurantId]) // Target of the "same restaurant" composite foreign keys
+  @@unique([source, externalId])
+  @@index([branchId, createdAt])
+  @@index([restaurantId, createdAt])
+  @@index([userId, branchId, createdAt])
+  @@index([hiddenById])
+  @@schema("public")
+}
+
+// One public reply per review, written by the restaurant's staff
+model ReviewReply {
+  id           String   @id @default(uuid())
+  reviewId     String
+  restaurantId String
+  authorId     String?
+  body         String   @db.Text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  review     Review     @relation(fields: [reviewId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  author     User?      @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@unique([reviewId, restaurantId]) // One reply per review
+  @@index([restaurantId])
+  @@index([authorId])
+  @@schema("public")
+}
+
+// One report per person per review; one admin decision closes them all
+model ReviewReport {
+  id           String       @id @default(uuid())
+  reviewId     String
+  reporterId   String
+  reason       ReportReason
+  note         String?      @db.Text
+  status       ReportStatus @default(OPEN)
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  review     Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reporter   User   @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  resolvedBy User?  @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@unique([reviewId, reporterId])
+  @@index([status, createdAt])
+  @@index([reporterId])
+  @@index([resolvedById])
+  @@schema("public")
+}
+
+model Favourite {
+  id        String   @id @default(uuid())
+  userId    String
+  branchId  String
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, branchId])
+  @@index([branchId])
+  @@schema("public")
 }

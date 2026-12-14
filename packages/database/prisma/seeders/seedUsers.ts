@@ -1,8 +1,12 @@
 import { PrismaClient, Prisma } from '../../src/generated/prisma/client';
 
+// The seeded admin. seedRestaurants records it as the reviewer of the sample
+// claims and the moderator of the hidden sample review.
+export const SEED_ADMIN_EMAIL = 'admin@bootcamp-starter.local';
+
 const SUPER_ADMINS: Prisma.UserCreateManyInput[] = [
   {
-    email: 'admin@bootcamp-starter.local',
+    email: SEED_ADMIN_EMAIL,
     name: 'Super Admin',
   },
   // Add more super admins as needed

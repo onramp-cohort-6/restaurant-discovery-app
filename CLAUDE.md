@@ -42,10 +42,11 @@ Update your row in every PR. Status: Planned, In progress, Done, Waiting (with t
 | Area               | Feature                                                                                        | Owner | Milestone | Status               | PR  |
 | ------------------ | ---------------------------------------------------------------------------------------------- | ----- | --------- | -------------------- | --- |
 | Foundation         | Team CLAUDE.md                                                                                 | Dev 1 | M0        | Done                 | #2  |
-| Foundation         | Schema: tenancy cleanup (Organization removed; roles SUPER_ADMIN, MEMBER; `suspendedAt` added) | Dev 1 | M0        | In progress          | #3  |
-| Foundation         | Schema: catalogue, claims, reviews, AI tables                                                  | Dev 1 | M0        | In progress          | —   |
+| Foundation         | Schema: tenancy cleanup (Organization removed; roles SUPER_ADMIN, MEMBER; `suspendedAt` added) | Dev 1 | M0        | Done                 | #3  |
+| Foundation         | Schema: catalogue, claims, reviews                                                             | Dev 1 | M0        | In progress          | #4  |
+| Foundation         | Schema: AI tables (embeddings, summaries, mentions, insights)                                  | Dev 1 | M0        | Planned              | —   |
 | Foundation         | Schema: imports                                                                                | Dev 1 | M1        | Waiting (instructor) | —   |
-| Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | Planned              | —   |
+| Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | In progress          | #4  |
 | Foundation         | Tenant scoping: Prisma extension, request and role guards                                      | Dev 2 | M0        | Planned              | —   |
 | Foundation         | AI client, embedding queue, `vectorSearch()`                                                   | Dev 3 | M0        | Planned              | —   |
 | Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | In progress          | #5  |
@@ -92,6 +93,10 @@ Remove an item once it's answered, and record the answer where it belongs in thi
 npm run setup        # first run: .env files, install, docker services, migrate, seed (safe to re-run)
 npm run dev          # web :3000, api :3001, mailpit :8025
 ```
+
+## Seed data
+
+`npm run db:seed` loads Beirut sample data (safe to re-run): 9 cuisines (including "Other"), 24 Beirut neighbourhoods, 10 ambiance tags, 9 restaurants with 11 branches (Cedar & Thyme and Trattoria Sole are claimed, each with an owner and a manager), 5 diners, 25 reviews (one hidden, one deleted), favourites, and two open claims (one PENDING, one NEEDS_INFO). Accounts are listed in the README. Seeded restaurants and branches have `externalSource = 'seed'`.
 
 ## Conventions (read before editing)
 
@@ -154,10 +159,12 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 
 - Two schemas: `public` for user-facing models, `private` for sensitive data (`Session`, `MagicLink`, `Claim`, `ClaimDocument`). Every model declares `@@schema(...)`.
 - UUID primary keys (`@id @default(uuid())`), `createdAt`/`updatedAt` on every mutable model.
-- Index every FK with `@@index([fkField])`, unless the field is already `@unique`. Indexes on tenant tables start with `restaurantId`.
+- Index every FK with `@@index([fkField])`, unless the field is already `@unique`. On tenant tables, indexes for owner-portal queries and tenant jobs start with `restaurantId`. Two kinds start with `branchId` on purpose: the `[branchId, restaurantId]` indexes behind the composite foreign keys, and indexes for public branch pages such as `Review [branchId, createdAt]`.
 - Cascade for owned children, `SetNull` for soft refs (author columns such as `Review.userId` are `SetNull`).
 - Create migrations with `npm run db:migrate -- --name <change>` (also regenerates the client). Don't hand-edit the SQL Prisma generates.
 - **The one exception:** what Prisma can't express — pgvector, HNSW and `pg_trgm` indexes, the `VisibleReview` view, partial unique indexes, CHECK constraints, row-level security, data steps such as converting old values, and running a migration in one transaction — goes in a migration created with `npm run db:migrate -- --create-only --name <change>`, with the SQL added by hand and flagged in the PR description.
+- **Hand-written constraints survive later migrations:** Prisma ignores partial indexes, CHECKs and views when it generates a migration, so it won't drop them. Check each new migration anyway. **Dropping a column is the exception:** Postgres silently deletes any CHECK or partial index that mentions it, including that CHECK's rules on other columns, so recreate them in the same migration.
+- **Changing `Review`'s columns means recreating `VisibleReview`:** the view is `SELECT *` from `Review`, but Postgres fixes its column list when the view is created. An added column doesn't appear in it, and dropping a column or changing its type fails. So a migration that adds, drops or changes a `Review` column starts with a hand-written `DROP VIEW "VisibleReview";` and ends with `CREATE VIEW "VisibleReview" AS SELECT * FROM "Review" WHERE "deletedAt" IS NULL AND "hiddenAt" IS NULL;` (flagged in the PR). Prisma generates neither.
 - **Schema changes go through the schema owner (Dev 1).** After the M0 schema PRs, no feature branch adds a migration without telling the team first. The reasons behind each table are in [`docs/schema-logic.md`](docs/schema-logic.md).
 - Migrations and `prisma generate` are interactive — when scripting, always pass `--name <name>` explicitly to avoid hangs.
 
