@@ -132,4 +132,5 @@ When something looks off, run `npm run setup` again first. It fixes most of thes
 - **Prisma client out of date** — `npm run db:generate`.
 - **`Invalid environment variables` on API startup** — compare `apps/api/.env` with `apps/api/.env.example`.
 - **Start over** — `docker compose down -v` (wipes local DB data), then `npm run setup`.
+- **`extension "vector" is not available`** — your Postgres container still runs the old image without pgvector. Run `docker compose pull`, then `npm run services:init`. Your data is kept.
 - **Database is empty after pulling** — older versions of `docker-compose.yml` did not store Postgres data in the named volume. Run `npm run setup`.
