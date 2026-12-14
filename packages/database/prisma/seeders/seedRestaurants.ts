@@ -561,9 +561,15 @@ async function seedRestaurantRows(prisma: Prisma.TransactionClient) {
 
   // The seeded admin by email, not "the first SUPER_ADMIN", which could be any
   // admin in a database with several
-  const admin = await prisma.user.findFirstOrThrow({
+  const admin = await prisma.user.findFirst({
     where: { email: SEED_ADMIN_EMAIL, role: 'SUPER_ADMIN' },
   });
+  if (!admin) {
+    throw new Error(
+      `Seed admin ${SEED_ADMIN_EMAIL} is missing or is not a SUPER_ADMIN. ` +
+        'Reset the local database (npm run db:reset), then seed again.',
+    );
+  }
 
   // Branch key -> ids, for reviews and favourites
   const branchIds = new Map<string, { id: string; restaurantId: string }>();
