@@ -158,7 +158,7 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 
 - Two schemas: `public` for user-facing models, `private` for sensitive data (`Session`, `MagicLink`, `Claim`, `ClaimDocument`). Every model declares `@@schema(...)`.
 - UUID primary keys (`@id @default(uuid())`), `createdAt`/`updatedAt` on every mutable model.
-- Index every FK with `@@index([fkField])`, unless the field is already `@unique`. Indexes on tenant tables start with `restaurantId`.
+- Index every FK with `@@index([fkField])`, unless the field is already `@unique`. On tenant tables, indexes for owner-portal queries and tenant jobs start with `restaurantId`. Two kinds start with `branchId` on purpose: the `[branchId, restaurantId]` indexes behind the composite foreign keys, and indexes for public branch pages such as `Review [branchId, createdAt]`.
 - Cascade for owned children, `SetNull` for soft refs (author columns such as `Review.userId` are `SetNull`).
 - Create migrations with `npm run db:migrate -- --name <change>` (also regenerates the client). Don't hand-edit the SQL Prisma generates.
 - **The one exception:** what Prisma can't express — pgvector, HNSW and `pg_trgm` indexes, the `VisibleReview` view, partial unique indexes, CHECK constraints, row-level security — goes in a migration created with `npm run db:migrate -- --create-only --name <change>`, with the SQL added by hand and flagged in the PR description.

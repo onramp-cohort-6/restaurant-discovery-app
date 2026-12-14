@@ -1,4 +1,5 @@
 import { PrismaClient, Prisma } from '../../src/generated/prisma/client';
+import { SEED_ADMIN_EMAIL } from './seedUsers';
 
 // Beirut sample data: 2 claimed restaurants (an owner and a manager each) and
 // unclaimed listings, with diners, reviews, favourites and open claims.
@@ -558,8 +559,10 @@ async function seedRestaurantRows(prisma: Prisma.TransactionClient) {
   const areaId = bySlug(areas);
   const tagId = bySlug(tags);
 
+  // The seeded admin by email, not "the first SUPER_ADMIN", which could be any
+  // admin in a database with several
   const admin = await prisma.user.findFirstOrThrow({
-    where: { role: 'SUPER_ADMIN' },
+    where: { email: SEED_ADMIN_EMAIL, role: 'SUPER_ADMIN' },
   });
 
   // Branch key -> ids, for reviews and favourites
@@ -707,7 +710,8 @@ async function seedRestaurantRows(prisma: Prisma.TransactionClient) {
     });
   }
 
-  // Ratings: recalculated from visible reviews, as on every review write
+  // Ratings: recalculated from visible reviews, as on every review write. Only
+  // the seed's own branches; any other branch in the database is left alone.
   await prisma.$executeRaw`
     UPDATE "Branch" AS b
     SET "ratingAvg" = s.avg, "ratingCount" = s.cnt
@@ -718,7 +722,8 @@ async function seedRestaurantRows(prisma: Prisma.TransactionClient) {
       FROM "VisibleReview"
       GROUP BY "branchId"
     ) AS s
-    WHERE b."id" = s."branchId"`;
+    WHERE b."id" = s."branchId"
+      AND b."externalSource" = ${SEED_SOURCE}`;
 
   // Diners' sign-up cuisines and favourites
   await prisma.userCuisine.createMany({
