@@ -48,7 +48,7 @@ Update your row in every PR. Status: Planned, In progress, Done, Waiting (with t
 | Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | Planned              | —   |
 | Foundation         | Tenant scoping: Prisma extension, request and role guards                                      | Dev 2 | M0        | Planned              | —   |
 | Foundation         | AI client, embedding queue, `vectorSearch()`                                                   | Dev 3 | M0        | Planned              | —   |
-| Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | Planned              | —   |
+| Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | In progress          | #5  |
 | Discovery          | Import job (our own generated file)                                                            | Dev 1 | M1        | Waiting (instructor) | —   |
 | Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Planned              | —   |
 | Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Planned              | —   |
@@ -81,7 +81,7 @@ Remove an item once it's answered, and record the answer where it belongs in thi
 
 - **`apps/api`** — NestJS 11 on port 3001
 - **`apps/web`** — Next.js 16 (App Router) + React 19 + Tailwind v4 + shadcn/ui on port 3000
-- **`packages/database`** — Prisma 7 + PostgreSQL 18 (pgvector), exported as `@repo/db`
+- **`packages/database`** — Prisma 7 + PostgreSQL 18 with pgvector 0.8.7 (image `pgvector/pgvector:0.8.7-pg18`, pinned), exported as `@repo/db`
 - **`packages/contracts`** — Zod schemas shared by api + web, exported as `@repo/contracts`
 - **AI** — OpenAI `text-embedding-3-small` for embeddings (`vector(1536)`); the chat model is still to be chosen
 - **Docker services** — Postgres :5433, Redis :6380, Mailpit :8025
