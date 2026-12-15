@@ -170,11 +170,13 @@ model Cuisine {
   @@schema("public")
 }
 
-// A Beirut district; "near downtown" means a branch in the Downtown area
+// A Beirut neighbourhood or a town elsewhere in Lebanon. "Near downtown" means a
+// branch in the Downtown area; "in Beirut" means any area whose city is Beirut.
 model Area {
   id        String   @id @default(uuid())
   slug      String   @unique
   name      String
+  city      String // "Beirut" for its neighbourhoods; a town's own name otherwise
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -231,7 +233,7 @@ model Branch {
   restaurantId      String
   areaId            String
   name              String
-  address           String
+  address           String? // Optional: imported listings have only a map link
   mapUrl            String? // Opens the location in a maps app; no coordinates are stored
   phone             String?
   avgPricePerPerson Int? // USD

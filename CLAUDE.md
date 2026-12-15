@@ -4,7 +4,7 @@ Rules for Claude Code in this repo. The whole team uses Claude Code, so this fil
 
 ## What this repo is
 
-The Restaurant Discovery App: diners in Beirut browse restaurants, review them and search with AI; owners manage their restaurant, branches and staff; admins moderate. It is built on the bootcamp's Turborepo starter kit.
+The Restaurant Discovery App: diners across Lebanon browse restaurants, review them and search with AI; owners manage their restaurant, branches and staff; admins moderate. It is built on the bootcamp's Turborepo starter kit.
 
 - **Approved schema and architecture:** https://claude.ai/artifact/AvUueEi7DTWb3s8AU5YJWR (approved by the team on 11 Dec 2026). Don't change the data model without telling the team first.
 - **Why the schema looks the way it does:** [`docs/schema-logic.md`](docs/schema-logic.md). Read it before changing the schema, writing a query on tenant data, or answering a question about a table.
@@ -39,41 +39,41 @@ This file is the team's shared memory. Every developer updates it in the same PR
 
 Update your row in every PR. Status: Planned, In progress, Done, Waiting (with the reason) or Descoped.
 
-| Area               | Feature                                                                                        | Owner | Milestone | Status               | PR  |
-| ------------------ | ---------------------------------------------------------------------------------------------- | ----- | --------- | -------------------- | --- |
-| Foundation         | Team CLAUDE.md                                                                                 | Dev 1 | M0        | Done                 | #2  |
-| Foundation         | Schema: tenancy cleanup (Organization removed; roles SUPER_ADMIN, MEMBER; `suspendedAt` added) | Dev 1 | M0        | Done                 | #3  |
-| Foundation         | Schema: catalogue, claims, reviews                                                             | Dev 1 | M0        | In progress          | #4  |
-| Foundation         | Schema: AI tables (embeddings, summaries, mentions, insights)                                  | Dev 1 | M0        | Planned              | —   |
-| Foundation         | Schema: imports                                                                                | Dev 1 | M1        | Waiting (instructor) | —   |
-| Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | In progress          | #4  |
-| Foundation         | Tenant scoping: Prisma extension, request and role guards                                      | Dev 2 | M0        | Planned              | —   |
-| Foundation         | AI client, embedding queue, `vectorSearch()`                                                   | Dev 3 | M0        | Planned              | —   |
-| Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | In progress          | #5  |
-| Foundation         | File storage: RustFS, `StorageService`                                                         | Dev 3 | M0        | In progress          | #6  |
-| Discovery          | Import job (our own generated file)                                                            | Dev 1 | M1        | Waiting (instructor) | —   |
-| Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Planned              | —   |
-| Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Planned              | —   |
-| Discovery          | AI search: embed-branch job, quota, refinement                                                 | Dev 1 | M2        | Planned              | —   |
-| Discovery          | Sign-up, profile and settings                                                                  | Dev 1 | M2        | Planned              | —   |
-| Discovery          | Favourites and For You                                                                         | Dev 1 | M3        | Planned              | —   |
-| Discovery          | Import logs page (admin)                                                                       | Dev 1 | M3        | Waiting (instructor) | —   |
-| Reviews and AI     | Write, edit and delete reviews; ratings; scores                                                | Dev 2 | M1        | Planned              | —   |
-| Reviews and AI     | Review summaries; AI-picked tags (proposed)                                                    | Dev 2 | M2        | Planned              | —   |
-| Reviews and AI     | Report and moderation                                                                          | Dev 2 | M2        | Planned              | —   |
-| Reviews and AI     | Reviews inbox and replies                                                                      | Dev 2 | M2        | Planned              | —   |
-| Reviews and AI     | Review analysis, suggested replies, insights                                                   | Dev 2 | M3        | Planned              | —   |
-| Reviews and AI     | Analytics page and owner dashboard                                                             | Dev 2 | M3        | Planned              | —   |
-| Business and admin | Claims and the admin claims queue                                                              | Dev 3 | M1        | Planned              | —   |
-| Business and admin | Owner portal: settings, branches, staff                                                        | Dev 3 | M2        | Planned              | —   |
-| Business and admin | Admin restaurants and users                                                                    | Dev 3 | M3        | Planned              | —   |
-| Business and admin | Row-level security (schema PR 7) and isolation tests                                           | Dev 3 | M3        | Planned              | —   |
+| Area               | Feature                                                                                        | Owner | Milestone | Status      | PR  |
+| ------------------ | ---------------------------------------------------------------------------------------------- | ----- | --------- | ----------- | --- |
+| Foundation         | Team CLAUDE.md                                                                                 | Dev 1 | M0        | Done        | #2  |
+| Foundation         | Schema: tenancy cleanup (Organization removed; roles SUPER_ADMIN, MEMBER; `suspendedAt` added) | Dev 1 | M0        | Done        | #3  |
+| Foundation         | Schema: catalogue, claims, reviews                                                             | Dev 1 | M0        | Done        | #4  |
+| Foundation         | Schema: AI tables (embeddings, summaries, mentions, insights)                                  | Dev 1 | M0        | Planned     | —   |
+| Foundation         | Schema: areas by city, optional address, Lebanon-wide catalogue                                | Dev 1 | M1        | Done        | #8  |
+| Foundation         | Schema: imports                                                                                | Dev 1 | M1        | Planned     | —   |
+| Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | Done        | #4  |
+| Foundation         | Tenant scoping: Prisma extension, request and role guards                                      | Dev 2 | M0        | Planned     | —   |
+| Foundation         | AI client, embedding queue, `vectorSearch()`                                                   | Dev 3 | M0        | Planned     | —   |
+| Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | In progress | #5  |
+| Foundation         | File storage: RustFS, `StorageService`                                                         | Dev 3 | M0        | In progress | #6  |
+| Discovery          | Import job (the instructor's listings, kept out of git)                                        | Dev 1 | M1        | Planned     | —   |
+| Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Planned     | —   |
+| Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Planned     | —   |
+| Discovery          | AI search: embed-branch job, quota, refinement                                                 | Dev 1 | M2        | Planned     | —   |
+| Discovery          | Sign-up, profile and settings                                                                  | Dev 1 | M2        | Planned     | —   |
+| Discovery          | Favourites and For You                                                                         | Dev 1 | M3        | Planned     | —   |
+| Discovery          | Import logs page (admin)                                                                       | Dev 1 | M3        | Planned     | —   |
+| Reviews and AI     | Write, edit and delete reviews; ratings; scores                                                | Dev 2 | M1        | Planned     | —   |
+| Reviews and AI     | Review summaries; AI-picked tags (proposed)                                                    | Dev 2 | M2        | Planned     | —   |
+| Reviews and AI     | Report and moderation                                                                          | Dev 2 | M2        | Planned     | —   |
+| Reviews and AI     | Reviews inbox and replies                                                                      | Dev 2 | M2        | Planned     | —   |
+| Reviews and AI     | Review analysis, suggested replies, insights                                                   | Dev 2 | M3        | Planned     | —   |
+| Reviews and AI     | Analytics page and owner dashboard                                                             | Dev 2 | M3        | Planned     | —   |
+| Business and admin | Claims and the admin claims queue                                                              | Dev 3 | M1        | Planned     | —   |
+| Business and admin | Owner portal: settings, branches, staff                                                        | Dev 3 | M2        | Planned     | —   |
+| Business and admin | Admin restaurants and users                                                                    | Dev 3 | M3        | Planned     | —   |
+| Business and admin | Row-level security (schema PR 7) and isolation tests                                           | Dev 3 | M3        | Planned     | —   |
 
 ## Open questions
 
 Remove an item once it's answered, and record the answer where it belongs in this file.
 
-- **Instructor:** is seeded data acceptable instead of scraped listings, and does the import feature stay?
 - **LLM provider** for search filters, reasons, summaries, insights and suggested replies (embeddings are OpenAI).
 - **Instructor heads-up:** diner AI search reads public branch embeddings across restaurants (before Dec 17).
 - **Auth tests:** how the Guide's register, login, refresh and logout tests map onto the kit's magic-link sign-in.
@@ -97,7 +97,9 @@ npm run dev          # web :3000, api :3001, mailpit :8025, rustfs console :9001
 
 ## Seed data
 
-`npm run db:seed` loads Beirut sample data (safe to re-run): 9 cuisines (including "Other"), 24 Beirut neighbourhoods, 10 ambiance tags, 9 restaurants with 11 branches (Cedar & Thyme and Trattoria Sole are claimed, each with an owner and a manager), 5 diners, 25 reviews (one hidden, one deleted), favourites, and two open claims (one PENDING, one NEEDS_INFO). Accounts are listed in the README. Seeded restaurants and branches have `externalSource = 'seed'`.
+`npm run db:seed` loads sample data (safe to re-run): 15 cuisines (including "Other"), 51 areas (24 Beirut neighbourhoods and 27 towns elsewhere in Lebanon), 21 tags (ambiance and amenities), 9 made-up Beirut restaurants with 11 branches (Cedar & Thyme and Trattoria Sole are claimed, each with an owner and a manager), 5 diners, 25 reviews (one hidden, one deleted), favourites, and two open claims (one PENDING, one NEEDS_INFO). Accounts are listed in the README. Seeded restaurants and branches have `externalSource = 'seed'`.
+
+**Real listings:** the instructor shared real restaurant data from across Lebanon. It is never committed: it lives in the git-ignored `packages/database/data/` folder, is shared privately within the team, and the import job (planned) loads it from there. CI and fresh clones run on the made-up seed alone.
 
 ## Conventions (read before editing)
 
@@ -127,7 +129,7 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - **Reviews are read through the `VisibleReview` view** (not deleted, not hidden): pages, averages, summaries, search and embeddings.
 - **`Branch.ratingAvg` and `ratingCount`** are recalculated in SQL from `VisibleReview`, in the same transaction as every review write, never by adding or subtracting. `ratingAvg` is rounded to 1 decimal place.
 - **Opening hours:** `dayOfWeek` 0 = Sunday (JavaScript's `getDay()`); `opensAt` and `closesAt` are minutes after midnight in `Asia/Beirut`; `closesAt` above 1440 means closing after midnight.
-- **No coordinates:** a branch has `mapUrl`; "near X" means the branch's `Area`.
+- **No coordinates:** a branch has `mapUrl`; "near X" means the branch's `Area`. An area is a Beirut neighbourhood or a town, and `Area.city` groups them, so "in Beirut" means `city = 'Beirut'`. `Branch.address` is optional: imported listings have only a map link.
 - **Review body:** required, at most 2,000 characters, checked in the Zod contract.
 - **AI output** (summaries, mentions, insights, embeddings) is written by background jobs and stored; pages never call the LLM. Suggested replies are drafted on click, never stored and never posted automatically.
 
@@ -167,7 +169,14 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - Create migrations with `npm run db:migrate -- --name <change>` (also regenerates the client). Don't hand-edit the SQL Prisma generates.
 - **The one exception:** what Prisma can't express — pgvector, HNSW and `pg_trgm` indexes, the `VisibleReview` view, partial unique indexes, CHECK constraints, row-level security, data steps such as converting old values, and running a migration in one transaction — goes in a migration created with `npm run db:migrate -- --create-only --name <change>`, with the SQL added by hand and flagged in the PR description.
 - **Hand-written constraints survive later migrations:** Prisma ignores partial indexes, CHECKs and views when it generates a migration, so it won't drop them. Check each new migration anyway. **Dropping a column is the exception:** Postgres silently deletes any CHECK or partial index that mentions it, including that CHECK's rules on other columns, so recreate them in the same migration.
-- **Changing `Review`'s columns means recreating `VisibleReview`:** the view is `SELECT *` from `Review`, but Postgres fixes its column list when the view is created. An added column doesn't appear in it, and dropping a column or changing its type fails. So a migration that adds, drops or changes a `Review` column starts with a hand-written `DROP VIEW "VisibleReview";` and ends with `CREATE VIEW "VisibleReview" AS SELECT * FROM "Review" WHERE "deletedAt" IS NULL AND "hiddenAt" IS NULL;` (flagged in the PR). Prisma generates neither.
+- **Changing `Review`'s columns means recreating `VisibleReview`:** the view is `SELECT *` from `Review`, but Postgres fixes its column list when the view is created. An added column doesn't appear in it, and dropping a column or changing its type fails. So create such a migration with `--create-only` and wrap Prisma's change like this, in one transaction so a failure leaves the view in place (flagged in the PR):
+  ```sql
+  BEGIN;
+  DROP VIEW "VisibleReview";
+  -- Prisma's change to "Review" goes here
+  CREATE VIEW "VisibleReview" AS SELECT * FROM "Review" WHERE "deletedAt" IS NULL AND "hiddenAt" IS NULL;
+  COMMIT;
+  ```
 - **Schema changes go through the schema owner (Dev 1).** After the M0 schema PRs, no feature branch adds a migration without telling the team first. The reasons behind each table are in [`docs/schema-logic.md`](docs/schema-logic.md).
 - Migrations and `prisma generate` are interactive — when scripting, always pass `--name <name>` explicitly to avoid hangs.
 
@@ -207,6 +216,7 @@ Run those commands locally before pushing if you want a pre-flight check.
 ## Things NOT to do
 
 - Don't commit `.env` files or secrets.
+- Don't commit the instructor's restaurant data, or values copied from it: it is real. Keep it in `packages/database/data/` (git-ignored).
 - Don't add Husky / lint-staged / pre-commit hooks. Quality gates live in CI.
 - Don't define DTOs in `apps/api` or `apps/web` — put them in `packages/contracts`.
 - Don't access Prisma directly from controllers — go through a service that uses `PrismaService`.
