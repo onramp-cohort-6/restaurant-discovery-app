@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
@@ -67,6 +67,19 @@ describe('AuthService', () => {
       expect(prisma.magicLink.create).toHaveBeenCalledTimes(1);
       expect(mailQueue.add).toHaveBeenCalledTimes(1);
     });
+
+    it('sends no link to a suspended user, and does not say so', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        ...user,
+        suspendedAt: new Date(),
+      });
+
+      await expect(service.requestMagicLink(user.email)).resolves.toEqual({
+        success: true,
+      });
+      expect(prisma.magicLink.create).not.toHaveBeenCalled();
+      expect(mailQueue.add).not.toHaveBeenCalled();
+    });
   });
 
   describe('verifyMagicLink', () => {
@@ -91,6 +104,19 @@ describe('AuthService', () => {
       await expect(service.verifyMagicLink('token')).rejects.toBeInstanceOf(
         NotFoundException,
       );
+      expect(sessionService.createSession).not.toHaveBeenCalled();
+    });
+
+    it('refuses a link sent before the account was suspended', async () => {
+      prisma.magicLink.findUnique.mockResolvedValue({
+        ...magicLink,
+        user: { ...user, suspendedAt: new Date() },
+      });
+
+      await expect(service.verifyMagicLink('token')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.magicLink.updateMany).not.toHaveBeenCalled();
       expect(sessionService.createSession).not.toHaveBeenCalled();
     });
 
