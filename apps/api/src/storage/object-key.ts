@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { BadRequestException } from '@nestjs/common';
 import type { UploadKind } from '@repo/contracts';
 
 /**
@@ -17,12 +18,13 @@ export type UploadTarget =
   | Target<'restaurantLogo', { restaurantId: string }>;
 
 // Our IDs are UUIDs (`@default(uuid())`). Anything else could smuggle `/` or
-// `..` into the key, so refuse it rather than escape it.
+// `..` into the key, so refuse it rather than escape it. A 400, not a 500:
+// the ID can come from a route parameter.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function id(value: string, name: string): string {
   if (!UUID.test(value)) {
-    throw new Error(`${name} must be a UUID to build an object key`);
+    throw new BadRequestException(`${name} must be a UUID.`);
   }
   return value.toLowerCase();
 }

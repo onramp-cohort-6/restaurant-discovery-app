@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { buildObjectKey } from './object-key';
 
 const restaurantId = '0b6f1c2e-6c3a-4f5e-9d2a-1a2b3c4d5e6f';
@@ -36,9 +37,17 @@ describe('buildObjectKey', () => {
   it.each(['../other-restaurant', 'a/b', '', 'not-a-uuid'])(
     'refuses an ID that is not a UUID (%p)',
     (badId) => {
-      expect(() =>
-        buildObjectKey({ kind: 'restaurantLogo', restaurantId: badId }),
-      ).toThrow('restaurantId must be a UUID');
+      const build = () =>
+        buildObjectKey({ kind: 'restaurantLogo', restaurantId: badId });
+      expect(build).toThrow(BadRequestException);
+      expect(build).toThrow('restaurantId must be a UUID');
     },
   );
+
+  it.each([
+    ['claimId', { kind: 'claimDocument', claimId: 'x' }],
+    ['branchId', { kind: 'branchPhoto', restaurantId, branchId: '../x' }],
+  ] as const)('checks %s too', (name, target) => {
+    expect(() => buildObjectKey(target)).toThrow(`${name} must be a UUID`);
+  });
 });
