@@ -48,7 +48,7 @@ Update your row in every PR. Status: Planned, In progress, Done, Waiting (with t
 | Foundation         | Schema: areas by city, optional address, Lebanon-wide catalogue                                | Dev 1 | M1        | Done        | #8  |
 | Foundation         | Schema: imports                                                                                | Dev 1 | M1        | Planned     | —   |
 | Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | Done        | #4  |
-| Foundation         | Tenant scoping: Prisma extension, request and role guards                                      | Dev 2 | M0        | Planned     | —   |
+| Foundation         | Tenant scoping: Prisma extension, request and role guards                                      | Dev 2 | M0        | Done        | #13 |
 | Foundation         | AI client, embedding queue, `vectorSearch()`                                                   | Dev 3 | M0        | Planned     | —   |
 | Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | In progress | #5  |
 | Foundation         | File storage: RustFS, `StorageService`                                                         | Dev 3 | M0        | In progress | #6  |
@@ -117,10 +117,11 @@ After changing contracts, run `npx tsc -p packages/contracts` to rebuild before 
 - **Tenant column: `restaurantId`,** required on every table of restaurant data, set when the row is created and never changed. Copy it from the parent branch or review; composite foreign keys on `(id, restaurantId)` reject a mismatch.
 - **Roles:** `User.role` is the platform role (SUPER_ADMIN or MEMBER). The role inside a restaurant is `Membership(userId, restaurantId, role, branchId)`: OWNER (no branch) or MANAGER (exactly one branch). A user holds at most one membership.
 - **Public vs private tenant data:** Branch, OpeningHours, BranchPhoto, BranchTag, Review, ReviewReply, ReviewSummary and BranchEmbedding are public; diners read them across restaurants. Membership, ReviewEmbedding, ReviewMention and BranchInsight are private to the restaurant's staff and sit behind row-level security. Admins never read the insight tables.
-- **Every owner-portal query and tenant job is scoped by `restaurantId`.** Even `findUnique` becomes `findFirst({ where: { id, restaurantId } })`. Once the tenant Prisma extension lands, scope through it instead of by hand in each handler.
-- **Managers** read and write only their own branch (`Membership.branchId`).
+- **Every owner-portal query and tenant job goes through the tenant client:** `this.prisma.forTenant(membership)` in a handler, `forTenant({ restaurantId })` in a job (`src/database/tenant-scope.ts`). It adds `restaurantId` to every where clause, `findUnique` included, sets it on new rows and won't change it. It refuses tables without `restaurantId`, nested writes and raw SQL; it doesn't scope `include` or `select`. Raw SQL goes through `PrismaService`, with `restaurantId` in the `WHERE` by hand.
+- **Managers** read and write only their own branch (`Membership.branchId`). `forTenant(membership)` narrows a manager's queries to it, so another branch's row answers 404.
+- **Staff routes:** `@TenantRoles('OWNER')` or `@TenantRoles('OWNER', 'MANAGER')`, and `@CurrentMembership()` for the caller's restaurant, role and branch. The `AuthGuard` loads the membership on every request; diners and admins have none and get a 403.
 - **Vector search** only through `vectorSearch()`, always with a scope: public (branch embeddings) or one restaurant (review embeddings).
-- **BullMQ jobs** carry `restaurantId` (and `branchId` where relevant) and apply the same scoping.
+- **BullMQ jobs** carry `restaurantId` (and `branchId` where relevant) and query through `forTenant()`.
 
 Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 
@@ -138,7 +139,7 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - One folder per feature: `src/<feature>/<feature>.{controller,service,module}.ts`. Register the module in `app.module.ts`.
 - Validate every request body / query with `ZodValidationPipe` from `src/common/pipes/`. Schemas come from `@repo/contracts`. Pass it to the parameter (`@Body(new ZodValidationPipe(schema))`), not `@UsePipes`, which would also run it on `@CurrentUser()` and route params.
 - Database access only through `PrismaService` (extends `PrismaClient`, in `src/database/`). Never `new PrismaClient()` outside `packages/database`.
-- Routes are protected by default (global `AuthGuard`). Use `@Public()` for what visitors can reach (browse, branch and restaurant pages, keyword search), `@Roles(...)` to restrict by role, `@CurrentUser()` to get the calling user.
+- Routes are protected by default (global `AuthGuard`, which also turns away suspended accounts). Use `@Public()` for what visitors can reach (browse, branch and restaurant pages, keyword search), `@Roles(...)` to restrict by platform role, `@TenantRoles(...)` by role in the restaurant, `@CurrentUser()` and `@CurrentMembership()` to get the calling user and their membership.
 - Cookie-based sessions (`bootcamp_starter_session`, `HttpOnly`, 7-day TTL). Magic-link auth only — no passwords.
 - Async work goes through BullMQ. See `src/mail/` for the canonical pattern: constants → module → service → processor.
 - Files go through `StorageService.upload(target, buffer)` (`src/storage/`; import `StorageModule`), the only way to write to the bucket. It checks the file's real type (from its bytes, not the browser's `mimetype`) and size against `UPLOAD_LIMITS` in `@repo/contracts`, then builds the key on the server from the owner's IDs: `claims/<claimId>/documents/<uuid>`, `restaurants/<restaurantId>/branches/<branchId>/photos/<uuid>`, `restaurants/<restaurantId>/logo/<uuid>`. Never build a key from the uploader's filename. Save the returned `key`, `contentType` and `size` on the row (`ClaimDocument.path`, `BranchPhoto.path`, `Restaurant.logoPath`), never a URL, and hand out a fresh presigned link with `getDownloadUrl()` only to a caller allowed to see the file. A new kind of upload adds an entry to `UPLOAD_LIMITS` and a key layout in `object-key.ts`. Local storage is RustFS; config is the `S3_*` env vars.
@@ -220,7 +221,7 @@ Run those commands locally before pushing if you want a pre-flight check.
 - Don't add Husky / lint-staged / pre-commit hooks. Quality gates live in CI.
 - Don't define DTOs in `apps/api` or `apps/web` — put them in `packages/contracts`.
 - Don't access Prisma directly from controllers — go through a service that uses `PrismaService`.
-- Don't run an owner-portal query or a tenant job without `restaurantId`.
+- Don't run an owner-portal query or a tenant job outside `prisma.forTenant()` (or, for raw SQL, without `restaurantId` in the `WHERE`).
 - Don't query embeddings except through `vectorSearch()`.
 - Don't call the LLM during a page request.
 - Don't hand-edit files under `apps/web/components/ui/`.

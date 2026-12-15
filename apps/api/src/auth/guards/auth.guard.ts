@@ -9,6 +9,10 @@ import type { Request, Response } from 'express';
 import type { User } from '@repo/db';
 import { SessionService } from '../session.service';
 import {
+  MembershipService,
+  type TenantMembership,
+} from '../membership.service';
+import {
   SESSION_COOKIE_NAME,
   sessionCookieOptions,
 } from '../session.constants';
@@ -17,6 +21,8 @@ import { IS_PUBLIC_KEY } from '../decorators';
 export interface AuthenticatedRequest extends Request {
   user?: User;
   sessionId?: string;
+  /** The user's role in a restaurant; null for diners and admins. */
+  membership?: TenantMembership | null;
 }
 
 @Injectable()
@@ -24,6 +30,7 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly sessionService: SessionService,
+    private readonly membershipService: MembershipService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -46,19 +53,24 @@ export class AuthGuard implements CanActivate {
 
     const user = await this.sessionService.validateSession(sessionId);
 
-    if (!user) {
-      // Drop the stale cookie. The web proxy treats any cookie as "signed in",
+    if (!user || user.suspendedAt) {
+      // Drop the cookie. The web proxy treats any cookie as "signed in",
       // so leaving it would loop the browser between /login and /dashboard.
       context
         .switchToHttp()
         .getResponse<Response>()
         .clearCookie(SESSION_COOKIE_NAME, sessionCookieOptions());
-      throw new UnauthorizedException('Invalid or expired session');
+      throw new UnauthorizedException(
+        user ? 'This account is suspended' : 'Invalid or expired session',
+      );
     }
 
     // Attach user and session ID to request for later use
     (request as AuthenticatedRequest).user = user;
     (request as AuthenticatedRequest).sessionId = sessionId;
+    // Loaded on every request, so a role change applies at once
+    (request as AuthenticatedRequest).membership =
+      await this.membershipService.findForUser(user.id);
 
     return true;
   }

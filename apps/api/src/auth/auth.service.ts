@@ -1,4 +1,9 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import * as crypto from 'crypto';
@@ -33,6 +38,12 @@ export class AuthService {
     if (!user) {
       // Don't reveal if user exists - still return success
       this.logger.warn(`Magic link requested for non-existent email: ${email}`);
+      return { success: true };
+    }
+
+    if (user.suspendedAt) {
+      // Same answer as for an unknown email: no link, and nothing revealed
+      this.logger.warn(`Magic link requested for suspended user ${user.id}`);
       return { success: true };
     }
 
@@ -102,6 +113,11 @@ export class AuthService {
     // Check if expired
     if (magicLink.expiresAt < new Date()) {
       throw new NotFoundException('This magic link has expired');
+    }
+
+    // A link sent before the suspension
+    if (magicLink.user.suspendedAt) {
+      throw new ForbiddenException('This account is suspended');
     }
 
     // Claim the link. The usedAt condition makes this atomic, so two concurrent
