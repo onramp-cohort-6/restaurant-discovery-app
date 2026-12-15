@@ -101,6 +101,21 @@ a {
   --color-gray-800: #1f2937;
   --color-gray-900: #111827;
 
+  /* Diner site (design Option A): warm palette for the public pages */
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --color-cream: #faf7f2;
+  --color-cream-deep: #fbf3e6;
+  --color-sand: #f1ebe2;
+  --color-ink: #231a14;
+  --color-ink-muted: #6b5d52;
+  --color-line: #e8dfd3;
+  --color-line-strong: #d6cabb;
+  --color-terracotta: #b23c1c;
+  --color-terracotta-dark: #8f2e14;
+  --color-terracotta-soft: #f7e6dd;
+  --color-olive: #3f6b2f;
+  --color-star: #d88a00;
+
   /* Additional Colors */
   --color-white: #ffffff;
   --color-orange: #fe964a;

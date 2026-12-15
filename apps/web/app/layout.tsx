@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Manrope } from 'next/font/google';
+import { Bricolage_Grotesque, Manrope } from 'next/font/google';
 import { Toaster } from '@/components/ui/sonner';
 import { SWRProvider } from '@/lib/swr-provider';
 import './globals.css';
@@ -8,6 +8,13 @@ const manrope = Manrope({
   subsets: ['latin'],
   variable: '--font-manrope',
   weight: ['400', '500', '600', '700'],
+});
+
+// Headings on the diner site (font-display)
+const bricolage = Bricolage_Grotesque({
+  subsets: ['latin'],
+  variable: '--font-bricolage',
+  weight: ['600', '700', '800'],
 });
 
 export const metadata: Metadata = {
@@ -22,7 +29,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${manrope.variable} font-sans antialiased`}>
+      <body
+        className={`${manrope.variable} ${bricolage.variable} font-sans antialiased`}
+      >
         <SWRProvider>
           {children}
           <Toaster richColors position="top-right" />

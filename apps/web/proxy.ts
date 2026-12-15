@@ -3,14 +3,20 @@ import type { NextRequest } from 'next/server';
 
 const SESSION_COOKIE_NAME = 'bootcamp_starter_session';
 
-// Public routes that don't require authentication
-const publicRoutes = ['/login', '/auth/verify'];
+// Sign-in pages: signed-in users are sent on to the app
+const authRoutes = ['/login', '/auth/verify'];
+
+// The diner site: open to everyone, signed in or not
+const publicRoutes = ['/search', '/restaurants', '/branches'];
+
+// Where '/' leads, for everyone (the Home page with For You replaces it in M3)
+const HOME_ROUTE = '/search';
 
 // Default landing page for authenticated users
 const DEFAULT_AUTHENTICATED_ROUTE = '/dashboard';
 
-function isPublicRoute(pathname: string): boolean {
-  return publicRoutes.some(
+function matches(routes: string[], pathname: string): boolean {
+  return routes.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
   );
 }
@@ -20,24 +26,23 @@ export function proxy(request: NextRequest) {
   const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME);
   const isAuthenticated = !!sessionCookie?.value;
 
-  // Handle root path
   if (pathname === '/') {
-    if (!isAuthenticated) {
-      return NextResponse.redirect(new URL('/login', request.url));
-    }
-    // Redirect authenticated users to dashboard
-    return NextResponse.redirect(new URL('/dashboard', request.url));
+    return NextResponse.redirect(new URL(HOME_ROUTE, request.url));
   }
 
-  // Redirect authenticated users away from public pages
-  if (isPublicRoute(pathname) && isAuthenticated) {
-    return NextResponse.redirect(
-      new URL(DEFAULT_AUTHENTICATED_ROUTE, request.url),
-    );
+  if (matches(publicRoutes, pathname)) {
+    return NextResponse.next();
   }
 
-  // Redirect unauthenticated users to login (all routes except public are protected)
-  if (!isPublicRoute(pathname) && !isAuthenticated) {
+  // Redirect authenticated users away from the sign-in pages
+  if (matches(authRoutes, pathname)) {
+    return isAuthenticated
+      ? NextResponse.redirect(new URL(DEFAULT_AUTHENTICATED_ROUTE, request.url))
+      : NextResponse.next();
+  }
+
+  // Everything else needs a session
+  if (!isAuthenticated) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
 

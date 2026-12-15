@@ -1,0 +1,116 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { ChevronDown, LogOut, Settings, UtensilsCrossed } from 'lucide-react';
+import type { LogoutResponse } from '@repo/contracts';
+import { useUser } from '@/hooks/use-auth';
+import { apiPost } from '@/lib/api';
+import { cn } from '@/lib/utils';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+
+export const SITE_NAME = 'morsel';
+
+function initials(name: string): string {
+  const [first = '', second = ''] = name.split(' ').filter(Boolean);
+  return (first.charAt(0) + second.charAt(0)).toUpperCase() || '?';
+}
+
+// Header of the diner site, for visitors and signed-in users alike
+export function SiteHeader() {
+  const pathname = usePathname();
+  // Visitors are welcome here: a 401 from /auth/me just means signed out
+  const { user, isLoading, mutate } = useUser({
+    redirectOnUnauthenticated: false,
+  });
+
+  const signOut = async () => {
+    await apiPost<LogoutResponse>('/auth/logout');
+    mutate();
+  };
+
+  return (
+    <header className="border-b border-line bg-cream text-ink">
+      <div className="mx-auto flex h-[72px] w-full max-w-[1440px] items-center gap-5 px-4 md:px-8">
+        <Link
+          href="/search"
+          className="inline-flex items-center gap-2.5 font-display text-[26px] font-extrabold tracking-[-0.04em]"
+        >
+          <span className="inline-flex size-[30px] items-center justify-center rounded-full bg-terracotta text-white">
+            <UtensilsCrossed className="size-4" aria-hidden />
+          </span>
+          {SITE_NAME}
+        </Link>
+
+        <nav aria-label="Main" className="hidden items-center gap-1 sm:flex">
+          <Link
+            href="/search"
+            aria-current={pathname === '/search' ? 'page' : undefined}
+            className={cn(
+              'inline-flex min-h-11 items-center rounded-full px-3.5 text-[15px] font-semibold text-ink-muted hover:bg-sand hover:text-ink',
+              'aria-[current=page]:bg-sand aria-[current=page]:text-ink',
+            )}
+          >
+            Discover
+          </Link>
+        </nav>
+
+        <div className="flex-1" />
+
+        {isLoading ? null : user ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className="flex min-h-11 items-center gap-2.5 rounded-full border border-line-strong bg-white py-0.5 pr-3 pl-0.5 text-sm font-semibold"
+              aria-label={`Account menu, ${user.name}`}
+            >
+              <span className="inline-flex size-10 items-center justify-center rounded-full bg-[#e9d3b8] text-sm font-bold text-[#5a3322]">
+                {initials(user.name)}
+              </span>
+              <span className="hidden sm:inline">
+                {user.name.split(' ')[0]}
+              </span>
+              <ChevronDown className="size-4 text-ink-muted" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem asChild>
+                <Link href="/settings" className="flex items-center gap-2">
+                  <Settings className="size-4" />
+                  Settings
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={signOut}
+                className="flex items-center gap-2 text-error focus:text-error"
+              >
+                <LogOut className="size-4" />
+                Sign out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <div className="flex items-center gap-1.5">
+            <Link
+              href="/login"
+              className="inline-flex min-h-11 items-center px-3 text-[15px] font-semibold hover:text-terracotta"
+            >
+              Sign in
+            </Link>
+            <Link
+              href="/login"
+              className="hidden min-h-11 items-center rounded-full bg-terracotta px-5 text-[15px] font-semibold text-white hover:bg-terracotta-dark sm:inline-flex"
+            >
+              Sign up
+            </Link>
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}
