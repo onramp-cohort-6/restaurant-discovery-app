@@ -80,6 +80,7 @@ export function buildBranchSearchSql(
       OR c.name ILIKE ${pattern} OR a.name ILIKE ${pattern}
       OR ${q}::text <% r.name OR ${q}::text <% b.name
       OR ${q}::text <% r.description
+      OR ${q}::text <% c.name OR ${q}::text <% a.name
     )`);
     relevance = Prisma.sql`GREATEST(
       word_similarity(${q}::text, b.name),

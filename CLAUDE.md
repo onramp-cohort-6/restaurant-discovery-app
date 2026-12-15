@@ -77,7 +77,7 @@ Remove an item once it's answered, and record the answer where it belongs in thi
 - **LLM provider** for search filters, reasons, summaries, insights and suggested replies (embeddings are OpenAI).
 - **Instructor heads-up:** diner AI search reads public branch embeddings across restaurants (before Dec 17).
 - **Auth tests:** how the Guide's register, login, refresh and logout tests map onto the kit's magic-link sign-in.
-- **Unowned:** a rate limit on magic-link requests.
+- **Unowned: rate limits.** Magic-link requests, and anonymous browse traffic (`GET /branches` runs a count and a page query, `GET /catalogue/options` three reads). One `@nestjs/throttler` setup could cover both.
 - **Browse filter counts (after M1, if time allows):** show how many branches each cuisine, tag and area option would return with the current filters ("Cozy (3)") and grey out the zeros, so a diner sees a dead end before clicking. One more query in `GET /branches` or `GET /catalogue/options`.
 - **Ambiance vs amenities (schema change):** tags mix alternatives (quiet, lively, romantic) with requirements (Wi-Fi, parking, wheelchair access). Browse matches any picked tag today. A category on `Tag` would let Ambiance match any of and Amenities all of, and would tell AI search whether "quiet" is a preference or a requirement.
 

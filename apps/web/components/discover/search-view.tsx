@@ -77,7 +77,11 @@ export function SearchView() {
   );
   const { data, error, isLoading, isValidating, mutate } =
     useBranchSearch(filters);
-  const { data: options } = useCatalogueOptions();
+  const {
+    data: options,
+    error: optionsError,
+    mutate: retryOptions,
+  } = useCatalogueOptions();
   const { isAuthenticated, isLoading: isUserLoading } = useUser({
     redirectOnUnauthenticated: false,
   });
@@ -119,6 +123,20 @@ export function SearchView() {
           >
             Sign in
           </Link>
+        </div>
+      )}
+
+      {optionsError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-5 py-3"
+        >
+          <p className="text-sm font-semibold">
+            We couldn’t load the filter lists.
+          </p>
+          <Button variant="outline" size="sm" onClick={() => retryOptions()}>
+            Try again
+          </Button>
         </div>
       )}
 
@@ -171,6 +189,21 @@ export function SearchView() {
               </Select>
             </label>
           </div>
+
+          {error && data && (
+            // SWR keeps the last results on screen when the new search fails
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-5 py-3"
+            >
+              <p className="text-sm font-semibold">
+                We couldn’t update the results. These are from your last search.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => mutate()}>
+                Try again
+              </Button>
+            </div>
+          )}
 
           {error && !data ? (
             <div className="flex flex-col items-start gap-3 rounded-[20px] border border-line bg-white p-6">

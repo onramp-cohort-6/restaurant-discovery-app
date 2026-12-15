@@ -52,7 +52,8 @@ export class BranchesService {
       return [];
     }
     const branches = await this.prisma.branch.findMany({
-      where: { id: { in: rows.map((row) => row.id) } },
+      // Archived again: a branch archived since the SQL query ran stays out
+      where: { id: { in: rows.map((row) => row.id) }, archivedAt: null },
       select: {
         id: true,
         name: true,

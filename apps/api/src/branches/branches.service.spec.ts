@@ -64,6 +64,21 @@ describe('BranchesService', () => {
     expect(result.items[1]).toMatchObject({ openUntil: null });
   });
 
+  it('skips a branch archived after the SQL query ran', async () => {
+    tx.$queryRaw
+      .mockResolvedValueOnce([{ total: 1 }])
+      .mockResolvedValueOnce([{ id: 'b1', openUntil: null }]);
+    prisma.branch.findMany.mockResolvedValue([]);
+
+    await service.search(branchSearchQuerySchema.parse({}));
+
+    expect(prisma.branch.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ['b1'] }, archivedAt: null },
+      }),
+    );
+  });
+
   it('sets the typo threshold only for a keyword search', async () => {
     tx.$queryRaw.mockResolvedValue([{ total: 0 }]);
 

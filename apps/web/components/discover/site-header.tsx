@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useSWRConfig } from 'swr';
 import { ChevronDown, LogOut, Settings, UtensilsCrossed } from 'lucide-react';
 import type { LogoutResponse } from '@repo/contracts';
 import { useUser } from '@/hooks/use-auth';
@@ -26,13 +27,15 @@ function initials(name: string): string {
 export function SiteHeader() {
   const pathname = usePathname();
   // Visitors are welcome here: a 401 from /auth/me just means signed out
-  const { user, isLoading, mutate } = useUser({
+  const { user, isLoading, isAuthenticated } = useUser({
     redirectOnUnauthenticated: false,
   });
+  const { mutate } = useSWRConfig();
 
   const signOut = async () => {
     await apiPost<LogoutResponse>('/auth/logout');
-    mutate();
+    // Drop the cached user: on a 401 SWR would keep showing the old one
+    await mutate('/auth/me', undefined, { revalidate: false });
   };
 
   return (
@@ -63,7 +66,7 @@ export function SiteHeader() {
 
         <div className="flex-1" />
 
-        {isLoading ? null : user ? (
+        {isLoading ? null : isAuthenticated && user ? (
           <DropdownMenu>
             <DropdownMenuTrigger
               className="flex min-h-11 items-center gap-2.5 rounded-full border border-line-strong bg-white py-0.5 pr-3 pl-0.5 text-sm font-semibold"
@@ -95,20 +98,13 @@ export function SiteHeader() {
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          <div className="flex items-center gap-1.5">
-            <Link
-              href="/login"
-              className="inline-flex min-h-11 items-center px-3 text-[15px] font-semibold hover:text-terracotta"
-            >
-              Sign in
-            </Link>
-            <Link
-              href="/login"
-              className="hidden min-h-11 items-center rounded-full bg-terracotta px-5 text-[15px] font-semibold text-white hover:bg-terracotta-dark sm:inline-flex"
-            >
-              Sign up
-            </Link>
-          </div>
+          // Sign up comes with the sign-up page (M2)
+          <Link
+            href="/login"
+            className="inline-flex min-h-11 items-center px-3 text-[15px] font-semibold hover:text-terracotta"
+          >
+            Sign in
+          </Link>
         )}
       </div>
     </header>

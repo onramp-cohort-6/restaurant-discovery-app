@@ -178,6 +178,17 @@ describe('Browse and filter (e2e)', () => {
       expect(await names({ q: 'sakra' })).toEqual(['Sakura Lane']);
     });
 
+    it('matches cuisine and area names despite a typo', async () => {
+      expect(await names({ q: 'lebanse' })).toEqual([
+        'Cedar & Thyme Achrafieh',
+        'Cedar & Thyme Hamra',
+      ]);
+      expect(await names({ q: 'hamrra' })).toEqual([
+        'Cedar & Thyme Hamra',
+        'Taco Nido',
+      ]);
+    });
+
     it('matches the description, cuisine and area', async () => {
       expect(await names({ q: 'brisket' })).toEqual(['Smoke & Barrel']);
       expect(await names({ q: 'lebanese' })).toEqual([
