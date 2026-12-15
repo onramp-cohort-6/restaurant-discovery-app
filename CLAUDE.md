@@ -44,7 +44,7 @@ Update your row in every PR. Status: Planned, In progress, Done, Waiting (with t
 | Foundation         | Team CLAUDE.md                                                                                 | Dev 1 | M0        | Done        | #2  |
 | Foundation         | Schema: tenancy cleanup (Organization removed; roles SUPER_ADMIN, MEMBER; `suspendedAt` added) | Dev 1 | M0        | Done        | #3  |
 | Foundation         | Schema: catalogue, claims, reviews                                                             | Dev 1 | M0        | Done        | #4  |
-| Foundation         | Schema: AI tables (embeddings, summaries, mentions, insights)                                  | Dev 1 | M0        | Planned     | —   |
+| Foundation         | Schema: AI tables (embeddings, summaries, mentions, insights)                                  | Dev 1 | M0        | In progress | —   |
 | Foundation         | Schema: areas by city, optional address, Lebanon-wide catalogue                                | Dev 1 | M1        | Done        | #8  |
 | Foundation         | Schema: imports                                                                                | Dev 1 | M1        | Planned     | —   |
 | Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | Done        | #4  |
@@ -119,7 +119,8 @@ After changing contracts, run `npx tsc -p packages/contracts` to rebuild before 
 - **Public vs private tenant data:** Branch, OpeningHours, BranchPhoto, BranchTag, Review, ReviewReply, ReviewSummary and BranchEmbedding are public; diners read them across restaurants. Membership, ReviewEmbedding, ReviewMention and BranchInsight are private to the restaurant's staff and sit behind row-level security. Admins never read the insight tables.
 - **Every owner-portal query and tenant job is scoped by `restaurantId`.** Even `findUnique` becomes `findFirst({ where: { id, restaurantId } })`. Once the tenant Prisma extension lands, scope through it instead of by hand in each handler.
 - **Managers** read and write only their own branch (`Membership.branchId`).
-- **Vector search** only through `vectorSearch()`, always with a scope: public (branch embeddings) or one restaurant (review embeddings).
+- **Vector search** only through `vectorSearch()`, always with a scope: public (branch embeddings) or one restaurant (review embeddings). It also filters on `model = 'text-embedding-3-small'`, written into the SQL as a constant (not a parameter): the HNSW indexes cover that model only, and Postgres uses them only when it can see the value.
+- **Vector columns** (`embedding`) are `Unsupported` in Prisma, so the client can't create those rows or read the column: embedding jobs and `vectorSearch()` use raw SQL (`$executeRaw`, `$queryRaw`).
 - **BullMQ jobs** carry `restaurantId` (and `branchId` where relevant) and apply the same scoping.
 
 Cross-tenant leakage is the #1 security bug in multi-tenant apps.
@@ -168,7 +169,7 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - Cascade for owned children, `SetNull` for soft refs (author columns such as `Review.userId` are `SetNull`).
 - Create migrations with `npm run db:migrate -- --name <change>` (also regenerates the client). Don't hand-edit the SQL Prisma generates.
 - **The one exception:** what Prisma can't express — pgvector, HNSW and `pg_trgm` indexes, the `VisibleReview` view, partial unique indexes, CHECK constraints, row-level security, data steps such as converting old values, and running a migration in one transaction — goes in a migration created with `npm run db:migrate -- --create-only --name <change>`, with the SQL added by hand and flagged in the PR description.
-- **Hand-written constraints survive later migrations:** Prisma ignores partial indexes, CHECKs and views when it generates a migration, so it won't drop them. Check each new migration anyway. **Dropping a column is the exception:** Postgres silently deletes any CHECK or partial index that mentions it, including that CHECK's rules on other columns, so recreate them in the same migration.
+- **Hand-written constraints survive later migrations:** Prisma ignores partial indexes, CHECKs and views when it generates a migration, so it won't drop them. A plain index it can't declare (such as HNSW) is different: Prisma drops it in the next migration, which is why the HNSW indexes are partial (`WHERE model = ...`). Check each new migration anyway. **Dropping a column is the exception:** Postgres silently deletes any CHECK or partial index that mentions it, including that CHECK's rules on other columns, so recreate them in the same migration.
 - **Changing `Review`'s columns means recreating `VisibleReview`:** the view is `SELECT *` from `Review`, but Postgres fixes its column list when the view is created. An added column doesn't appear in it, and dropping a column or changing its type fails. So create such a migration with `--create-only` and wrap Prisma's change like this, in one transaction so a failure leaves the view in place (flagged in the PR):
   ```sql
   BEGIN;

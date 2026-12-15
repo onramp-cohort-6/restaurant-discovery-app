@@ -115,6 +115,9 @@ Why it's built this way:
 - **Background jobs write every AI table; pages only read them.** That keeps pages fast and LLM costs predictable. Suggested replies are drafted on click and not stored.
 - **Embeddings come from OpenAI `text-embedding-3-small`** (decided 11 Dec): 1,536 numbers per vector, so the columns are `vector(1536)`. That fits pgvector's HNSW index, which handles up to 2,000 dimensions.
 - **`sourceHash`** lets a job skip regenerating when the input reviews haven't changed. **`model`** records which model produced the output.
+- **One summary and one vector per branch, one vector per review;** a review can have several mentions. Every AI row carries `restaurantId`, and composite foreign keys keep it in the same restaurant as its branch and review.
+- **Prisma can't read or write `vector` columns** (they're `Unsupported` in the schema), so embedding jobs and `vectorSearch()` use raw SQL.
+- **The HNSW indexes cover one model** (`WHERE model = 'text-embedding-3-small'`), for two reasons (decided 15 Dec). Vectors from different models can't be compared, so a search must filter on the model anyway. And Prisma can't declare an HNSW index: it would drop a plain one in the next migration, but it leaves partial indexes alone. A search writes the model into its SQL as a constant, or Postgres won't use the index. Changing the model later means a migration with a new index, then re-embedding everything.
 - **Branch vectors are public, review vectors are private,** because diner search covers every branch, claimed or not, while reply suggestions exist only for claimed restaurants.
 - **`BranchInsight`** = one row per branch per calendar month, refreshed nightly. Admins can't see it. Its `praise` and `complaints` are Json lists of `{aspect, count, example}` (decided 11 Dec): written once a month and only displayed.
 - **`ReviewMention.reviewCreatedAt`** is a copy of the review's date, so monthly counts don't need a join.
@@ -151,7 +154,7 @@ Plus two ways to keep the data itself consistent:
 
 ## What Prisma can't express
 
-These go in hand-written migration SQL (made with `--create-only` and flagged in the PR): the pgvector extension and its HNSW indexes, `pg_trgm` keyword-search indexes, the `VisibleReview` view, the partial unique indexes (one owner per restaurant, one restaurant per owner, one open claim per user), CHECKs (ratings 1–5, opening minutes in range, a manager has a branch and an owner doesn't) and the RLS policies. The composite foreign keys are plain Prisma relations.
+These go in hand-written migration SQL (made with `--create-only` and flagged in the PR): the pgvector extension and its HNSW indexes (partial, one per embedding model), `pg_trgm` keyword-search indexes, the `VisibleReview` view, the partial unique indexes (one owner per restaurant, one restaurant per owner, one open claim per user), CHECKs (ratings 1–5, opening minutes in range, a manager has a branch and an owner doesn't) and the RLS policies. The composite foreign keys are plain Prisma relations.
 
 ## Questions the team may ask
 
