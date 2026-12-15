@@ -9,6 +9,7 @@ import { DatabaseModule } from './database/database.module';
 import { StorageModule } from './storage/storage.module';
 import { CatalogueModule } from './catalogue/catalogue.module';
 import { BranchesModule } from './branches/branches.module';
+import { RestaurantsModule } from './restaurants/restaurants.module';
 import { validateEnv } from './config/env';
 
 @Module({
@@ -27,6 +28,7 @@ import { validateEnv } from './config/env';
     MailModule,
     CatalogueModule,
     BranchesModule,
+    RestaurantsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -6,6 +6,7 @@ import { ChevronDown, LogOut, Settings, UtensilsCrossed } from 'lucide-react';
 import type { LogoutResponse } from '@repo/contracts';
 import { useUser } from '@/hooks/use-auth';
 import { apiPost } from '@/lib/api';
+import { initials } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
@@ -16,11 +17,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 export const SITE_NAME = 'morsel';
-
-function initials(name: string): string {
-  const [first = '', second = ''] = name.split(' ').filter(Boolean);
-  return (first.charAt(0) + second.charAt(0)).toUpperCase() || '?';
-}
 
 // Header of the diner site, for visitors and signed-in users alike
 export function SiteHeader() {

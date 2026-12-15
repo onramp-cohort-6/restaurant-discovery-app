@@ -54,7 +54,7 @@ Update your row in every PR. Status: Planned, In progress, Done, Waiting (with t
 | Foundation         | File storage: RustFS, `StorageService`                                                         | Dev 3 | M0        | In progress | #6  |
 | Discovery          | Import job (the instructor's listings, kept out of git)                                        | Dev 1 | M1        | Planned     | —   |
 | Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | In progress | #11 |
-| Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Planned     | —   |
+| Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | In progress | —   |
 | Discovery          | AI search: embed-branch job, quota, refinement                                                 | Dev 1 | M2        | Planned     | —   |
 | Discovery          | Sign-up, profile and settings                                                                  | Dev 1 | M2        | Planned     | —   |
 | Discovery          | Favourites and For You                                                                         | Dev 1 | M3        | Planned     | —   |
@@ -132,6 +132,7 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - **`Branch.ratingAvg` and `ratingCount`** are recalculated in SQL from `VisibleReview`, in the same transaction as every review write, never by adding or subtracting. `ratingAvg` is rounded to 1 decimal place.
 - **Opening hours:** `dayOfWeek` 0 = Sunday (JavaScript's `getDay()`); `opensAt` and `closesAt` are minutes after midnight in `Asia/Beirut`; `closesAt` above 1440 means closing after midnight. Get the day and minute in Beirut from `beirutClock()` (`apps/api/src/branches/`), never from the server's clock. "Open now" checks today's rows and yesterday's rows that run past midnight.
 - **Browse and keyword search** (`GET /branches`, public) is one raw SQL query in `branch-search.query.ts`: the filters, "open now" and `pg_trgm` keyword matching (substring with `ILIKE`, typos with `<%` at a 0.45 threshold set per transaction). Filter lists come from `GET /catalogue/options`.
+- **Branch and restaurant pages** (`GET /branches/:id`, `GET /branches/:id/reviews`, `GET /restaurants/:id`, public) hide archived branches. Their "open until" comes from `openUntil()` (`apps/api/src/branches/opening-hours.ts`), the same rule as the search SQL; change both together (an e2e test checks they agree). The reviews list reads `VisibleReview` and shows diners as first name and last initial (`reviewAuthorName()`). Path IDs are validated with `idSchema` from contracts (400 for a non-UUID).
 - **No coordinates:** a branch has `mapUrl`; "near X" means the branch's `Area`. An area is a Beirut neighbourhood or a town, and `Area.city` groups them, so "in Beirut" means `city = 'Beirut'`. `Branch.address` is optional: imported listings have only a map link.
 - **Review body:** required, at most 2,000 characters, checked in the Zod contract.
 - **AI output** (summaries, mentions, insights, embeddings) is written by background jobs and stored; pages never call the LLM. Suggested replies are drafted on click, never stored and never posted automatically.
@@ -155,7 +156,7 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 
 - Default to server components. Add `'use client'` only when you need state, effects, hooks, or browser APIs.
 - Protected routes go under `app/(authenticated)/`. The `proxy.ts` middleware short-circuits unauthed access. Public pages (browse, branch and restaurant pages, sign-up, sign-in) must stay reachable when signed out.
-- **The diner site** lives in `app/(public)/` with its own header (`components/discover/`): `/search` today, `/branches/[id]` and `/restaurants/[id]` next. A new public path goes in `publicRoutes` in `proxy.ts`; `/` redirects to `/search` until the Home page lands. Its colours and display font follow design Option A: `cream`, `ink`, `terracotta`, `olive`, `star`, `font-display` in `globals.css`.
+- **The diner site** lives in `app/(public)/` with its own header (`components/discover/`): `/search`, `/branches/[id]` and `/restaurants/[id]`. A new public path goes in `publicRoutes` in `proxy.ts`; `/` redirects to `/search` until the Home page lands. Its colours and display font follow design Option A: `cream`, `ink`, `terracotta`, `olive`, `star`, `font-display` in `globals.css`.
 - **Browse filters live in the URL** (`/search?cuisine=italian&openNow=true`), read and written by `lib/search-filters.ts` with the contract's schema.
 - Data fetching = SWR hooks under `hooks/`, one per resource. Type with `@repo/contracts` types.
 - API calls go through `lib/api.ts`. Errors become `ApiError` instances — catch in submit handlers and toast.

@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { branchSearchQuerySchema } from '@repo/contracts';
+import { NotFoundException } from '@nestjs/common';
+import {
+  branchReviewListQuerySchema,
+  branchSearchQuerySchema,
+} from '@repo/contracts';
 import type { Prisma } from '@repo/db';
 import { PrismaService } from '../database/prisma.service';
 import { BranchesService } from './branches.service';
@@ -11,7 +15,8 @@ describe('BranchesService', () => {
   };
   const prisma = {
     $transaction: jest.fn(),
-    branch: { findMany: jest.fn() },
+    $queryRaw: jest.fn(),
+    branch: { findMany: jest.fn(), findFirst: jest.fn() },
   };
 
   const branch = (id: string) => ({
@@ -99,5 +104,113 @@ describe('BranchesService', () => {
     const result = await service.search(branchSearchQuerySchema.parse({}));
 
     expect(result.items.map((item) => item.id)).toEqual(['b1']);
+  });
+
+  describe('findOne', () => {
+    // Monday 13:00 in Beirut (UTC+2 in December)
+    const MON_1300 = new Date('2026-12-14T11:00:00Z');
+
+    it('answers 404 for a missing or archived branch', async () => {
+      prisma.branch.findFirst.mockResolvedValue(null);
+
+      await expect(service.findOne('b1')).rejects.toThrow(NotFoundException);
+      expect(prisma.branch.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'b1', archivedAt: null } }),
+      );
+    });
+
+    it('adds the hours, open status, today and the branch count', async () => {
+      const { restaurant, ...rest } = branch('b1');
+      const openingHours = [
+        { dayOfWeek: 1, opensAt: 720, closesAt: 930 },
+        { dayOfWeek: 1, opensAt: 1140, closesAt: 1410 },
+      ];
+      prisma.branch.findFirst.mockResolvedValue({
+        ...rest,
+        address: 'Gouraud Street',
+        mapUrl: null,
+        phone: '+961 1 300 201',
+        restaurant: { ...restaurant, _count: { branches: 2 } },
+        openingHours,
+      });
+
+      const result = await service.findOne('b1', MON_1300);
+
+      expect(result).toMatchObject({
+        id: 'b1',
+        restaurant: { id: 'r-b1', name: 'Trattoria Sole', branchCount: 2 },
+        cuisine: { slug: 'italian' },
+        address: 'Gouraud Street',
+        phone: '+961 1 300 201',
+        openingHours,
+        openUntil: 930,
+        today: 1,
+      });
+    });
+  });
+
+  describe('listReviews', () => {
+    const query = branchReviewListQuerySchema.parse({});
+
+    it('answers 404 for a missing branch without reading reviews', async () => {
+      prisma.branch.findFirst.mockResolvedValue(null);
+
+      await expect(service.listReviews('b1', query)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    });
+
+    it('names authors, attaches replies and counts every rating', async () => {
+      const createdAt = new Date('2026-12-01T10:00:00Z');
+      prisma.branch.findFirst.mockResolvedValue({ id: 'b1' });
+      prisma.$queryRaw
+        .mockResolvedValueOnce([
+          {
+            id: 'v1',
+            rating: 5,
+            body: 'Great',
+            authorName: null,
+            userName: 'Rita Saab',
+            createdAt,
+            editedAt: null,
+            replyBody: 'Thank you',
+            replyCreatedAt: createdAt,
+          },
+          {
+            id: 'v2',
+            rating: 3,
+            body: 'Fine',
+            authorName: 'Lara S.',
+            userName: null,
+            createdAt,
+            editedAt: null,
+            replyBody: null,
+            replyCreatedAt: null,
+          },
+        ])
+        .mockResolvedValueOnce([
+          { rating: 5, count: 1 },
+          { rating: 3, count: 1 },
+        ]);
+
+      const result = await service.listReviews('b1', query);
+
+      expect(result.items).toEqual([
+        expect.objectContaining({
+          authorName: 'Rita S.',
+          reply: { body: 'Thank you', createdAt },
+        }),
+        expect.objectContaining({ authorName: 'Lara S.', reply: null }),
+      ]);
+      expect(result).toMatchObject({ total: 2, page: 1, pageSize: 10 });
+      expect(result.distribution).toEqual([
+        { rating: 5, count: 1 },
+        { rating: 4, count: 0 },
+        { rating: 3, count: 1 },
+        { rating: 2, count: 0 },
+        { rating: 1, count: 0 },
+      ]);
+    });
   });
 });
