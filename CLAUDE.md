@@ -44,7 +44,7 @@ Update your row in every PR. Status: Planned, In progress, Done, Waiting (with t
 | Foundation         | Team CLAUDE.md                                                                                 | Dev 1 | M0        | Done        | #2  |
 | Foundation         | Schema: tenancy cleanup (Organization removed; roles SUPER_ADMIN, MEMBER; `suspendedAt` added) | Dev 1 | M0        | Done        | #3  |
 | Foundation         | Schema: catalogue, claims, reviews                                                             | Dev 1 | M0        | Done        | #4  |
-| Foundation         | Schema: AI tables (embeddings, summaries, mentions, insights)                                  | Dev 1 | M0        | In progress | —   |
+| Foundation         | Schema: AI tables (embeddings, summaries, mentions, insights)                                  | Dev 1 | M0        | In progress | #10 |
 | Foundation         | Schema: areas by city, optional address, Lebanon-wide catalogue                                | Dev 1 | M1        | Done        | #8  |
 | Foundation         | Schema: imports                                                                                | Dev 1 | M1        | Planned     | —   |
 | Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | Done        | #4  |
@@ -127,6 +127,7 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 ### Data rules that are easy to get wrong
 
 - **Reviews are read through the `VisibleReview` view** (not deleted, not hidden): pages, averages, summaries, search and embeddings.
+- **Hiding, deleting or unhiding a review** deletes the branch's `ReviewSummary` in the same transaction and queues a new one. The summary job writes only if the `sourceHash` of the branch's visible reviews still matches the one it started from. Readers of `ReviewMention` and `ReviewEmbedding` join `VisibleReview`.
 - **`Branch.ratingAvg` and `ratingCount`** are recalculated in SQL from `VisibleReview`, in the same transaction as every review write, never by adding or subtracting. `ratingAvg` is rounded to 1 decimal place.
 - **Opening hours:** `dayOfWeek` 0 = Sunday (JavaScript's `getDay()`); `opensAt` and `closesAt` are minutes after midnight in `Asia/Beirut`; `closesAt` above 1440 means closing after midnight.
 - **No coordinates:** a branch has `mapUrl`; "near X" means the branch's `Area`. An area is a Beirut neighbourhood or a town, and `Area.city` groups them, so "in Beirut" means `city = 'Beirut'`. `Branch.address` is optional: imported listings have only a map link.

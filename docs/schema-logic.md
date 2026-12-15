@@ -98,7 +98,7 @@ Why it's built this way:
 - **Overall `rating` is required;** Food, Service, Value and Quiet are optional. Imported reviews skip the breakdown.
 - **No "one review per branch" unique key:** a diner may review the same branch again after 7 days. That's a service check, not a database rule.
 - **Soft deletes:** the author deletes (`deletedAt`), an admin hides (`hiddenAt`, with who and why) and can unhide. Owners can only reply and report, never hide.
-- **One view, `VisibleReview`** (not deleted, not hidden), is what every reader uses: pages, averages, summaries, search, embeddings. A hidden review can't leak into AI output by accident.
+- **One view, `VisibleReview`** (not deleted, not hidden), is what every reader uses: pages, averages, summaries, search, embeddings. Jobs read it, so a hidden review never goes into new AI output; output already stored is handled by the moderation rule under AI.
 - **Replies are public tenant data:** diners read them, and only the restaurant's staff write them. A composite foreign key keeps a reply in the same restaurant as its review.
 - **"New reviews" on the owner dashboard** = reviews with no reply yet. No extra column.
 
@@ -115,6 +115,7 @@ Why it's built this way:
 - **Background jobs write every AI table; pages only read them.** That keeps pages fast and LLM costs predictable. Suggested replies are drafted on click and not stored.
 - **Embeddings come from OpenAI `text-embedding-3-small`** (decided 11 Dec): 1,536 numbers per vector, so the columns are `vector(1536)`. That fits pgvector's HNSW index, which handles up to 2,000 dimensions.
 - **`sourceHash`** lets a job skip regenerating when the input reviews haven't changed. **`model`** records which model produced the output.
+- **Hiding, deleting or unhiding a review refreshes the stored summary** (decided 15 Dec). A summary isn't linked to the reviews it was written from, so reading `VisibleReview` only protects the next run. The same transaction that hides, deletes or unhides a review deletes the branch's `ReviewSummary` (the card disappears) and queues a new one. The summary job writes only if the `sourceHash` of the branch's visible reviews still matches the one it started from, so an older run can't write stale text back. Readers of `ReviewMention` and `ReviewEmbedding`, the insight job included, join `VisibleReview`, so a hidden review drops out of them at once.
 - **One summary and one vector per branch, one vector per review;** a review can have several mentions. Every AI row carries `restaurantId`, and composite foreign keys keep it in the same restaurant as its branch and review.
 - **Prisma can't read or write `vector` columns** (they're `Unsupported` in the schema), so embedding jobs and `vectorSearch()` use raw SQL.
 - **The HNSW indexes cover one model** (`WHERE model = 'text-embedding-3-small'`), for two reasons (decided 15 Dec). Vectors from different models can't be compared, so a search must filter on the model anyway. And Prisma can't declare an HNSW index: it would drop a plain one in the next migration, but it leaves partial indexes alone. A search writes the model into its SQL as a constant, or Postgres won't use the index. Changing the model later means a migration with a new index, then re-embedding everything.
