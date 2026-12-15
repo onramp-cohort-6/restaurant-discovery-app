@@ -75,7 +75,6 @@ Update your row in every PR. Status: Planned, In progress, Done, Waiting (with t
 Remove an item once it's answered, and record the answer where it belongs in this file.
 
 - **LLM provider** for search filters, reasons, summaries, insights and suggested replies (embeddings are OpenAI).
-- **Instructor heads-up:** diner AI search reads public branch embeddings across restaurants (before Dec 17).
 - **Auth tests:** how the Guide's register, login, refresh and logout tests map onto the kit's magic-link sign-in.
 - **Unowned:** a rate limit on magic-link requests.
 
