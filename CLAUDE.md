@@ -86,7 +86,7 @@ Remove an item once it's answered, and record the answer where it belongs in thi
 - **`packages/contracts`** — Zod schemas shared by api + web, exported as `@repo/contracts`
 - **AI** — OpenAI `text-embedding-3-small` for embeddings (`vector(1536)`); the chat model is still to be chosen
 - **Docker services** — Postgres :5433, Redis :6380, Mailpit :8025, RustFS (S3-compatible file storage) :9000, console :9001
-- **Name:** the app is called "Tawla". The package, Docker project, database, bucket, session cookie and seed admin use `restaurant-discovery-app` (`restaurant_discovery_app` where a hyphen isn't allowed). `npm run setup` moves a local setup from the starter kit's old `bootcamp-starter` names.
+- **Name:** the app is called "Tawla": everything users see says Tawla, the email sender (`no-reply@tawla.local`) included. Technical names stay `restaurant-discovery-app`: the package, Docker project, database, bucket, session cookie and seed admin use `restaurant-discovery-app` (`restaurant_discovery_app` where a hyphen isn't allowed). `npm run setup` moves a local setup from the starter kit's old `bootcamp-starter` names.
 
 ## Dev workflow
 
