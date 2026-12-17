@@ -47,6 +47,7 @@ describe('buildBranchSearchSql', () => {
     const { count } = build({ q: '50%_off' });
     expect(text(count)).toContain('ILIKE');
     expect(text(count)).toContain('<%');
+    expect(text(count)).toContain('a.city ILIKE');
     expect(count.values).toContain('%50\\%\\_off%');
     expect(count.values).toContain('50%_off');
   });
@@ -78,5 +79,20 @@ describe('effectiveSort', () => {
 describe('escapeLike', () => {
   it('escapes LIKE wildcards and the escape character', () => {
     expect(escapeLike('a%b_c\\d')).toBe('a\\%b\\_c\\\\d');
+  });
+});
+
+describe('branchSearchQuerySchema', () => {
+  // Postgres rejects a null byte in text, which would answer 500
+  it('rejects a null byte in the keyword or city', () => {
+    expect(branchSearchQuerySchema.safeParse({ q: 'a\0b' }).success).toBe(
+      false,
+    );
+    expect(branchSearchQuerySchema.safeParse({ city: '\0' }).success).toBe(
+      false,
+    );
+    expect(branchSearchQuerySchema.safeParse({ q: 'pizza' }).success).toBe(
+      true,
+    );
   });
 });

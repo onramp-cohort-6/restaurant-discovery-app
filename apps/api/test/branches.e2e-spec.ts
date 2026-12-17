@@ -69,6 +69,11 @@ describe('Browse and filter (e2e)', () => {
         .expect(400);
     });
 
+    it('answers 400 for a null byte in the keyword or city', async () => {
+      await request(app.getHttpServer()).get('/branches?q=%00').expect(400);
+      await request(app.getHttpServer()).get('/branches?city=%00').expect(400);
+    });
+
     it('keeps the total on a page past the end', async () => {
       const result = await search({ page: 2 });
       expect(result).toMatchObject({ total: 11, items: [] });
@@ -199,6 +204,12 @@ describe('Browse and filter (e2e)', () => {
         'Bedros Grill',
         'Sakura Lane',
       ]);
+    });
+
+    it('matches the city, not only the area name', async () => {
+      // Only Masala Corner's area (Ras Beirut) has "Beirut" in its name
+      expect((await search({ q: 'beirut' })).total).toBe(11);
+      expect((await search({ q: 'beirt' })).total).toBe(11);
     });
 
     it('treats LIKE wildcards literally', async () => {
