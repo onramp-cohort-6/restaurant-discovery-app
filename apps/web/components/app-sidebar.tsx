@@ -65,7 +65,7 @@ export function AppSidebar() {
             <span className="text-lg font-bold text-white">✦</span>
           </div>
           <span className="text-xl font-semibold text-gray-900">
-            Bootcamp Starter
+            Restaurant Discovery
           </span>
         </Link>
       </SidebarHeader>

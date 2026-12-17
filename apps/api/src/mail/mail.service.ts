@@ -41,7 +41,9 @@ export class MailService {
 
       await this.mailpit.sendMessage({
         To: [{ Email: params.to }],
-        From: { Email: params.from || 'no-reply@bootcamp-starter.local' },
+        From: {
+          Email: params.from || 'no-reply@restaurant-discovery-app.local',
+        },
         Subject: params.subject,
         Text: params.text || '',
         HTML: params.html || '',
