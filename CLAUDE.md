@@ -4,7 +4,7 @@ Rules for Claude Code in this repo. The whole team uses Claude Code, so this fil
 
 ## What this repo is
 
-The Restaurant Discovery App: diners across Lebanon browse restaurants, review them and search with AI; owners manage their restaurant, branches and staff; admins moderate. It is built on the bootcamp's Turborepo starter kit.
+Tawla, the Restaurant Discovery App: diners across Lebanon browse restaurants, review them and search with AI; owners manage their restaurant, branches and staff; admins moderate. It is built on the bootcamp's Turborepo starter kit.
 
 - **Approved schema and architecture:** https://claude.ai/artifact/AvUueEi7DTWb3s8AU5YJWR (approved by the team on 11 Dec 2026). Don't change the data model without telling the team first.
 - **Why the schema looks the way it does:** [`docs/schema-logic.md`](docs/schema-logic.md). Read it before changing the schema, writing a query on tenant data, or answering a question about a table.
@@ -86,7 +86,7 @@ Remove an item once it's answered, and record the answer where it belongs in thi
 - **`packages/contracts`** — Zod schemas shared by api + web, exported as `@repo/contracts`
 - **AI** — OpenAI `text-embedding-3-small` for embeddings (`vector(1536)`); the chat model is still to be chosen
 - **Docker services** — Postgres :5433, Redis :6380, Mailpit :8025, RustFS (S3-compatible file storage) :9000, console :9001
-- **Name:** the app shows "Restaurant Discovery". The package, Docker project, database, bucket, session cookie and seed admin use `restaurant-discovery-app` (`restaurant_discovery_app` where a hyphen isn't allowed). `npm run setup` moves a local setup from the starter kit's old `bootcamp-starter` names.
+- **Name:** the app is called "Tawla". The package, Docker project, database, bucket, session cookie and seed admin use `restaurant-discovery-app` (`restaurant_discovery_app` where a hyphen isn't allowed). `npm run setup` moves a local setup from the starter kit's old `bootcamp-starter` names.
 
 ## Dev workflow
 

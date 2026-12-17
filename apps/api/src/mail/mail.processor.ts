@@ -42,7 +42,7 @@ export class MailProcessor extends WorkerHost {
     const success = await this.mailService.sendEmail({
       to: email,
       from: 'no-reply@restaurant-discovery-app.local',
-      subject: 'Sign in to Restaurant Discovery',
+      subject: 'Sign in to Tawla',
       text,
     });
 

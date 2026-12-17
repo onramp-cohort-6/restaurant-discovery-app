@@ -11,7 +11,7 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: 'Restaurant Discovery',
+  title: 'Tawla',
   description: 'Browse, review and search restaurants across Lebanon',
 };
 

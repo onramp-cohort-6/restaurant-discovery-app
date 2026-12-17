@@ -1,4 +1,4 @@
-# Restaurant Discovery App
+# Tawla (Restaurant Discovery App)
 
 Onramp Cohort 6 — Group 6
 
