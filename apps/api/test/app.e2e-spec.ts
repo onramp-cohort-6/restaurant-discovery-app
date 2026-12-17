@@ -37,11 +37,11 @@ describe('App (e2e)', () => {
   it('GET /auth/me clears a stale session cookie', async () => {
     const response = await request(app.getHttpServer())
       .get('/auth/me')
-      .set('Cookie', 'tawla_session=stale')
+      .set('Cookie', 'restaurant_discovery_app_session=stale')
       .expect(401);
 
     expect(response.headers['set-cookie']?.[0]).toMatch(
-      /^tawla_session=;.*Expires=Thu, 01 Jan 1970/,
+      /^restaurant_discovery_app_session=;.*Expires=Thu, 01 Jan 1970/,
     );
   });
 

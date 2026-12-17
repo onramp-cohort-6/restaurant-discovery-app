@@ -53,38 +53,30 @@ try {
   );
 }
 
-// One-time move to the name Tawla (December 2026): the Docker project,
-// database and bucket were called bootcamp-starter (the starter kit), and
-// briefly restaurant-discovery-app while #16 was open. Remove this and the
-// renames below once every laptop has run setup since.
-const OLD_PROJECTS = ['bootcamp-starter', 'restaurant-discovery-app'];
+// One-time move from the starter kit's names (December 2026): the Docker
+// project, database and bucket were called bootcamp-starter. Remove this and
+// the renames below once every laptop has run setup since.
+const OLD_PROJECT = 'bootcamp-starter';
 const ENV_RENAMES = [
+  [/(localhost:5433\/)bootcamp_starter\b/g, '$1restaurant_discovery_app'],
   [
-    /(localhost:5433\/)(?:bootcamp_starter|restaurant_discovery_app)\b/g,
-    '$1tawla',
-  ],
-  [
-    /^(\s*(?:export\s+)?S3_BUCKET\s*[=:]\s*["']?)(?:bootcamp-starter|restaurant-discovery-app)(?=["']?\s*$)/gm,
-    '$1tawla',
+    /^(\s*(?:export\s+)?S3_BUCKET\s*[=:]\s*["']?)bootcamp-starter(?=["']?\s*$)/gm,
+    '$1restaurant-discovery-app',
   ],
 ];
 
-step('Stopping services under an old project name, if any');
-let stoppedOld = false;
-for (const project of OLD_PROJECTS) {
-  const containers = execSync(
-    `docker ps -aq --filter label=com.docker.compose.project=${project}`,
-    { encoding: 'utf8' },
-  ).trim();
-  if (!containers) continue;
+step(`Stopping the old ${OLD_PROJECT} services, if any`);
+const oldContainers = execSync(
+  `docker ps -aq --filter label=com.docker.compose.project=${OLD_PROJECT}`,
+  { encoding: 'utf8' },
+).trim();
+if (oldContainers) {
   // Without -v: the old data stays in its volumes until you delete them
-  run(`docker compose -p ${project} down`);
+  run(`docker compose -p ${OLD_PROJECT} down`);
   console.log(
-    `Stopped ${project}. Its data is kept in the ${project}_* volumes: list them with \`docker volume ls\`, delete them with \`docker volume rm\` once you don't need them.`,
+    `Stopped. Their data is kept in the ${OLD_PROJECT}_* volumes: list them with \`docker volume ls\`, delete them with \`docker volume rm\` once you don't need them.`,
   );
-  stoppedOld = true;
-}
-if (!stoppedOld) {
+} else {
   console.log('None found');
 }
 
@@ -117,7 +109,7 @@ for (const dir of ['apps/api', 'apps/web', 'packages/database']) {
   );
   if (renamed !== original) {
     writeFileSync(target, renamed);
-    console.log(`${dir}/.env: moved to the tawla names`);
+    console.log(`${dir}/.env: moved from the old ${OLD_PROJECT} names`);
   }
 
   // Add variables that .env.example gained since this .env was created,
@@ -160,7 +152,7 @@ console.log(`
 
     npm run dev
 
-Then open http://localhost:3000 and sign in as admin@tawla.local.
+Then open http://localhost:3000 and sign in as admin@restaurant-discovery-app.local.
 The sign-in link arrives in Mailpit: http://localhost:8025
 Uploaded files are stored in RustFS: http://localhost:9001 (rustfsadmin / rustfsadmin)
 `);
