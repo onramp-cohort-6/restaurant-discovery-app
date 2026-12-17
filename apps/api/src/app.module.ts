@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module';
 import { MailModule } from './mail/mail.module';
 import { DatabaseModule } from './database/database.module';
 import { StorageModule } from './storage/storage.module';
+import { AiModule } from './ai/ai.module';
 import { validateEnv } from './config/env';
 
 @Module({
@@ -23,6 +24,7 @@ import { validateEnv } from './config/env';
     StorageModule,
     AuthModule,
     MailModule,
+    AiModule,
   ],
   controllers: [AppController],
   providers: [AppService],
