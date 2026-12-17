@@ -39,36 +39,36 @@ This file is the team's shared memory. Every developer updates it in the same PR
 
 Update your row in every PR. Status: Planned, In progress, Done, Waiting (with the reason) or Descoped.
 
-| Area               | Feature                                                                                        | Owner | Milestone | Status      | PR  |
-| ------------------ | ---------------------------------------------------------------------------------------------- | ----- | --------- | ----------- | --- |
-| Foundation         | Team CLAUDE.md                                                                                 | Dev 1 | M0        | Done        | #2  |
-| Foundation         | Schema: tenancy cleanup (Organization removed; roles SUPER_ADMIN, MEMBER; `suspendedAt` added) | Dev 1 | M0        | Done        | #3  |
-| Foundation         | Schema: catalogue, claims, reviews                                                             | Dev 1 | M0        | Done        | #4  |
-| Foundation         | Schema: AI tables (embeddings, summaries, mentions, insights)                                  | Dev 1 | M0        | Planned     | —   |
-| Foundation         | Schema: areas by city, optional address, Lebanon-wide catalogue                                | Dev 1 | M1        | Done        | #8  |
-| Foundation         | Schema: imports                                                                                | Dev 1 | M1        | Planned     | —   |
-| Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | Done        | #4  |
-| Foundation         | Tenant scoping: Prisma extension, request and role guards                                      | Dev 2 | M0        | Planned     | —   |
-| Foundation         | AI client, embedding queue, `vectorSearch()`                                                   | Dev 3 | M0        | Planned     | —   |
-| Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | In progress | #5  |
-| Foundation         | File storage: RustFS, `StorageService`                                                         | Dev 3 | M0        | In progress | #6  |
-| Discovery          | Import job (the instructor's listings, kept out of git)                                        | Dev 1 | M1        | Planned     | —   |
-| Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Planned     | —   |
-| Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Planned     | —   |
-| Discovery          | AI search: embed-branch job, quota, refinement                                                 | Dev 1 | M2        | Planned     | —   |
-| Discovery          | Sign-up, profile and settings                                                                  | Dev 1 | M2        | Planned     | —   |
-| Discovery          | Favourites and For You                                                                         | Dev 1 | M3        | Planned     | —   |
-| Discovery          | Import logs page (admin)                                                                       | Dev 1 | M3        | Planned     | —   |
-| Reviews and AI     | Write, edit and delete reviews; ratings; scores                                                | Dev 2 | M1        | Planned     | —   |
-| Reviews and AI     | Review summaries; AI-picked tags (proposed)                                                    | Dev 2 | M2        | Planned     | —   |
-| Reviews and AI     | Report and moderation                                                                          | Dev 2 | M2        | Planned     | —   |
-| Reviews and AI     | Reviews inbox and replies                                                                      | Dev 2 | M2        | Planned     | —   |
-| Reviews and AI     | Review analysis, suggested replies, insights                                                   | Dev 2 | M3        | Planned     | —   |
-| Reviews and AI     | Analytics page and owner dashboard                                                             | Dev 2 | M3        | Planned     | —   |
-| Business and admin | Claims and the admin claims queue                                                              | Dev 3 | M1        | Planned     | —   |
-| Business and admin | Owner portal: settings, branches, staff                                                        | Dev 3 | M2        | Planned     | —   |
-| Business and admin | Admin restaurants and users                                                                    | Dev 3 | M3        | Planned     | —   |
-| Business and admin | Row-level security (schema PR 7) and isolation tests                                           | Dev 3 | M3        | Planned     | —   |
+| Area               | Feature                                                                                        | Owner | Milestone | Status      | PR     |
+| ------------------ | ---------------------------------------------------------------------------------------------- | ----- | --------- | ----------- | ------ |
+| Foundation         | Team CLAUDE.md                                                                                 | Dev 1 | M0        | Done        | #2     |
+| Foundation         | Schema: tenancy cleanup (Organization removed; roles SUPER_ADMIN, MEMBER; `suspendedAt` added) | Dev 1 | M0        | Done        | #3     |
+| Foundation         | Schema: catalogue, claims, reviews                                                             | Dev 1 | M0        | Done        | #4     |
+| Foundation         | Schema: AI tables (embeddings, summaries, mentions, insights)                                  | Dev 1 | M0        | Planned     | —      |
+| Foundation         | Schema: areas by city, optional address, Lebanon-wide catalogue                                | Dev 1 | M1        | Done        | #8     |
+| Foundation         | Schema: imports                                                                                | Dev 1 | M1        | Planned     | —      |
+| Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | Done        | #4     |
+| Foundation         | Tenant scoping: Prisma extension, request and role guards                                      | Dev 2 | M0        | Planned     | —      |
+| Foundation         | AI client, embedding queue, `vectorSearch()`                                                   | Dev 3 | M0        | Planned     | —      |
+| Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | Done        | #5, #7 |
+| Foundation         | File storage: RustFS, `StorageService`                                                         | Dev 3 | M0        | Done        | #6, #9 |
+| Discovery          | Import job (the instructor's listings, kept out of git)                                        | Dev 1 | M1        | Planned     | —      |
+| Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Planned     | —      |
+| Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Planned     | —      |
+| Discovery          | AI search: embed-branch job, quota, refinement                                                 | Dev 1 | M2        | Planned     | —      |
+| Discovery          | Sign-up, profile and settings                                                                  | Dev 1 | M2        | Planned     | —      |
+| Discovery          | Favourites and For You                                                                         | Dev 1 | M3        | Planned     | —      |
+| Discovery          | Import logs page (admin)                                                                       | Dev 1 | M3        | Planned     | —      |
+| Reviews and AI     | Write, edit and delete reviews; ratings; scores                                                | Dev 2 | M1        | Planned     | —      |
+| Reviews and AI     | Review summaries; AI-picked tags (proposed)                                                    | Dev 2 | M2        | Planned     | —      |
+| Reviews and AI     | Report and moderation                                                                          | Dev 2 | M2        | Planned     | —      |
+| Reviews and AI     | Reviews inbox and replies                                                                      | Dev 2 | M2        | Planned     | —      |
+| Reviews and AI     | Review analysis, suggested replies, insights                                                   | Dev 2 | M3        | Planned     | —      |
+| Reviews and AI     | Analytics page and owner dashboard                                                             | Dev 2 | M3        | Planned     | —      |
+| Business and admin | Claims and the admin claims queue (API built; screens next)                                    | Dev 3 | M1        | In progress | —      |
+| Business and admin | Owner portal: settings, branches, staff                                                        | Dev 3 | M2        | Planned     | —      |
+| Business and admin | Admin restaurants and users                                                                    | Dev 3 | M3        | Planned     | —      |
+| Business and admin | Row-level security (schema PR 7) and isolation tests                                           | Dev 3 | M3        | Planned     | —      |
 
 ## Open questions
 
@@ -142,6 +142,7 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - Cookie-based sessions (`bootcamp_starter_session`, `HttpOnly`, 7-day TTL). Magic-link auth only — no passwords.
 - Async work goes through BullMQ. See `src/mail/` for the canonical pattern: constants → module → service → processor.
 - Files go through `StorageService.upload(target, buffer)` (`src/storage/`; import `StorageModule`), the only way to write to the bucket. It checks the file's real type (from its bytes, not the browser's `mimetype`) and size against `UPLOAD_LIMITS` in `@repo/contracts`, then builds the key on the server from the owner's IDs: `claims/<claimId>/documents/<uuid>`, `restaurants/<restaurantId>/branches/<branchId>/photos/<uuid>`, `restaurants/<restaurantId>/logo/<uuid>`. Never build a key from the uploader's filename. Save the returned `key`, `contentType` and `size` on the row (`ClaimDocument.path`, `BranchPhoto.path`, `Restaurant.logoPath`), never a URL, and hand out a fresh presigned link with `getDownloadUrl()` only to a caller allowed to see the file. A new kind of upload adds an entry to `UPLOAD_LIMITS` and a key layout in `object-key.ts`. Local storage is RustFS; config is the `S3_*` env vars.
+- Claims (`src/claims/`): diners use `/claims`, admins `/admin/claims`. Claim documents are only downloadable through the admin `download-url` route. Anything that changes `Restaurant.claimedAt` or adds an open claim must lock the restaurant row first, as `approve` and `create` do. Approval queues a `backfill-reviews` job on the `claims` queue, a stub until review analysis exists.
 - `DevelopmentOnlyGuard` (`src/common/guards/`) makes a route answer 404 in production; use it for demo and debug endpoints.
 - Errors: throw NestJS exceptions (`NotFoundException`, `UnauthorizedException`, `BadRequestException`). Don't return error envelopes.
 - Environment variables are validated at startup in `src/config/env.ts`. Add new ones there, in `env.d.ts`, in `.env.example`, and in `turbo.json`.
