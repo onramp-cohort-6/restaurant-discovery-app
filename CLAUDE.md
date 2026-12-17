@@ -53,7 +53,7 @@ Update your row in every PR. Status: Planned, In progress, Done, Waiting (with t
 | Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | In progress | #5  |
 | Foundation         | File storage: RustFS, `StorageService`                                                         | Dev 3 | M0        | In progress | #6  |
 | Discovery          | Import job (the instructor's listings, kept out of git)                                        | Dev 1 | M1        | Planned     | —   |
-| Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Planned     | —   |
+| Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | In progress | #11 |
 | Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Planned     | —   |
 | Discovery          | AI search: embed-branch job, quota, refinement                                                 | Dev 1 | M2        | Planned     | —   |
 | Discovery          | Sign-up, profile and settings                                                                  | Dev 1 | M2        | Planned     | —   |
@@ -76,7 +76,9 @@ Remove an item once it's answered, and record the answer where it belongs in thi
 
 - **LLM provider** for search filters, reasons, summaries, insights and suggested replies (embeddings are OpenAI).
 - **Auth tests:** how the Guide's register, login, refresh and logout tests map onto the kit's magic-link sign-in.
-- **Unowned:** a rate limit on magic-link requests.
+- **Unowned: rate limits.** Magic-link requests, and anonymous browse traffic (`GET /branches` runs a count and a page query, `GET /catalogue/options` three reads). One `@nestjs/throttler` setup could cover both.
+- **Browse filter counts (after M1, if time allows):** show how many branches each cuisine, tag and area option would return with the current filters ("Cozy (3)") and grey out the zeros, so a diner sees a dead end before clicking. One more query in `GET /branches` or `GET /catalogue/options`.
+- **Ambiance vs amenities (schema change):** tags mix alternatives (quiet, lively, romantic) with requirements (Wi-Fi, parking, wheelchair access). Browse matches any picked tag today. A category on `Tag` would let Ambiance match any of and Amenities all of, and would tell AI search whether "quiet" is a preference or a requirement.
 
 ## Stack
 
@@ -131,7 +133,8 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - **Editing, hiding, deleting or unhiding a review** deletes, in the same transaction, the branch's `ReviewSummary` and its `BranchInsight` for the month the review was posted (an insight can quote a review). An edit also deletes that review's `ReviewMention` and `ReviewEmbedding` rows. After the commit (Redis can't join the transaction), queue the summary job, plus analyse-review for an edited review in a claimed restaurant; if queuing fails, the branch shows no summary until the next review change, never a stale one. The summary job writes only if the `sourceHash` of the branch's visible reviews (each review's `id` and `updatedAt`) still matches the one it started from. Readers of `ReviewMention` and `ReviewEmbedding` join `VisibleReview`.
 - **The nightly insight job** rebuilds the current month and any earlier month with mentions of visible reviews but no `BranchInsight`. It calls the LLM outside any transaction, then writes in a short one that locks the branch row (`FOR UPDATE`, the lock every review write already holds for `ratingAvg`) and skips the write if the month's visible mention IDs changed since it started.
 - **`Branch.ratingAvg` and `ratingCount`** are recalculated in SQL from `VisibleReview`, in the same transaction as every review write, never by adding or subtracting. `ratingAvg` is rounded to 1 decimal place.
-- **Opening hours:** `dayOfWeek` 0 = Sunday (JavaScript's `getDay()`); `opensAt` and `closesAt` are minutes after midnight in `Asia/Beirut`; `closesAt` above 1440 means closing after midnight.
+- **Opening hours:** `dayOfWeek` 0 = Sunday (JavaScript's `getDay()`); `opensAt` and `closesAt` are minutes after midnight in `Asia/Beirut`; `closesAt` above 1440 means closing after midnight. Get the day and minute in Beirut from `beirutClock()` (`apps/api/src/branches/`), never from the server's clock. "Open now" checks today's rows and yesterday's rows that run past midnight.
+- **Browse and keyword search** (`GET /branches`, public) is one raw SQL query in `branch-search.query.ts`: the filters, "open now" and `pg_trgm` keyword matching (substring with `ILIKE`, typos with `<%` at a 0.45 threshold set per transaction). Filter lists come from `GET /catalogue/options`.
 - **No coordinates:** a branch has `mapUrl`; "near X" means the branch's `Area`. An area is a Beirut neighbourhood or a town, and `Area.city` groups them, so "in Beirut" means `city = 'Beirut'`. `Branch.address` is optional: imported listings have only a map link.
 - **Review body:** required, at most 2,000 characters, checked in the Zod contract.
 - **AI output** (summaries, mentions, insights, embeddings) is written by background jobs and stored; pages never call the LLM. Suggested replies are drafted on click, never stored and never posted automatically.
@@ -155,6 +158,8 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 
 - Default to server components. Add `'use client'` only when you need state, effects, hooks, or browser APIs.
 - Protected routes go under `app/(authenticated)/`. The `proxy.ts` middleware short-circuits unauthed access. Public pages (browse, branch and restaurant pages, sign-up, sign-in) must stay reachable when signed out.
+- **The diner site** lives in `app/(public)/` with its own header (`components/discover/`): `/search` today, `/branches/[id]` and `/restaurants/[id]` next. A new public path goes in `publicRoutes` in `proxy.ts`; `/` redirects to `/search` until the Home page lands. Its colours and display font follow design Option A: `cream`, `ink`, `terracotta`, `olive`, `star`, `font-display` in `globals.css`.
+- **Browse filters live in the URL** (`/search?cuisine=italian&openNow=true`), read and written by `lib/search-filters.ts` with the contract's schema.
 - Data fetching = SWR hooks under `hooks/`, one per resource. Type with `@repo/contracts` types.
 - API calls go through `lib/api.ts`. Errors become `ApiError` instances — catch in submit handlers and toast.
 - Forms = `react-hook-form` + `zodResolver(<schema from contracts>)`. See `app/login/page.tsx`.
