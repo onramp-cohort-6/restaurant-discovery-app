@@ -65,9 +65,7 @@ export default function LoginPage() {
             <div className="flex h-6 w-6 items-center justify-center">
               <span className="text-2xl text-primary-base">✦</span>
             </div>
-            <span className="text-xl font-semibold text-white">
-              Bootcamp Starter
-            </span>
+            <span className="text-xl font-semibold text-white">Tawla</span>
           </div>
 
           {/* Headline */}
@@ -77,7 +75,7 @@ export default function LoginPage() {
 
           {/* Subtext */}
           <p className="text-lg leading-normal text-white">
-            A generic full-stack starter for your bootcamp project.
+            Browse, review and search restaurants across Lebanon.
           </p>
         </div>
       </div>
@@ -146,8 +144,7 @@ export default function LoginPage() {
         <footer className="px-6 py-6">
           <div className="flex flex-wrap items-center justify-center gap-2.5 text-sm font-medium leading-[1.6]">
             <span className="text-gray-500">
-              © {new Date().getFullYear()} Bootcamp Starter. All rights
-              reserved.
+              © {new Date().getFullYear()} Tawla. All rights reserved.
             </span>
           </div>
         </footer>

@@ -11,8 +11,8 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: 'Bootcamp Starter',
-  description: 'Full-stack bootcamp starter',
+  title: 'Tawla',
+  description: 'Browse, review and search restaurants across Lebanon',
 };
 
 export default function RootLayout({
