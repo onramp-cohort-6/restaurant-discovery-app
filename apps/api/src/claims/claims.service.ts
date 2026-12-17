@@ -17,6 +17,7 @@ import { PrismaService } from '../database/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { OPEN_CLAIM_STATUSES } from './claims.constants';
 import { claimSelect } from './claims.mapper';
+import { lockClaimant } from './lock-claimant';
 
 export type UploadedDocument = Pick<
   Express.Multer.File,
@@ -24,6 +25,8 @@ export type UploadedDocument = Pick<
 >;
 
 const ALREADY_CLAIMED = 'This restaurant has already been claimed.';
+const ALREADY_A_MEMBER =
+  'Your account already belongs to a restaurant. Use a separate account to claim another.';
 const OPEN_CLAIM_EXISTS =
   'You already have an open claim. Wait for a decision before sending another.';
 const MAX_FILENAME_LENGTH = 255;
@@ -74,6 +77,14 @@ export class ClaimsService {
             throw new ConflictException(ALREADY_CLAIMED);
           }
 
+          // Their other claim may have been approved during the upload
+          await lockClaimant(tx, claimantId);
+          const membership = await tx.membership.findFirst({
+            where: { userId: claimantId },
+            select: { id: true },
+          });
+          if (membership) throw new ForbiddenException(ALREADY_A_MEMBER);
+
           return tx.claim.create({
             data: {
               id: claimId,
@@ -108,7 +119,7 @@ export class ClaimsService {
     this.requireFiles(files);
     const claim = await this.prisma.claim.findFirst({
       where: { id: claimId, claimantId },
-      select: { status: true },
+      select: { status: true, reviewedAt: true },
     });
     if (!claim) throw new NotFoundException('Claim not found.');
 
@@ -120,7 +131,14 @@ export class ClaimsService {
     return this.withUploads(claimId, files, (documents) =>
       this.prisma.$transaction(async (tx) => {
         const { count } = await tx.claim.updateMany({
-          where: { id: claimId, claimantId, status: 'NEEDS_INFO' },
+          // reviewedAt: if the admin asked for something else during the
+          // upload, these files don't answer it
+          where: {
+            id: claimId,
+            claimantId,
+            status: 'NEEDS_INFO',
+            reviewedAt: claim.reviewedAt,
+          },
           data: { status: 'PENDING' },
         });
         if (count === 0) throw notWaiting;
@@ -162,11 +180,7 @@ export class ClaimsService {
     ]);
 
     if (!restaurant) throw new NotFoundException('Restaurant not found.');
-    if (membership) {
-      throw new ForbiddenException(
-        'Your account already belongs to a restaurant. Use a separate account to claim another.',
-      );
-    }
+    if (membership) throw new ForbiddenException(ALREADY_A_MEMBER);
     if (restaurant.claimedAt) throw new ConflictException(ALREADY_CLAIMED);
     if (openClaim) throw new ConflictException(OPEN_CLAIM_EXISTS);
   }

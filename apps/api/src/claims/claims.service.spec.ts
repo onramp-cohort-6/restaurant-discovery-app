@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { claimCreateRequestSchema } from '@repo/contracts';
 import { Prisma } from '@repo/db';
 import { PrismaService } from '../database/prisma.service';
 import { StorageService } from '../storage/storage.service';
@@ -20,6 +21,7 @@ describe('ClaimsService', () => {
     membership: { findFirst: jest.fn() },
     claim: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
@@ -58,6 +60,26 @@ describe('ClaimsService', () => {
       ],
     }).compile();
     service = module.get(ClaimsService);
+  });
+
+  it("lists only the caller's claims", async () => {
+    prisma.claim.findMany.mockResolvedValue([]);
+    await service.findMine('user-1');
+    expect(prisma.claim.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { claimantId: 'user-1' } }),
+    );
+  });
+
+  it.each([
+    ['+961 1 234 567', true],
+    ['(01) 234-567', true],
+    ['03123456', true],
+    ['------', false],
+    ['()()()', false],
+    ['+961 1', false],
+  ])('contact phone %s: accepted is %s', (phone, valid) => {
+    const { contactPhone } = claimCreateRequestSchema.shape;
+    expect(contactPhone.safeParse(phone).success).toBe(valid);
   });
 
   describe('create', () => {
@@ -133,6 +155,18 @@ describe('ClaimsService', () => {
       expect(storage.deleteObject).toHaveBeenCalledWith('claims/key');
     });
 
+    it('refuses a claimant who became an owner during the upload', async () => {
+      prisma.membership.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'm-1' });
+
+      await expect(
+        service.create('user-1', input, [file]),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.claim.create).not.toHaveBeenCalled();
+      expect(storage.deleteObject).toHaveBeenCalledWith('claims/key');
+    });
+
     it('answers a conflict when a second request wins the race', async () => {
       prisma.claim.create.mockRejectedValue(
         new Prisma.PrismaClientKnownRequestError('unique', {
@@ -162,16 +196,39 @@ describe('ClaimsService', () => {
 
   describe('addDocuments', () => {
     it('puts a claim that needed proof back in the queue', async () => {
-      prisma.claim.findFirst.mockResolvedValue({ status: 'NEEDS_INFO' });
+      const reviewedAt = new Date();
+      prisma.claim.findFirst.mockResolvedValue({
+        status: 'NEEDS_INFO',
+        reviewedAt,
+      });
       prisma.claim.updateMany.mockResolvedValue({ count: 1 });
 
       await service.addDocuments('user-1', 'claim-1', [file]);
 
       expect(prisma.claim.updateMany).toHaveBeenCalledWith({
-        where: { id: 'claim-1', claimantId: 'user-1', status: 'NEEDS_INFO' },
+        where: {
+          id: 'claim-1',
+          claimantId: 'user-1',
+          status: 'NEEDS_INFO',
+          reviewedAt, // Still the request these files answer
+        },
         data: { status: 'PENDING' },
       });
       expect(prisma.claim.update).toHaveBeenCalledTimes(1);
+    });
+
+    it("answers 404 for someone else's claim, without uploading", async () => {
+      prisma.claim.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.addDocuments('user-2', 'claim-1', [file]),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.claim.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'claim-1', claimantId: 'user-2' },
+        }),
+      );
+      expect(storage.upload).not.toHaveBeenCalled();
     });
 
     it.each(['PENDING', 'APPROVED', 'REJECTED'])(
@@ -185,7 +242,7 @@ describe('ClaimsService', () => {
       },
     );
 
-    it('deletes the files when the claim is decided meanwhile', async () => {
+    it('deletes the files when the admin decides or asks again meanwhile', async () => {
       prisma.claim.findFirst.mockResolvedValue({ status: 'NEEDS_INFO' });
       prisma.claim.updateMany.mockResolvedValue({ count: 0 });
 

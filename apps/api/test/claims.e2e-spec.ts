@@ -257,6 +257,53 @@ describe('Claims (e2e)', () => {
     );
   });
 
+  it('refuses a claim whose sender became an owner during the upload', async () => {
+    const [diner, admin, first, second] = await Promise.all([
+      signIn(),
+      signIn('SUPER_ADMIN'),
+      createRestaurant(),
+      createRestaurant(),
+    ]);
+    // While the second claim uploads, the first is sent and approved
+    const storage = app.get(StorageService);
+    const spy = jest
+      .spyOn(storage, 'upload')
+      .mockImplementationOnce(async (...args) => {
+        const claim = (await submit(diner.cookie, first.id).expect(201))
+          .body as ClaimResponse;
+        await decide(admin.cookie, claim.id, 'approve').expect(200);
+        return storage.upload(...args); // The real one again
+      });
+
+    try {
+      await submit(diner.cookie, second.id).expect(403);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(
+      await prisma.claim.count({ where: { restaurantId: second.id } }),
+    ).toBe(0);
+  });
+
+  it('survives approving one claim while the same person sends another', async () => {
+    const [diner, admin, first, second] = await Promise.all([
+      signIn(),
+      signIn('SUPER_ADMIN'),
+      createRestaurant(),
+      createRestaurant(),
+    ]);
+    const claim = (await submit(diner.cookie, first.id).expect(201))
+      .body as ClaimResponse;
+
+    const [approval, late] = await Promise.all([
+      decide(admin.cookie, claim.id, 'approve'),
+      submit(diner.cookie, second.id),
+    ]);
+
+    expect(approval.status).toBe(200);
+    expect([403, 409]).toContain(late.status);
+  });
+
   it('allows a new claim after a rejection, which shows its reason', async () => {
     const [diner, admin, restaurant] = await Promise.all([
       signIn(),

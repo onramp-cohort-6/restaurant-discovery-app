@@ -10,6 +10,7 @@ describe('AdminClaimsService', () => {
   let service: AdminClaimsService;
   const prisma = {
     $transaction: jest.fn(),
+    $queryRaw: jest.fn(),
     restaurant: { updateMany: jest.fn() },
     membership: { findFirst: jest.fn(), create: jest.fn() },
     claim: { findUnique: jest.fn(), updateMany: jest.fn() },
@@ -23,7 +24,6 @@ describe('AdminClaimsService', () => {
     status: 'PENDING',
     restaurantId: 'restaurant-1',
     claimantId: 'user-1',
-    claimant: { role: 'MEMBER', suspendedAt: null as Date | null },
     restaurant: {
       id: 'restaurant-1',
       name: 'Bella Roma',
@@ -38,6 +38,7 @@ describe('AdminClaimsService', () => {
     prisma.$transaction.mockImplementation(
       (run: (tx: typeof prisma) => unknown) => run(prisma),
     );
+    prisma.$queryRaw.mockResolvedValue([{ role: 'MEMBER', suspendedAt: null }]);
     prisma.claim.findUnique.mockResolvedValue(claim);
     prisma.claim.updateMany.mockResolvedValue({ count: 1 });
     prisma.restaurant.updateMany.mockResolvedValue({ count: 1 });
@@ -98,10 +99,9 @@ describe('AdminClaimsService', () => {
       [
         'the claimant is suspended',
         () =>
-          prisma.claim.findUnique.mockResolvedValue({
-            ...claim,
-            claimant: { role: 'MEMBER', suspendedAt: new Date() },
-          }),
+          prisma.$queryRaw.mockResolvedValue([
+            { role: 'MEMBER', suspendedAt: new Date() },
+          ]),
       ],
     ])('refuses when %s', async (_name, setUp) => {
       setUp();
@@ -110,6 +110,13 @@ describe('AdminClaimsService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
       expect(prisma.membership.create).not.toHaveBeenCalled();
       expect(queue.add).not.toHaveBeenCalled();
+    });
+
+    it('does not wait for the queue', async () => {
+      queue.add.mockReturnValue(new Promise(() => {})); // Redis is down
+      await expect(
+        service.approve('admin-1', 'claim-1'),
+      ).resolves.toMatchObject({ id: 'claim-1' });
     });
 
     it('still succeeds when the backfill cannot be queued', async () => {

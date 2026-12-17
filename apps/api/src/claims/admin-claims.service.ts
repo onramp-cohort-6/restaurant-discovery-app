@@ -23,6 +23,7 @@ import {
   type BackfillReviewsJobData,
 } from './claims.constants';
 import { adminClaimSelect, toAdminClaimResponse } from './claims.mapper';
+import { lockClaimant } from './lock-claimant';
 
 const ANOTHER_CLAIM_APPROVED =
   'Another claim for this restaurant was approved.';
@@ -96,20 +97,9 @@ export class AdminClaimsService {
   async approve(adminId: string, id: string): Promise<AdminClaimResponse> {
     const restaurantId = await this.runApproval(adminId, id);
 
-    // After the commit: Redis can't join the transaction. The approval stands
-    // even if queuing fails, so log it instead of answering with an error.
-    try {
-      await this.claimsQueue.add(
-        CLAIMS_JOBS.BACKFILL_REVIEWS,
-        { restaurantId },
-        { jobId: `${CLAIMS_JOBS.BACKFILL_REVIEWS}-${restaurantId}` },
-      );
-    } catch (error) {
-      this.logger.error(
-        `Could not queue the review backfill for restaurant ${restaurantId}`,
-        error,
-      );
-    }
+    // After the commit: Redis can't join the transaction. Not awaited, because
+    // adding a job retries for minutes while Redis is down.
+    void this.queueReviewBackfill(restaurantId);
 
     return this.findOne(id);
   }
@@ -140,19 +130,31 @@ export class AdminClaimsService {
     return this.findOne(id);
   }
 
+  // The approval stands even if this fails, so it logs instead of throwing
+  private async queueReviewBackfill(restaurantId: string): Promise<void> {
+    try {
+      await this.claimsQueue.add(
+        CLAIMS_JOBS.BACKFILL_REVIEWS,
+        { restaurantId },
+        { jobId: `${CLAIMS_JOBS.BACKFILL_REVIEWS}-${restaurantId}` },
+      );
+    } catch (error) {
+      this.logger.error(
+        `Could not queue the review backfill for restaurant ${restaurantId}`,
+        error,
+      );
+    }
+  }
+
   private async runApproval(adminId: string, id: string): Promise<string> {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const claim = await tx.claim.findUnique({
           where: { id },
-          select: {
-            restaurantId: true,
-            claimantId: true,
-            claimant: { select: { role: true, suspendedAt: true } },
-          },
+          select: { restaurantId: true, claimantId: true },
         });
         if (!claim) throw new NotFoundException('Claim not found.');
-        const { restaurantId, claimantId, claimant } = claim;
+        const { restaurantId, claimantId } = claim;
 
         // First, because it locks the restaurant: of two approvals racing, the
         // second waits here and then finds claimedAt already set
@@ -165,6 +167,8 @@ export class AdminClaimsService {
             'This restaurant has already been claimed.',
           );
         }
+
+        const claimant = await lockClaimant(tx, claimantId);
 
         const approved = await tx.claim.updateMany({
           where: { id, status: { in: OPEN_CLAIM_STATUSES } },
@@ -184,7 +188,7 @@ export class AdminClaimsService {
             'The claimant already belongs to a restaurant.',
           );
         }
-        if (claimant.role !== 'MEMBER' || claimant.suspendedAt) {
+        if (claimant?.role !== 'MEMBER' || claimant.suspendedAt) {
           throw new ConflictException(
             "The claimant's account can't own a restaurant: it is suspended or an admin.",
           );
