@@ -1,6 +1,6 @@
 import type { CookieOptions } from 'express';
 
-export const SESSION_COOKIE_NAME = 'restaurant_discovery_app_session';
+export const SESSION_COOKIE_NAME = 'tawla_session';
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
 
 /**

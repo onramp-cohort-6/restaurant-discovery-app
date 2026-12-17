@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-const SESSION_COOKIE_NAME = 'restaurant_discovery_app_session';
+const SESSION_COOKIE_NAME = 'tawla_session';
 
 // Public routes that don't require authentication
 const publicRoutes = ['/login', '/auth/verify'];

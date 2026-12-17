@@ -86,7 +86,7 @@ Remove an item once it's answered, and record the answer where it belongs in thi
 - **`packages/contracts`** — Zod schemas shared by api + web, exported as `@repo/contracts`
 - **AI** — OpenAI `text-embedding-3-small` for embeddings (`vector(1536)`); the chat model is still to be chosen
 - **Docker services** — Postgres :5433, Redis :6380, Mailpit :8025, RustFS (S3-compatible file storage) :9000, console :9001
-- **Name:** the app is called "Tawla". The package, Docker project, database, bucket, session cookie and seed admin use `restaurant-discovery-app` (`restaurant_discovery_app` where a hyphen isn't allowed). `npm run setup` moves a local setup from the starter kit's old `bootcamp-starter` names.
+- **Name:** the app is called "Tawla". The package, Docker project, database, bucket, session cookie and seed admin use `tawla`. `npm run setup` moves a local setup from the starter kit's old `bootcamp-starter` names.
 
 ## Dev workflow
 
@@ -142,7 +142,7 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - Validate every request body / query with `ZodValidationPipe` from `src/common/pipes/`. Schemas come from `@repo/contracts`. Pass it to the parameter (`@Body(new ZodValidationPipe(schema))`), not `@UsePipes`, which would also run it on `@CurrentUser()` and route params.
 - Database access only through `PrismaService` (extends `PrismaClient`, in `src/database/`). Never `new PrismaClient()` outside `packages/database`.
 - Routes are protected by default (global `AuthGuard`). Use `@Public()` for what visitors can reach (browse, branch and restaurant pages, keyword search), `@Roles(...)` to restrict by role, `@CurrentUser()` to get the calling user.
-- Cookie-based sessions (`restaurant_discovery_app_session`, `HttpOnly`, 7-day TTL). Magic-link auth only — no passwords.
+- Cookie-based sessions (`tawla_session`, `HttpOnly`, 7-day TTL). Magic-link auth only — no passwords.
 - Async work goes through BullMQ. See `src/mail/` for the canonical pattern: constants → module → service → processor.
 - Files go through `StorageService.upload(target, buffer)` (`src/storage/`; import `StorageModule`), the only way to write to the bucket. It checks the file's real type (from its bytes, not the browser's `mimetype`) and size against `UPLOAD_LIMITS` in `@repo/contracts`, then builds the key on the server from the owner's IDs: `claims/<claimId>/documents/<uuid>`, `restaurants/<restaurantId>/branches/<branchId>/photos/<uuid>`, `restaurants/<restaurantId>/logo/<uuid>`. Never build a key from the uploader's filename. Save the returned `key`, `contentType` and `size` on the row (`ClaimDocument.path`, `BranchPhoto.path`, `Restaurant.logoPath`), never a URL, and hand out a fresh presigned link with `getDownloadUrl()` only to a caller allowed to see the file. A new kind of upload adds an entry to `UPLOAD_LIMITS` and a key layout in `object-key.ts`. Local storage is RustFS; config is the `S3_*` env vars.
 - `DevelopmentOnlyGuard` (`src/common/guards/`) makes a route answer 404 in production; use it for demo and debug endpoints.

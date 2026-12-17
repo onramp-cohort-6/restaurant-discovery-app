@@ -1,5 +1,5 @@
 {
-  "name": "restaurant-discovery-app",
+  "name": "tawla",
   "private": true,
   "scripts": {
     "setup": "node scripts/setup.mjs",

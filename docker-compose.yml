@@ -1,4 +1,4 @@
-name: restaurant-discovery-app
+name: tawla
 
 # Ports are bound to 127.0.0.1 so these dev-only, weakly-authenticated services
 # are not reachable from other machines on the network.
@@ -13,7 +13,7 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: restaurant_discovery_app
+      POSTGRES_DB: tawla
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
@@ -21,7 +21,7 @@ services:
       # volume has to be mounted one level up from where older images expected it.
       - postgres_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d restaurant_discovery_app"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tawla"]
       interval: 2s
       timeout: 5s
       retries: 30
