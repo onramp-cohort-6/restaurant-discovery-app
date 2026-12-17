@@ -54,7 +54,7 @@ Update your row in every PR. Status: Planned, In progress, Done, Waiting (with t
 | Foundation         | File storage: RustFS, `StorageService`                                                         | Dev 3 | M0        | In progress | #6  |
 | Discovery          | Import job (the instructor's listings, kept out of git)                                        | Dev 1 | M1        | Planned     | —   |
 | Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Done        | #11 |
-| Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Done        | —   |
+| Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Done        | #19 |
 | Discovery          | AI search: embed-branch job, quota, refinement                                                 | Dev 1 | M2        | Planned     | —   |
 | Discovery          | Sign-up, profile and settings                                                                  | Dev 1 | M2        | Planned     | —   |
 | Discovery          | Favourites and For You                                                                         | Dev 1 | M3        | Planned     | —   |
