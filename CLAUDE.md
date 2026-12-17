@@ -14,12 +14,12 @@ Tawla, the Restaurant Discovery App: diners across Lebanon browse restaurants, r
 
 This file is the team's shared memory. Every developer updates it in the same PR as the code:
 
-- **Every PR that adds or changes a feature, page, endpoint, job, env var, command, convention or schema** updates this file: its row in "Feature status" (status and PR number), plus any rule or section the change affects.
+- **Every PR that adds or changes a feature, page, endpoint, job, env var, command, convention or schema** updates this file: its row in "Feature status" (status as it will read after the merge, and PR number), plus any rule or section the change affects.
 - **Schema changes also update [`docs/schema-logic.md`](docs/schema-logic.md)** in the same PR: the table, the rule and the reason.
 - **Keep entries short:** what exists and where, not how it works. The code holds the details.
 - **The code wins:** if this file contradicts the code, fix this file in your PR.
 - **Reviewers check it:** a PR that changes behaviour without updating this file isn't done.
-- **Claude:** before opening a PR, update the "Feature status" row, any section your change touches, and `docs/schema-logic.md` if the schema changed.
+- **Claude:** before opening a PR, update the "Feature status" row as it will read once the PR merges (Done if the PR finishes the feature), any section your change touches, and `docs/schema-logic.md` if the schema changed.
 
 ## Project scope
 
@@ -37,7 +37,7 @@ This file is the team's shared memory. Every developer updates it in the same PR
 
 ## Feature status
 
-Update your row in every PR. Status: Planned, In progress, Done, Waiting (with the reason) or Descoped.
+Update your row in every PR, written as it will read once the PR merges: Done if the PR finishes the feature, In progress if part of it is still to come. `main` only sees the row when the PR merges, so a PR never needs a follow-up to mark itself Done. Status: Planned, In progress, Done, Waiting (with the reason) or Descoped.
 
 | Area               | Feature                                                                                        | Owner | Milestone | Status      | PR  |
 | ------------------ | ---------------------------------------------------------------------------------------------- | ----- | --------- | ----------- | --- |
@@ -204,6 +204,7 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - Branch from `main`; never push to `main` directly.
 - PR titles follow Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`). PRs are squash-merged, so the title becomes the commit on `main`.
 - Every PR needs green CI and one teammate's approval. Reviews rotate: Dev 1 reviews Dev 2, Dev 2 reviews Dev 3, Dev 3 reviews Dev 1.
+- The author merges their own PR once it's approved and CI is green. The reviewer approves but doesn't merge.
 - "Done" means: works end to end on seeded data, its endpoints are in `packages/contracts`, and the PR is approved.
 
 ## Quality gates
