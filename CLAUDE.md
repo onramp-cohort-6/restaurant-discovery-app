@@ -49,7 +49,7 @@ Update your row in every PR. Status: Planned, In progress, Done, Waiting (with t
 | Foundation         | Schema: imports                                                                                | Dev 1 | M1        | Planned     | —   |
 | Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | Done        | #4  |
 | Foundation         | Tenant scoping: Prisma extension, request and role guards                                      | Dev 2 | M0        | Planned     | —   |
-| Foundation         | AI client (built), embedding queue, `vectorSearch()`                                           | Dev 3 | M0        | In progress | —   |
+| Foundation         | AI client (built), embedding queue, `vectorSearch()`                                           | Dev 3 | M0        | In progress | #15 |
 | Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | In progress | #5  |
 | Foundation         | File storage: RustFS, `StorageService`                                                         | Dev 3 | M0        | In progress | #6  |
 | Discovery          | Import job (the instructor's listings, kept out of git)                                        | Dev 1 | M1        | Planned     | —   |
