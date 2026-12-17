@@ -1,4 +1,4 @@
-# Restaurant Discovery App
+# Tawla (Restaurant Discovery App)
 
 Onramp Cohort 6 — Group 6
 
@@ -56,7 +56,7 @@ There are no passwords. Request a link at <http://localhost:3000/login>, then op
 
 | Account                          | Email                                                                                                  |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Portal admin (`SUPER_ADMIN`)     | `admin@bootcamp-starter.local`                                                                         |
+| Portal admin (`SUPER_ADMIN`)     | `admin@restaurant-discovery-app.local`                                                                 |
 | Diners                           | `member@example.com`, `jad@example.com`, `rita@example.com`, `hadi@example.com`, `yasmine@example.com` |
 | Owner of Cedar & Thyme           | `owner.cedar@example.com`                                                                              |
 | Manager of Cedar & Thyme Hamra   | `manager.cedar@example.com`                                                                            |
@@ -137,5 +137,5 @@ When something looks off, run `npm run setup` again first. It fixes most of thes
 - **`OPENAI_API_KEY is empty` warning on API startup** — expected without a key: the app runs with AI features turned off. To turn them on, put your own OpenAI key in `apps/api/.env` and restart the API. Never commit it or share it in chat.
 - **Start over** — `docker compose down -v`, then `npm run setup`. This wipes **all** local data: the database **and every uploaded file** in RustFS. The seed brings the database rows back, but not the files. To stop the services and keep your data, use `npm run services:stop` instead.
 - **`extension "vector" is not available`** — your Postgres container still runs the old image without pgvector. Run `docker compose pull`, then `npm run services:init`. Your data is kept.
-- **`collation version mismatch` warning, or `template database "template1" has a collation version mismatch`** — your database was created on a different Debian release than the Postgres image now running (the `-trixie` image is Debian 13; if you ran a clean setup while we were on the Debian 12 image, your database is Debian 12). Rebuild the local database: `docker compose down`, then `docker volume rm bootcamp-starter_postgres_data`, then `npm run setup`. This deletes your local database (the seed brings it back) and keeps uploaded files.
+- **`collation version mismatch` warning, or `template database "template1" has a collation version mismatch`** — your database was created on a different Debian release than the Postgres image now running (the `-trixie` image is Debian 13; if you ran a clean setup while we were on the Debian 12 image, your database is Debian 12). Rebuild the local database: `docker compose down`, then `docker volume rm restaurant-discovery-app_postgres_data`, then `npm run setup`. This deletes your local database (the seed brings it back) and keeps uploaded files.
 - **Database is empty after pulling** — older versions of `docker-compose.yml` did not store Postgres data in the named volume. Run `npm run setup`.
