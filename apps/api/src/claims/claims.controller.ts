@@ -23,10 +23,21 @@ import { CurrentUser, Roles } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/pipes';
 import { ClaimsService } from './claims.service';
 
-const documentsInterceptor = () =>
+const CLAIM_FIELD_COUNT = Object.keys(claimCreateRequestSchema.shape).length;
+// Well above the longest field: 200 characters of up to 4 bytes each
+const MAX_FIELD_BYTES = 2 * 1024;
+
+// The whole body is read into memory before any validation runs, so every part
+// of it needs a limit: by default a request may hold 1,000 text fields of 1 MB
+const documentsInterceptor = (textFields: number) =>
   FilesInterceptor(CLAIM_DOCUMENTS_FIELD, MAX_CLAIM_DOCUMENTS_PER_REQUEST, {
-    // Past the limit multer stops reading, and Nest answers 413
-    limits: { fileSize: UPLOAD_LIMITS.claimDocument.maxBytes },
+    // Past a limit multer stops reading, and Nest answers 413 for a file that
+    // is too large and 400 for the rest
+    limits: {
+      fileSize: UPLOAD_LIMITS.claimDocument.maxBytes,
+      fields: textFields,
+      fieldSize: MAX_FIELD_BYTES,
+    },
     // Browsers send UTF-8 filenames, which multer reads as Latin-1 by default
     defParamCharset: 'utf8',
   });
@@ -43,7 +54,7 @@ export class ClaimsController {
   }
 
   @Post()
-  @UseInterceptors(documentsInterceptor())
+  @UseInterceptors(documentsInterceptor(CLAIM_FIELD_COUNT))
   create(
     @CurrentUser() user: User,
     @Body(new ZodValidationPipe(claimCreateRequestSchema))
@@ -54,7 +65,7 @@ export class ClaimsController {
   }
 
   @Post(':id/documents')
-  @UseInterceptors(documentsInterceptor())
+  @UseInterceptors(documentsInterceptor(0))
   addDocuments(
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,

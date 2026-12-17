@@ -356,6 +356,37 @@ describe('Claims (e2e)', () => {
     expect(queue.items.every((item) => item.status === 'PENDING')).toBe(true);
   });
 
+  it('limits the text sent along with the documents', async () => {
+    const [diner, restaurant] = await Promise.all([
+      signIn(),
+      createRestaurant(),
+    ]);
+    const messageOf = (response: request.Response) =>
+      (response.body as { message: string }).message;
+
+    const extraField = await submit(diner.cookie, restaurant.id)
+      .field('extra', 'x')
+      .expect(400);
+    expect(messageOf(extraField)).toContain('Too many fields');
+
+    const longField = await request(app.getHttpServer())
+      .post('/claims')
+      .set('Cookie', diner.cookie)
+      .field('businessName', 'x'.repeat(3 * 1024))
+      .expect(400);
+    expect(messageOf(longField)).toContain('Field value too long');
+
+    const claim = (await submit(diner.cookie, restaurant.id).expect(201))
+      .body as ClaimResponse;
+    const textWithProof = await request(app.getHttpServer())
+      .post(`/claims/${claim.id}/documents`)
+      .set('Cookie', diner.cookie)
+      .field('extra', 'x')
+      .attach('documents', pdf, 'more.pdf')
+      .expect(400);
+    expect(messageOf(textWithProof)).toContain('Too many fields');
+  });
+
   it('refuses a bad file, too many files, and missing details', async () => {
     const [diner, restaurant] = await Promise.all([
       signIn(),
