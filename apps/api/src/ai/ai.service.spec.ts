@@ -61,18 +61,33 @@ describe('AiService', () => {
   it.each([
     ['a missing vector', [{ index: 0, embedding: vector(1) }]],
     [
+      'a repeated position',
+      [
+        { index: 0, embedding: vector(1) },
+        { index: 0, embedding: vector(2) },
+      ],
+    ],
+    [
+      'a position out of range',
+      [
+        { index: 1, embedding: vector(1) },
+        { index: 2, embedding: vector(2) },
+      ],
+    ],
+    [
       'a vector of the wrong size',
       [
         { index: 0, embedding: vector(1) },
         { index: 1, embedding: [1, 2, 3] },
       ],
     ],
-  ])('refuses %s', async (_name, data) => {
+  ])('answers 503 for %s', async (_name, data) => {
     create.mockResolvedValue({ data });
     const service = await build();
-    await expect(service.embed(['first', 'second'])).rejects.toThrow(
-      'unexpected embeddings',
+    await expect(service.embed(['first', 'second'])).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
     );
+    expect(logError).toHaveBeenCalledTimes(1);
   });
 
   it('answers 503 when OpenAI fails, without logging the key', async () => {

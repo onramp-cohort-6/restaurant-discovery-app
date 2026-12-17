@@ -11,6 +11,9 @@ import {
   OPENAI_CLIENT,
 } from './ai.constants';
 
+const TEMPORARILY_UNAVAILABLE =
+  'AI is temporarily unavailable. Try again in a moment.';
+
 /**
  * The only place that calls OpenAI. Without an OPENAI_API_KEY the app still
  * runs: check `isEnabled` to hide or skip an AI feature.
@@ -39,39 +42,43 @@ export class AiService {
     }
     if (texts.length === 0) return [];
 
-    const vectors = await this.requestEmbeddings(this.client, texts);
+    const items = await this.requestEmbeddings(this.client, texts);
+    items.sort((a, b) => a.index - b.index);
 
-    // A missing or misplaced vector would be stored on the wrong row
+    // Exactly one vector per text: a missing or repeated one would be stored
+    // on the wrong row
     if (
-      vectors.length !== texts.length ||
-      vectors.some((vector) => vector.length !== EMBEDDING_DIMENSIONS)
+      items.length !== texts.length ||
+      items.some(
+        ({ index, embedding }, position) =>
+          index !== position || embedding.length !== EMBEDDING_DIMENSIONS,
+      )
     ) {
-      throw new Error('OpenAI returned unexpected embeddings.');
+      this.logger.error(
+        `OpenAI returned a missing, repeated or wrong-sized embedding (${items.length} for ${texts.length} texts)`,
+      );
+      throw new ServiceUnavailableException(TEMPORARILY_UNAVAILABLE);
     }
-    return vectors;
+    return items.map(({ embedding }) => embedding);
   }
 
   private async requestEmbeddings(
     client: OpenAI,
     texts: string[],
-  ): Promise<number[][]> {
+  ): Promise<OpenAI.Embedding[]> {
     try {
       const { data } = await client.embeddings.create({
         model: EMBEDDING_MODEL,
         input: texts,
       });
-      return [...data]
-        .sort((a, b) => a.index - b.index)
-        .map(({ embedding }) => embedding);
+      return data;
     } catch (error) {
       if (!(error instanceof OpenAI.APIError)) throw error;
       // Not error.message: it can quote part of the API key
       this.logger.error(
         `OpenAI embeddings request failed: status ${error.status ?? 'none'}, code ${error.code ?? 'none'}`,
       );
-      throw new ServiceUnavailableException(
-        'AI is temporarily unavailable. Try again in a moment.',
-      );
+      throw new ServiceUnavailableException(TEMPORARILY_UNAVAILABLE);
     }
   }
 }
