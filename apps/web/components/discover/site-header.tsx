@@ -16,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-export const SITE_NAME = 'morsel';
+export const SITE_NAME = 'Tawla';
 
 function initials(name: string): string {
   const [first = '', second = ''] = name.split(' ').filter(Boolean);
