@@ -13,7 +13,10 @@ import {
 } from './embeddings.constants';
 import { toVectorLiteral } from './vector-literal';
 
-export type EmbedBranchResult = 'embedded' | 'unchanged' | 'removed';
+export type EmbedBranchResult = 'embedded' | 'unchanged' | 'removed' | 'stale';
+
+const hashOf = (document: string) =>
+  createHash('sha256').update(document).digest('hex');
 
 /**
  * Keeps BranchEmbedding in step with the public branch page. Call
@@ -43,9 +46,16 @@ export class EmbeddingsService {
     });
   }
 
-  /** Queues every branch that isn't archived; unchanged ones cost nothing */
+  /**
+   * Deletes the vectors of archived branches (a branch archived without a job
+   * would otherwise keep one), then queues every live branch. Unchanged ones
+   * cost nothing.
+   */
   async queueAllBranches(): Promise<number> {
     if (!this.ai.isEnabled) return 0;
+    await this.prisma.branchEmbedding.deleteMany({
+      where: { branch: { archivedAt: { not: null } } },
+    });
     const branches = await this.prisma.branch.findMany({
       where: { archivedAt: null },
       select: { id: true, restaurantId: true },
@@ -63,6 +73,11 @@ export class EmbeddingsService {
    * Run by the job. Embeds the branch's current page text, skips OpenAI when
    * that text hasn't changed, and removes the vector of an archived or deleted
    * branch so search can't return it.
+   *
+   * OpenAI is called outside any transaction. The save then locks the branch
+   * row, the lock every review write takes, and rebuilds the text: if it
+   * changed meanwhile (a moderated review deleted the summary, an edit, a
+   * newer job), the old vector is not saved and the branch is queued again.
    */
   async embedBranch({
     branchId,
@@ -84,7 +99,7 @@ export class EmbeddingsService {
     }
 
     const document = buildBranchDocument(branch);
-    const sourceHash = createHash('sha256').update(document).digest('hex');
+    const sourceHash = hashOf(document);
     if (
       branch.embedding?.sourceHash === sourceHash &&
       branch.embedding.model === EMBEDDING_MODEL
@@ -95,18 +110,46 @@ export class EmbeddingsService {
     const [vector] = await this.ai.embed([document]);
     if (!vector) throw new Error('No embedding returned.');
 
-    // Raw SQL: Prisma can't write a vector column
-    await this.prisma.$executeRaw`
-      INSERT INTO "BranchEmbedding"
-        ("id", "branchId", "restaurantId", "embedding", "sourceHash", "model", "updatedAt")
-      VALUES
-        (${randomUUID()}, ${branchId}, ${restaurantId}, ${toVectorLiteral(vector)}::vector,
-         ${sourceHash}, ${EMBEDDING_MODEL}, now())
-      ON CONFLICT ("branchId", "restaurantId") DO UPDATE SET
-        "embedding" = EXCLUDED."embedding",
-        "sourceHash" = EXCLUDED."sourceHash",
-        "model" = EXCLUDED."model",
-        "updatedAt" = now()`;
+    const saved = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT "id" FROM "Branch"
+        WHERE "id" = ${branchId} AND "restaurantId" = ${restaurantId}
+        FOR UPDATE`;
+      const current = await tx.branch.findFirst({
+        where: { id: branchId, restaurantId },
+        select: branchDocumentSelect,
+      });
+      if (
+        !current ||
+        current.archivedAt ||
+        hashOf(buildBranchDocument(current)) !== sourceHash
+      ) {
+        return false;
+      }
+
+      // Raw SQL: Prisma can't write a vector column
+      await tx.$executeRaw`
+        INSERT INTO "BranchEmbedding"
+          ("id", "branchId", "restaurantId", "embedding", "sourceHash", "model", "updatedAt")
+        VALUES
+          (${randomUUID()}, ${branchId}, ${restaurantId}, ${toVectorLiteral(vector)}::vector,
+           ${sourceHash}, ${EMBEDDING_MODEL}, now())
+        ON CONFLICT ("branchId", "restaurantId") DO UPDATE SET
+          "embedding" = EXCLUDED."embedding",
+          "sourceHash" = EXCLUDED."sourceHash",
+          "model" = EXCLUDED."model",
+          "updatedAt" = now()`;
+
+      return true;
+    });
+
+    if (!saved) {
+      this.logger.log(
+        `Branch ${branchId} changed while embedding; queued again`,
+      );
+      await this.queueBranch(branchId, restaurantId);
+      return 'stale';
+    }
 
     this.logger.log(`Embedded branch ${branchId}`);
     return 'embedded';
