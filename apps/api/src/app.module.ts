@@ -10,6 +10,7 @@ import { StorageModule } from './storage/storage.module';
 import { AiModule } from './ai/ai.module';
 import { CatalogueModule } from './catalogue/catalogue.module';
 import { BranchesModule } from './branches/branches.module';
+import { RestaurantsModule } from './restaurants/restaurants.module';
 import { validateEnv } from './config/env';
 
 @Module({
@@ -29,6 +30,7 @@ import { validateEnv } from './config/env';
     AiModule,
     CatalogueModule,
     BranchesModule,
+    RestaurantsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
