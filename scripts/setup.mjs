@@ -6,6 +6,7 @@ import {
   copyFileSync,
   existsSync,
   readFileSync,
+  writeFileSync,
 } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -52,6 +53,33 @@ try {
   );
 }
 
+// One-time move from the starter kit's names (December 2026): the Docker
+// project, database and bucket were called bootcamp-starter. Remove this and
+// the renames below once every laptop has run setup since.
+const OLD_PROJECT = 'bootcamp-starter';
+const ENV_RENAMES = [
+  [/(localhost:5433\/)bootcamp_starter\b/g, '$1restaurant_discovery_app'],
+  [
+    /^(\s*(?:export\s+)?S3_BUCKET\s*[=:]\s*["']?)bootcamp-starter(?=["']?\s*$)/gm,
+    '$1restaurant-discovery-app',
+  ],
+];
+
+step(`Stopping the old ${OLD_PROJECT} services, if any`);
+const oldContainers = execSync(
+  `docker ps -aq --filter label=com.docker.compose.project=${OLD_PROJECT}`,
+  { encoding: 'utf8' },
+).trim();
+if (oldContainers) {
+  // Without -v: the old data stays in its volumes until you delete them
+  run(`docker compose -p ${OLD_PROJECT} down`);
+  console.log(
+    `Stopped. Their data is kept in the ${OLD_PROJECT}_* volumes: list them with \`docker volume ls\`, delete them with \`docker volume rm\` once you don't need them.`,
+  );
+} else {
+  console.log('None found');
+}
+
 // The names of the variables a .env file sets. Matches the assignments dotenv
 // reads, `export KEY=value` and `KEY: value` included: a key missed here would
 // be appended again, and dotenv lets the last assignment win.
@@ -74,9 +102,19 @@ for (const dir of ['apps/api', 'apps/web', 'packages/database']) {
     continue;
   }
 
+  const original = readFileSync(target, 'utf8');
+  const renamed = ENV_RENAMES.reduce(
+    (text, [pattern, replacement]) => text.replace(pattern, replacement),
+    original,
+  );
+  if (renamed !== original) {
+    writeFileSync(target, renamed);
+    console.log(`${dir}/.env: moved from the old ${OLD_PROJECT} names`);
+  }
+
   // Add variables that .env.example gained since this .env was created,
   // without touching the values already there
-  const present = envKeys(readFileSync(target, 'utf8'));
+  const present = envKeys(renamed);
   const missing = readFileSync(example, 'utf8')
     .split(/\r?\n/)
     .filter((line) => {
@@ -114,7 +152,7 @@ console.log(`
 
     npm run dev
 
-Then open http://localhost:3000 and sign in as admin@bootcamp-starter.local.
+Then open http://localhost:3000 and sign in as admin@restaurant-discovery-app.local.
 The sign-in link arrives in Mailpit: http://localhost:8025
 Uploaded files are stored in RustFS: http://localhost:9001 (rustfsadmin / rustfsadmin)
 `);
