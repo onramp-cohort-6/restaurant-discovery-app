@@ -66,7 +66,7 @@ Update your row in every PR, written as it will read once the PR merges: Done if
 | Reviews and AI     | Review analysis, suggested replies, insights                                                   | Dev 2 | M3        | Planned     | —   |
 | Reviews and AI     | Analytics page and owner dashboard                                                             | Dev 2 | M3        | Planned     | —   |
 | Business and admin | Claims and the admin claims queue (API built; screens next)                                    | Dev 3 | M1        | In progress | #14 |
-| Business and admin | Rate limits: sign-in links and browse                                                          | Dev 3 | M2        | Done        | —   |
+| Business and admin | Rate limits: sign-in links and browse                                                          | Dev 3 | M2        | Done        | #22 |
 | Business and admin | Owner portal: settings, branches, staff                                                        | Dev 3 | M2        | Planned     | —   |
 | Business and admin | Admin restaurants and users                                                                    | Dev 3 | M3        | Planned     | —   |
 | Business and admin | Row-level security (schema PR 7) and isolation tests                                           | Dev 3 | M3        | Planned     | —   |
