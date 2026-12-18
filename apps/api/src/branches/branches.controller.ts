@@ -6,8 +6,11 @@ import {
 } from '@repo/contracts';
 import { Public } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/pipes';
+import { RateLimit } from '../rate-limit';
 import { BranchesService } from './branches.service';
 
+// Public browse traffic: every route here shares the browse limit
+@RateLimit('browse')
 @Controller('branches')
 export class BranchesController {
   constructor(private readonly branchesService: BranchesService) {}

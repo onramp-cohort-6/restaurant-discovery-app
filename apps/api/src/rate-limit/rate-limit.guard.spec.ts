@@ -1,0 +1,176 @@
+import { HttpException, HttpStatus, Logger } from '@nestjs/common';
+import type { ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import type Redis from 'ioredis';
+import {
+  rateLimitOptionsFor,
+  type RateLimitOptions,
+  type RateLimitPolicyName,
+} from './rate-limit.constants';
+import { RateLimitGuard } from './rate-limit.guard';
+
+describe('RateLimitGuard', () => {
+  const options: RateLimitOptions = { enabled: true, keyPrefix: 'rl:' };
+  let reflector: { getAllAndOverride: jest.Mock };
+  let transaction: {
+    incr: jest.Mock;
+    expire: jest.Mock;
+    ttl: jest.Mock;
+    exec: jest.Mock;
+  };
+  let redis: { multi: jest.Mock };
+  let setHeader: jest.Mock;
+  let warn: jest.SpyInstance;
+  let guard: RateLimitGuard;
+
+  const contextFor = (body: unknown = {}, ip = '203.0.113.7') =>
+    ({
+      getHandler: () => undefined,
+      getClass: () => undefined,
+      switchToHttp: () => ({
+        getRequest: () => ({ ip, body }),
+        getResponse: () => ({ setHeader }),
+      }),
+    }) as unknown as ExecutionContext;
+
+  /** Each exec() answers with the next count; the ttl is fixed */
+  const countsAre = (...counts: number[]) => {
+    for (const count of counts) {
+      transaction.exec.mockResolvedValueOnce([
+        [null, count],
+        [null, 1],
+        [null, 42],
+      ]);
+    }
+  };
+
+  const usePolicy = (policy: RateLimitPolicyName | undefined) =>
+    reflector.getAllAndOverride.mockReturnValue(policy);
+
+  beforeEach(() => {
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    options.enabled = true;
+    reflector = { getAllAndOverride: jest.fn() };
+    transaction = {
+      incr: jest.fn().mockReturnThis(),
+      expire: jest.fn().mockReturnThis(),
+      ttl: jest.fn().mockReturnThis(),
+      exec: jest.fn(),
+    };
+    redis = { multi: jest.fn(() => transaction) };
+    setHeader = jest.fn();
+    guard = new RateLimitGuard(
+      reflector as unknown as Reflector,
+      options,
+      redis as unknown as Redis,
+    );
+  });
+
+  it('lets a route without @RateLimit through without touching Redis', async () => {
+    usePolicy(undefined);
+    await expect(guard.canActivate(contextFor())).resolves.toBe(true);
+    expect(redis.multi).not.toHaveBeenCalled();
+  });
+
+  it('lets everything through when limits are turned off', async () => {
+    usePolicy('browse');
+    options.enabled = false;
+    await expect(guard.canActivate(contextFor())).resolves.toBe(true);
+    expect(redis.multi).not.toHaveBeenCalled();
+  });
+
+  it('allows a request up to the limit, and sets the expiry only on a new count', async () => {
+    usePolicy('browse');
+    countsAre(120);
+
+    await expect(guard.canActivate(contextFor())).resolves.toBe(true);
+    const [key] = transaction.incr.mock.calls[0] as [string];
+    expect(key).toMatch(/^rl:browse:ip:[0-9a-f]{32}$/);
+    expect(key).not.toContain('203.0.113.7');
+    expect(transaction.expire).toHaveBeenCalledWith(key, 60, 'NX');
+  });
+
+  it('refuses the request over the limit with 429 and Retry-After', async () => {
+    usePolicy('browse');
+    countsAre(121);
+
+    const refusal = guard.canActivate(contextFor());
+    await expect(refusal).rejects.toThrow(HttpException);
+    await refusal.catch((error: HttpException) => {
+      expect(error.getStatus()).toBe(HttpStatus.TOO_MANY_REQUESTS);
+      expect(error.message).toBe('Too many requests. Try again in 42 seconds.');
+    });
+    expect(setHeader).toHaveBeenCalledWith('Retry-After', '42');
+  });
+
+  it('counts magic-link requests by IP and by email, ignoring case', async () => {
+    usePolicy('magic-link');
+    countsAre(1, 1, 1, 1);
+
+    await guard.canActivate(contextFor({ email: 'Rita@Example.com ' }));
+    await guard.canActivate(
+      contextFor({ email: 'rita@example.com' }, '198.51.100.1'),
+    );
+
+    const keys = transaction.incr.mock.calls.map(([key]: [string]) => key);
+    expect(keys[0]).toMatch(/^rl:magic-link:ip:/);
+    expect(keys[1]).toMatch(/^rl:magic-link:email:/);
+    // Same address from two IPs: one email count, two IP counts
+    expect(keys[3]).toBe(keys[1]);
+    expect(keys[2]).not.toBe(keys[0]);
+    expect(transaction.expire).toHaveBeenCalledWith(keys[1], 900, 'NX');
+  });
+
+  it('refuses a fourth link for one address within 15 minutes', async () => {
+    usePolicy('magic-link');
+    countsAre(4, 4); // IP still under 10, email over 3
+
+    await expect(
+      guard.canActivate(contextFor({ email: 'rita@example.com' })),
+    ).rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
+  });
+
+  it('counts only by IP when the body has no email', async () => {
+    usePolicy('magic-link');
+    countsAre(1);
+
+    await expect(guard.canActivate(contextFor({}))).resolves.toBe(true);
+    expect(transaction.incr).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the request through when Redis fails, and logs it', async () => {
+    usePolicy('browse');
+    transaction.exec.mockRejectedValueOnce(new Error('connection lost'));
+
+    await expect(guard.canActivate(contextFor())).resolves.toBe(true);
+    expect(warn).toHaveBeenCalledWith(
+      'Rate limit not checked: connection lost',
+    );
+  });
+
+  it('describes a long wait in minutes', async () => {
+    usePolicy('magic-link');
+    transaction.exec.mockResolvedValue([
+      [null, 11],
+      [null, 0],
+      [null, 600],
+    ]);
+
+    await expect(
+      guard.canActivate(contextFor({ email: 'rita@example.com' })),
+    ).rejects.toThrow('Too many requests. Try again in 10 minutes.');
+  });
+});
+
+describe('rateLimitOptionsFor', () => {
+  it('turns limits off while tests run, so suites never get a 429', () => {
+    expect(rateLimitOptionsFor('test').enabled).toBe(false);
+  });
+
+  it.each(['development', 'production', undefined])(
+    'turns limits on for NODE_ENV=%s',
+    (nodeEnv) => {
+      expect(rateLimitOptionsFor(nodeEnv).enabled).toBe(true);
+    },
+  );
+});

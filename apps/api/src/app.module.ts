@@ -11,6 +11,7 @@ import { StorageModule } from './storage/storage.module';
 import { AiModule } from './ai/ai.module';
 import { CatalogueModule } from './catalogue/catalogue.module';
 import { BranchesModule } from './branches/branches.module';
+import { RateLimitModule } from './rate-limit';
 import { validateEnv } from './config/env';
 
 @Module({
@@ -22,6 +23,7 @@ import { validateEnv } from './config/env';
       },
     }),
     DatabaseModule,
+    RateLimitModule,
     // Loaded here so the API checks the bucket at startup; features that store
     // files (claim documents, photos, logos) import StorageModule themselves
     StorageModule,

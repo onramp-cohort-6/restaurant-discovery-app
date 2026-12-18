@@ -1,0 +1,101 @@
+import { createHash } from 'node:crypto';
+import {
+  type CanActivate,
+  type ExecutionContext,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import type { Request, Response } from 'express';
+import type Redis from 'ioredis';
+import {
+  RATE_LIMIT_OPTIONS,
+  RATE_LIMIT_POLICIES,
+  RATE_LIMIT_REDIS,
+  type RateLimitOptions,
+  type RateLimitPolicyName,
+  type RateLimitRule,
+} from './rate-limit.constants';
+import { RATE_LIMIT_KEY } from './rate-limit.decorator';
+
+/** Hashed, so IPs and email addresses never sit in Redis keys */
+const hashOf = (value: string) =>
+  createHash('sha256').update(value).digest('hex').slice(0, 32);
+
+const describeWait = (seconds: number) =>
+  seconds >= 60
+    ? `${Math.ceil(seconds / 60)} minute${seconds > 60 ? 's' : ''}`
+    : `${seconds} second${seconds === 1 ? '' : 's'}`;
+
+/**
+ * Global guard: counts requests to routes marked `@RateLimit()` in Redis, so
+ * every API instance shares the same counts. Answers 429 with Retry-After.
+ */
+@Injectable()
+export class RateLimitGuard implements CanActivate {
+  private readonly logger = new Logger(RateLimitGuard.name);
+
+  constructor(
+    private readonly reflector: Reflector,
+    @Inject(RATE_LIMIT_OPTIONS) private readonly options: RateLimitOptions,
+    @Inject(RATE_LIMIT_REDIS) private readonly redis: Redis,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const policy = this.reflector.getAllAndOverride<
+      RateLimitPolicyName | undefined
+    >(RATE_LIMIT_KEY, [context.getHandler(), context.getClass()]);
+    if (!policy || !this.options.enabled) return true;
+
+    const http = context.switchToHttp();
+    const request = http.getRequest<Request>();
+
+    let retryAfter = 0;
+    for (const rule of RATE_LIMIT_POLICIES[policy]) {
+      const tracker = rule.trackBy(request);
+      if (!tracker) continue;
+      const key = `${this.options.keyPrefix}${policy}:${rule.name}:${hashOf(tracker)}`;
+      retryAfter = Math.max(retryAfter, await this.hit(key, rule));
+    }
+    if (retryAfter === 0) return true;
+
+    http.getResponse<Response>().setHeader('Retry-After', String(retryAfter));
+    throw new HttpException(
+      `Too many requests. Try again in ${describeWait(retryAfter)}.`,
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+  }
+
+  /** Counts one request: 0 if allowed, else seconds until the count resets */
+  private async hit(key: string, rule: RateLimitRule): Promise<number> {
+    try {
+      // One round trip, all or nothing: the count can never lose its expiry
+      const results = await this.redis
+        .multi()
+        .incr(key)
+        .expire(key, rule.windowSeconds, 'NX')
+        .ttl(key)
+        .exec();
+      if (!results) throw new Error('Redis transaction aborted');
+      const failed = results.find(([error]) => error);
+      if (failed?.[0]) throw failed[0];
+
+      const [[, count], , [, ttl]] = results as [
+        [null, number],
+        [null, number],
+        [null, number],
+      ];
+      if (count <= rule.limit) return 0;
+      return ttl > 0 ? ttl : rule.windowSeconds;
+    } catch (error) {
+      // Fail open: a Redis outage shouldn't take sign-in or browsing down
+      this.logger.warn(
+        `Rate limit not checked: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return 0;
+    }
+  }
+}
