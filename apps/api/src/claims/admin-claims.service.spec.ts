@@ -1,0 +1,161 @@
+import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
+import { getQueueToken } from '@nestjs/bullmq';
+import { Test } from '@nestjs/testing';
+import { PrismaService } from '../database/prisma.service';
+import { StorageService } from '../storage/storage.service';
+import { AdminClaimsService } from './admin-claims.service';
+import { CLAIMS_QUEUE } from './claims.constants';
+
+describe('AdminClaimsService', () => {
+  let service: AdminClaimsService;
+  const prisma = {
+    $transaction: jest.fn(),
+    $queryRaw: jest.fn(),
+    restaurant: { updateMany: jest.fn() },
+    membership: { findFirst: jest.fn(), create: jest.fn() },
+    claim: { findUnique: jest.fn(), updateMany: jest.fn() },
+    claimDocument: { findFirst: jest.fn() },
+  };
+  const storage = { getDownloadUrl: jest.fn() };
+  const queue = { add: jest.fn() };
+
+  const claim = {
+    id: 'claim-1',
+    status: 'PENDING',
+    restaurantId: 'restaurant-1',
+    claimantId: 'user-1',
+    restaurant: {
+      id: 'restaurant-1',
+      name: 'Bella Roma',
+      claimedAt: null,
+      _count: { claims: 2 }, // This claim and one other
+    },
+  };
+
+  beforeEach(async () => {
+    jest.resetAllMocks();
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    prisma.$transaction.mockImplementation(
+      (run: (tx: typeof prisma) => unknown) => run(prisma),
+    );
+    prisma.$queryRaw.mockResolvedValue([{ role: 'MEMBER', suspendedAt: null }]);
+    prisma.claim.findUnique.mockResolvedValue(claim);
+    prisma.claim.updateMany.mockResolvedValue({ count: 1 });
+    prisma.restaurant.updateMany.mockResolvedValue({ count: 1 });
+    prisma.membership.findFirst.mockResolvedValue(null);
+
+    const module = await Test.createTestingModule({
+      providers: [
+        AdminClaimsService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: StorageService, useValue: storage },
+        { provide: getQueueToken(CLAIMS_QUEUE), useValue: queue },
+      ],
+    }).compile();
+    service = module.get(AdminClaimsService);
+  });
+
+  describe('approve', () => {
+    it('creates the owner, rejects the others and queues the backfill', async () => {
+      await service.approve('admin-1', 'claim-1');
+
+      expect(prisma.membership.create).toHaveBeenCalledWith({
+        data: {
+          userId: 'user-1',
+          restaurantId: 'restaurant-1',
+          role: 'OWNER',
+        },
+      });
+      expect(prisma.claim.updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: {
+            restaurantId: 'restaurant-1',
+            id: { not: 'claim-1' },
+            status: { in: ['PENDING', 'NEEDS_INFO'] },
+          },
+          data: expect.objectContaining({ status: 'REJECTED' }) as unknown,
+        }),
+      );
+      expect(queue.add).toHaveBeenCalledWith(
+        'backfill-reviews',
+        { restaurantId: 'restaurant-1' },
+        { jobId: 'backfill-reviews-restaurant-1' },
+      );
+    });
+
+    it.each([
+      [
+        'the restaurant is already claimed',
+        () => prisma.restaurant.updateMany.mockResolvedValue({ count: 0 }),
+      ],
+      [
+        'the claim was already decided',
+        () => prisma.claim.updateMany.mockResolvedValue({ count: 0 }),
+      ],
+      [
+        'the claimant joined a restaurant meanwhile',
+        () => prisma.membership.findFirst.mockResolvedValue({ id: 'm-1' }),
+      ],
+      [
+        'the claimant is suspended',
+        () =>
+          prisma.$queryRaw.mockResolvedValue([
+            { role: 'MEMBER', suspendedAt: new Date() },
+          ]),
+      ],
+    ])('refuses when %s', async (_name, setUp) => {
+      setUp();
+      await expect(
+        service.approve('admin-1', 'claim-1'),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.membership.create).not.toHaveBeenCalled();
+      expect(queue.add).not.toHaveBeenCalled();
+    });
+
+    it('does not wait for the queue', async () => {
+      queue.add.mockReturnValue(new Promise(() => {})); // Redis is down
+      await expect(
+        service.approve('admin-1', 'claim-1'),
+      ).resolves.toMatchObject({ id: 'claim-1' });
+    });
+
+    it('still succeeds when the backfill cannot be queued', async () => {
+      queue.add.mockRejectedValue(new Error('Redis is down'));
+      await expect(
+        service.approve('admin-1', 'claim-1'),
+      ).resolves.toMatchObject({ id: 'claim-1' });
+    });
+  });
+
+  it('only asks for more proof on a pending claim', async () => {
+    prisma.claim.updateMany.mockResolvedValue({ count: 0 });
+    await expect(
+      service.requestInfo('admin-1', 'claim-1', 'Send the certificate'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.claim.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'claim-1', status: 'PENDING' } }),
+    );
+  });
+
+  it('answers 404 when rejecting an unknown claim', async () => {
+    prisma.claim.updateMany.mockResolvedValue({ count: 0 });
+    prisma.claim.findUnique.mockResolvedValue(null);
+    await expect(
+      service.reject('admin-1', 'claim-x', 'No proof'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('counts the other open claims on the restaurant', async () => {
+    const result = await service.findOne('claim-1');
+    expect(result.competingClaims).toBe(1);
+    expect(result.restaurant).not.toHaveProperty('_count');
+  });
+
+  it('only signs a document that belongs to the claim', async () => {
+    prisma.claimDocument.findFirst.mockResolvedValue(null);
+    await expect(
+      service.getDocumentUrl('claim-1', 'document-of-another-claim'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(storage.getDownloadUrl).not.toHaveBeenCalled();
+  });
+});
