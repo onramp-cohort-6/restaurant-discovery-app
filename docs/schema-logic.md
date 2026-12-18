@@ -84,7 +84,7 @@ Why it's built this way:
 - **Global, not tenant data:** the claimant isn't the restaurant's staff yet; admins decide.
 - **In the `private` Postgres schema:** registration documents are sensitive. Files are only served through an admin route.
 - **One open claim per account at a time:** a partial unique index.
-- **Approving a claim is one short transaction:** set `Restaurant.claimedAt` (only if it's still null, so two approvals can't both win), create the claimant's OWNER membership, and mark the claim APPROVED. The owner then adds ambiance tags in the branch editor. No data row changes: reviews, branches and the rest already carry `restaurantId`, so "past reviews become visible to the owner" happens on its own.
+- **Approving a claim is one short transaction:** set `Restaurant.claimedAt` (only if it's still null, so two approvals can't both win), create the claimant's OWNER membership, mark the claim APPROVED, and reject the other open claims on the restaurant. Submitting a claim locks the same restaurant row, so no open claim can slip in during an approval. The owner then adds ambiance tags in the branch editor. No data row changes: reviews, branches and the rest already carry `restaurantId`, so "past reviews become visible to the owner" happens on its own.
 
 ## Reviews and social
 

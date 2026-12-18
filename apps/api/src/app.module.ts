@@ -5,6 +5,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { MailModule } from './mail/mail.module';
+import { ClaimsModule } from './claims/claims.module';
 import { DatabaseModule } from './database/database.module';
 import { StorageModule } from './storage/storage.module';
 import { AiModule } from './ai/ai.module';
@@ -29,6 +30,7 @@ import { validateEnv } from './config/env';
     AiModule,
     CatalogueModule,
     BranchesModule,
+    ClaimsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
