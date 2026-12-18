@@ -28,7 +28,7 @@ describe('AdminClaimsService', () => {
       id: 'restaurant-1',
       name: 'Bella Roma',
       claimedAt: null,
-      claims: [{ id: 'claim-1' }, { id: 'claim-2' }],
+      _count: { claims: 2 }, // This claim and one other
     },
   };
 
@@ -148,7 +148,7 @@ describe('AdminClaimsService', () => {
   it('counts the other open claims on the restaurant', async () => {
     const result = await service.findOne('claim-1');
     expect(result.competingClaims).toBe(1);
-    expect(result.restaurant).not.toHaveProperty('claims');
+    expect(result.restaurant).not.toHaveProperty('_count');
   });
 
   it('only signs a document that belongs to the claim', async () => {

@@ -78,7 +78,10 @@ export class ClaimsService {
           }
 
           // Their other claim may have been approved during the upload
-          await lockClaimant(tx, claimantId);
+          const claimant = await lockClaimant(tx, claimantId);
+          if (claimant?.suspendedAt) {
+            throw new ForbiddenException('This account is suspended.');
+          }
           const membership = await tx.membership.findFirst({
             where: { userId: claimantId },
             select: { id: true },

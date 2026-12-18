@@ -155,6 +155,18 @@ describe('ClaimsService', () => {
       expect(storage.deleteObject).toHaveBeenCalledWith('claims/key');
     });
 
+    it('refuses a suspended claimant, and deletes the files', async () => {
+      prisma.$queryRaw
+        .mockResolvedValueOnce([{ claimedAt: null }]) // The restaurant
+        .mockResolvedValueOnce([{ role: 'MEMBER', suspendedAt: new Date() }]);
+
+      await expect(
+        service.create('user-1', input, [file]),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.claim.create).not.toHaveBeenCalled();
+      expect(storage.deleteObject).toHaveBeenCalledWith('claims/key');
+    });
+
     it('refuses a claimant who became an owner during the upload', async () => {
       prisma.membership.findFirst
         .mockResolvedValueOnce(null)

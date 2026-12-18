@@ -1,4 +1,4 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import {
@@ -22,5 +22,14 @@ export class ClaimsProcessor extends WorkerHost {
       this.logger.warn(`Unknown job type: ${job.name}`);
     }
     return Promise.resolve();
+  }
+
+  // Failed jobs are removed from Redis (see claims.module.ts), so this log is
+  // the only record of a failure
+  @OnWorkerEvent('failed')
+  onFailed(job: Job<BackfillReviewsJobData> | undefined, error: Error): void {
+    this.logger.error(
+      `Job ${job?.name ?? 'unknown'} failed for restaurant ${job?.data.restaurantId ?? 'unknown'} (attempt ${job?.attemptsMade ?? 0} of ${job?.opts.attempts ?? 1}): ${error.message}`,
+    );
   }
 }

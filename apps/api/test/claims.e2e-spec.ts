@@ -12,6 +12,7 @@ import type {
 } from '@repo/contracts';
 import { AppModule } from './../src/app.module';
 import { setupApp } from './../src/app.setup';
+import { SESSION_COOKIE_NAME } from './../src/auth/session.constants';
 import { SessionService } from './../src/auth/session.service';
 import { PrismaService } from './../src/database/prisma.service';
 import { StorageService } from './../src/storage/storage.service';
@@ -35,7 +36,7 @@ describe('Claims (e2e)', () => {
     });
     userIds.push(user.id);
     const session = await app.get(SessionService).createSession(user.id);
-    return { id: user.id, cookie: `bootcamp_starter_session=${session}` };
+    return { id: user.id, cookie: `${SESSION_COOKIE_NAME}=${session}` };
   }
 
   async function createRestaurant() {

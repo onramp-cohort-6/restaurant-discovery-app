@@ -17,6 +17,9 @@ import { ClaimsService } from './claims.service';
         attempts: 3,
         backoff: { type: 'exponential', delay: 1000 },
         removeOnComplete: true,
+        // The job ID is per restaurant, and a kept job would make BullMQ ignore
+        // the next one with that ID. ClaimsProcessor.onFailed logs failures.
+        removeOnFail: true,
       },
     }),
   ],
