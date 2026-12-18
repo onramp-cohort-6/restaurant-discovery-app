@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
+import type { Prisma } from '@repo/db';
 import { PrismaService } from '../database/prisma.service';
 import { EMBEDDING_MODEL } from '../ai/ai.constants';
 import { AiService } from '../ai/ai.service';
@@ -56,10 +57,27 @@ export class EmbeddingsService {
     await this.prisma.branchEmbedding.deleteMany({
       where: { branch: { archivedAt: { not: null } } },
     });
+    return this.queueLiveBranches({});
+  }
+
+  /**
+   * Queues every live branch of one restaurant. Call it after a committed
+   * change to the restaurant's name, description or cuisine, which every
+   * branch's text includes.
+   */
+  async queueRestaurant(restaurantId: string): Promise<number> {
+    if (!this.ai.isEnabled) return 0;
+    return this.queueLiveBranches({ restaurantId });
+  }
+
+  private async queueLiveBranches(
+    where: Prisma.BranchWhereInput,
+  ): Promise<number> {
     const branches = await this.prisma.branch.findMany({
-      where: { archivedAt: null },
+      where: { ...where, archivedAt: null },
       select: { id: true, restaurantId: true },
     });
+    if (branches.length === 0) return 0;
     await this.queue.addBulk(
       branches.map(({ id, restaurantId }) => ({
         name: EMBEDDINGS_JOBS.EMBED_BRANCH,

@@ -154,10 +154,38 @@ describe('EmbeddingsService', () => {
       ]);
     });
 
+    it('queues every live branch of one restaurant', async () => {
+      prisma.branch.findMany.mockResolvedValue([
+        { id: 'branch-1', restaurantId: 'restaurant-1' },
+        { id: 'branch-2', restaurantId: 'restaurant-1' },
+      ]);
+
+      await expect(service.queueRestaurant('restaurant-1')).resolves.toBe(2);
+      expect(prisma.branch.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { restaurantId: 'restaurant-1', archivedAt: null },
+        }),
+      );
+      expect(queue.addBulk).toHaveBeenCalledWith([
+        { name: 'embed-branch', data: ids },
+        {
+          name: 'embed-branch',
+          data: { branchId: 'branch-2', restaurantId: 'restaurant-1' },
+        },
+      ]);
+    });
+
+    it('adds no jobs when a restaurant has no live branches', async () => {
+      prisma.branch.findMany.mockResolvedValue([]);
+      await expect(service.queueRestaurant('restaurant-1')).resolves.toBe(0);
+      expect(queue.addBulk).not.toHaveBeenCalled();
+    });
+
     it('queues nothing while AI is turned off', async () => {
       ai.isEnabled = false;
       await service.queueBranch('branch-1', 'restaurant-1');
       await expect(service.queueAllBranches()).resolves.toBe(0);
+      await expect(service.queueRestaurant('restaurant-1')).resolves.toBe(0);
       expect(queue.add).not.toHaveBeenCalled();
       expect(queue.addBulk).not.toHaveBeenCalled();
     });
