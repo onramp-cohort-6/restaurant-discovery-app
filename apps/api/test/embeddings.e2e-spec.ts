@@ -10,6 +10,7 @@ import { AiService } from './../src/ai/ai.service';
 import { SESSION_COOKIE_NAME } from './../src/auth/session.constants';
 import { SessionService } from './../src/auth/session.service';
 import { PrismaService } from './../src/database/prisma.service';
+import { EmbeddingsProcessor } from './../src/embeddings/embeddings.processor';
 import { EmbeddingsService } from './../src/embeddings/embeddings.service';
 import { toVectorLiteral } from './../src/embeddings/vector-literal';
 import { VectorSearchService } from './../src/embeddings/vector-search.service';
@@ -64,6 +65,10 @@ describe('Embeddings and vectorSearch (e2e)', () => {
     })
       .overrideProvider(AiService)
       .useValue(fakeAi)
+      // No worker: it would share Redis with `npm run dev` and could save
+      // fake vectors for real jobs. The tests call embedBranch() directly.
+      .overrideProvider(EmbeddingsProcessor)
+      .useValue({})
       .compile();
 
     app = moduleFixture.createNestApplication();
