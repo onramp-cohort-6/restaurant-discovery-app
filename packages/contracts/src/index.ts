@@ -5,3 +5,4 @@ export * from './uploads';
 export * from './catalogue';
 export * from './branches';
 export * from './claims';
+export * from './embeddings';
