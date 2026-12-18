@@ -1,0 +1,130 @@
+import { createHash } from 'node:crypto';
+import { getQueueToken } from '@nestjs/bullmq';
+import { Logger } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { PrismaService } from '../database/prisma.service';
+import { AiService } from '../ai/ai.service';
+import { buildBranchDocument } from './branch-document';
+import { EMBEDDINGS_QUEUE } from './embeddings.constants';
+import { EmbeddingsService } from './embeddings.service';
+
+describe('EmbeddingsService', () => {
+  let service: EmbeddingsService;
+  const prisma = {
+    branch: { findFirst: jest.fn(), findMany: jest.fn() },
+    branchEmbedding: { deleteMany: jest.fn() },
+    $executeRaw: jest.fn(),
+  };
+  const ai = { isEnabled: true, embed: jest.fn() };
+  const queue = { add: jest.fn(), addBulk: jest.fn() };
+  const ids = { branchId: 'branch-1', restaurantId: 'restaurant-1' };
+  const branch = {
+    name: 'Sakura Lane',
+    avgPricePerPerson: null,
+    archivedAt: null,
+    area: { name: 'Mar Mikhael', city: 'Beirut' },
+    restaurant: {
+      name: 'Sakura',
+      description: null,
+      cuisine: { name: 'Japanese' },
+    },
+    tags: [],
+    reviewSummary: null,
+  };
+  const hash = createHash('sha256')
+    .update(buildBranchDocument(branch))
+    .digest('hex');
+
+  beforeEach(async () => {
+    jest.resetAllMocks();
+    jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    ai.isEnabled = true;
+    ai.embed.mockResolvedValue([Array<number>(1536).fill(0.1)]);
+
+    const module = await Test.createTestingModule({
+      providers: [
+        EmbeddingsService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: AiService, useValue: ai },
+        { provide: getQueueToken(EMBEDDINGS_QUEUE), useValue: queue },
+      ],
+    }).compile();
+    service = module.get(EmbeddingsService);
+  });
+
+  describe('embedBranch', () => {
+    it('reads the branch within its restaurant, then embeds and saves it', async () => {
+      prisma.branch.findFirst.mockResolvedValue({ ...branch, embedding: null });
+
+      await expect(service.embedBranch(ids)).resolves.toBe('embedded');
+      expect(prisma.branch.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'branch-1', restaurantId: 'restaurant-1' },
+        }),
+      );
+      expect(ai.embed).toHaveBeenCalledWith([buildBranchDocument(branch)]);
+      expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips OpenAI when the page text has not changed', async () => {
+      prisma.branch.findFirst.mockResolvedValue({
+        ...branch,
+        embedding: { sourceHash: hash, model: 'text-embedding-3-small' },
+      });
+
+      await expect(service.embedBranch(ids)).resolves.toBe('unchanged');
+      expect(ai.embed).not.toHaveBeenCalled();
+      expect(prisma.$executeRaw).not.toHaveBeenCalled();
+    });
+
+    it('embeds again when the vector came from another model', async () => {
+      prisma.branch.findFirst.mockResolvedValue({
+        ...branch,
+        embedding: { sourceHash: hash, model: 'an-older-model' },
+      });
+      await expect(service.embedBranch(ids)).resolves.toBe('embedded');
+    });
+
+    it.each([
+      ['an archived branch', { ...branch, archivedAt: new Date() }],
+      ['a deleted branch', null],
+    ])('removes the vector of %s', async (_name, row) => {
+      prisma.branch.findFirst.mockResolvedValue(row);
+
+      await expect(service.embedBranch(ids)).resolves.toBe('removed');
+      expect(prisma.branchEmbedding.deleteMany).toHaveBeenCalledWith({
+        where: ids,
+      });
+      expect(ai.embed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('queueing', () => {
+    it('queues one branch with its restaurant', async () => {
+      await service.queueBranch('branch-1', 'restaurant-1');
+      expect(queue.add).toHaveBeenCalledWith('embed-branch', ids);
+    });
+
+    it('queues every branch that is not archived', async () => {
+      prisma.branch.findMany.mockResolvedValue([
+        { id: 'branch-1', restaurantId: 'restaurant-1' },
+      ]);
+
+      await expect(service.queueAllBranches()).resolves.toBe(1);
+      expect(prisma.branch.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { archivedAt: null } }),
+      );
+      expect(queue.addBulk).toHaveBeenCalledWith([
+        { name: 'embed-branch', data: ids },
+      ]);
+    });
+
+    it('queues nothing while AI is turned off', async () => {
+      ai.isEnabled = false;
+      await service.queueBranch('branch-1', 'restaurant-1');
+      await expect(service.queueAllBranches()).resolves.toBe(0);
+      expect(queue.add).not.toHaveBeenCalled();
+      expect(queue.addBulk).not.toHaveBeenCalled();
+    });
+  });
+});
