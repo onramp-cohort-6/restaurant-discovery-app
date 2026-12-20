@@ -1,3 +1,4 @@
+import { createServer, type Server, type Socket } from 'node:net';
 import { type ExecutionContext, Logger } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type Redis from 'ioredis';
@@ -65,5 +66,85 @@ describe('createRateLimitRedis', () => {
     redis.disconnect();
     redis.emit('ready');
     expect(log).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A server that answers ioredis's handshake and then never replies:
+ * Redis still connected, but hung
+ */
+async function startHungRedis(): Promise<{ url: string; close: () => void }> {
+  const sockets: Socket[] = [];
+  const server: Server = createServer((socket) => {
+    sockets.push(socket);
+    socket.on('data', (chunk) => {
+      // Answer the connection handshake in order (CLIENT SETINFO, then the
+      // INFO ready check), and nothing after it
+      for (const [, command] of chunk
+        .toString()
+        .matchAll(/\*\d+\r\n\$\d+\r\n([a-z]+)\r\n/gi)) {
+        const name = command?.toLowerCase();
+        if (name === 'client') socket.write('+OK\r\n');
+        if (name === 'info') {
+          const info = '# Server\r\nloading:0\r\n';
+          socket.write(`$${info.length}\r\n${info}\r\n`);
+        }
+      }
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as { port: number };
+  return {
+    url: `redis://127.0.0.1:${port}`,
+    close: () => {
+      sockets.forEach((socket) => socket.destroy());
+      server.close();
+    },
+  };
+}
+
+describe('createRateLimitRedis with a Redis that stops replying', () => {
+  let hung: { url: string; close: () => void };
+  let redis: Redis;
+
+  beforeEach(async () => {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    hung = await startHungRedis();
+    redis = createRateLimitRedis(hung.url);
+    await new Promise((resolve) => redis.once('ready', resolve));
+  });
+
+  afterEach(() => {
+    redis.disconnect();
+    hung.close();
+    jest.restoreAllMocks();
+  });
+
+  it('lets the request through after the 500 ms command timeout', async () => {
+    const guard = new RateLimitGuard(
+      { getAllAndOverride: () => 'browse' } as unknown as Reflector,
+      { enabled: true, keyPrefix: 'rl:' },
+      redis,
+    );
+    const context = {
+      getHandler: () => undefined,
+      getClass: () => undefined,
+      switchToHttp: () => ({
+        getRequest: () => ({ ip: '203.0.113.7', body: {} }),
+        getResponse: () => ({ setHeader: jest.fn() }),
+      }),
+    } as unknown as ExecutionContext;
+
+    const started = Date.now();
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(Date.now() - started).toBeLessThan(1500);
+  });
+
+  it('can still shut down: quit() times out and the connection is dropped', async () => {
+    const started = Date.now();
+    const ended = new Promise((resolve) => redis.once('end', resolve));
+    await redis.quit().catch(() => redis.disconnect());
+    await ended;
+    expect(Date.now() - started).toBeLessThan(1500);
   });
 });

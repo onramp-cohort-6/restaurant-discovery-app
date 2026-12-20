@@ -49,11 +49,15 @@ describe('Rate limits (e2e)', () => {
   });
 
   afterAll(async () => {
-    for (const prefix of prefixes) {
-      const keys = await redis.keys(`${prefix}*`);
-      if (keys.length) await redis.del(...keys);
+    // Close the app even if cleanup fails; the cleanup error still fails the run
+    try {
+      for (const prefix of prefixes) {
+        const keys = await redis.keys(`${prefix}*`);
+        if (keys.length) await redis.del(...keys);
+      }
+    } finally {
+      await app.close();
     }
-    await app.close();
   });
 
   it('sends at most 3 sign-in links to one address in 15 minutes', async () => {

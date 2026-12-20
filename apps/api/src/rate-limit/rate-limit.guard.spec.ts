@@ -18,7 +18,7 @@ describe('RateLimitGuard', () => {
     ttl: jest.Mock;
     exec: jest.Mock;
   };
-  let redis: { multi: jest.Mock };
+  let redis: { multi: jest.Mock; status: string };
   let setHeader: jest.Mock;
   let warn: jest.SpyInstance;
   let guard: RateLimitGuard;
@@ -57,7 +57,7 @@ describe('RateLimitGuard', () => {
       ttl: jest.fn().mockReturnThis(),
       exec: jest.fn(),
     };
-    redis = { multi: jest.fn(() => transaction) };
+    redis = { multi: jest.fn(() => transaction), status: 'ready' };
     setHeader = jest.fn();
     guard = new RateLimitGuard(
       reflector as unknown as Reflector,
@@ -65,6 +65,8 @@ describe('RateLimitGuard', () => {
       redis as unknown as Redis,
     );
   });
+
+  afterEach(() => jest.restoreAllMocks());
 
   it('lets a route without @RateLimit through without touching Redis', async () => {
     usePolicy(undefined);
@@ -130,6 +132,29 @@ describe('RateLimitGuard', () => {
     ).rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
   });
 
+  it('stops at the IP refusal, so the address allowance is not spent', async () => {
+    usePolicy('magic-link');
+    countsAre(31);
+
+    await expect(
+      guard.canActivate(contextFor({ email: 'rita@example.com' })),
+    ).rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
+    expect(transaction.incr).toHaveBeenCalledTimes(1);
+    expect(transaction.incr).toHaveBeenCalledWith(
+      expect.stringMatching(/^rl:magic-link:ip:/),
+    );
+  });
+
+  it('does not count text that is not a valid email address', async () => {
+    usePolicy('magic-link');
+    countsAre(1);
+
+    await expect(
+      guard.canActivate(contextFor({ email: 'not-an-email' })),
+    ).resolves.toBe(true);
+    expect(transaction.incr).toHaveBeenCalledTimes(1);
+  });
+
   it('counts only by IP when the body has no email', async () => {
     usePolicy('magic-link');
     countsAre(1);
@@ -146,6 +171,35 @@ describe('RateLimitGuard', () => {
     expect(warn).toHaveBeenCalledWith(
       'Rate limit not checked: connection lost',
     );
+  });
+
+  it('skips Redis while it is not connected, without logging', async () => {
+    usePolicy('browse');
+    redis.status = 'reconnecting';
+
+    await expect(guard.canActivate(contextFor())).resolves.toBe(true);
+    expect(redis.multi).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('logs a repeated failure at most once a minute, and a new one at once', async () => {
+    usePolicy('browse');
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    transaction.exec.mockRejectedValue(new Error('Command timed out'));
+
+    await guard.canActivate(contextFor());
+    await guard.canActivate(contextFor());
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    transaction.exec.mockRejectedValueOnce(new Error('OOM'));
+    await guard.canActivate(contextFor());
+    expect(warn).toHaveBeenLastCalledWith('Rate limit not checked: OOM');
+
+    now.mockReturnValue(1_000_000 + 61_000);
+    await guard.canActivate(contextFor());
+    await guard.canActivate(contextFor());
+    expect(warn).toHaveBeenCalledTimes(3);
+    now.mockRestore();
   });
 
   it('describes a long wait in minutes', async () => {

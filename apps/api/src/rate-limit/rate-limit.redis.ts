@@ -2,14 +2,17 @@ import { Logger } from '@nestjs/common';
 import Redis from 'ioredis';
 
 /**
- * The guard lets requests through when Redis fails, so failing must be quick:
- * with ioredis's defaults a command waits through about 20 reconnects (around
- * 10 s) while Redis is down, and every sign-in and browse request would wait
+ * The guard lets requests through when Redis fails, so failing must be quick.
+ * With ioredis's defaults a command waits through about 20 reconnects (around
+ * 10 s) while Redis is down, and has no deadline at all on a connection that
+ * stays open but stops replying; every sign-in and browse request would wait
  * with it.
  */
 export const RATE_LIMIT_REDIS_OPTIONS = {
   enableOfflineQueue: false,
   maxRetriesPerRequest: 1,
+  // Also bounds quit() on shutdown, which then falls back to disconnect()
+  commandTimeout: 500,
 } as const;
 
 export function createRateLimitRedis(url: string): Redis {

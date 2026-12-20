@@ -21,6 +21,8 @@ import {
 } from './rate-limit.constants';
 import { RATE_LIMIT_KEY } from './rate-limit.decorator';
 
+const WARNING_INTERVAL_MS = 60_000;
+
 /** Hashed, so IPs and email addresses never sit in Redis keys */
 const hashOf = (value: string) =>
   createHash('sha256').update(value).digest('hex').slice(0, 32);
@@ -37,6 +39,7 @@ const describeWait = (seconds: number) =>
 @Injectable()
 export class RateLimitGuard implements CanActivate {
   private readonly logger = new Logger(RateLimitGuard.name);
+  private lastWarning?: { message: string; at: number };
 
   constructor(
     private readonly reflector: Reflector,
@@ -53,16 +56,19 @@ export class RateLimitGuard implements CanActivate {
     const http = context.switchToHttp();
     const request = http.getRequest<Request>();
 
-    let retryAfter = 0;
     for (const rule of RATE_LIMIT_POLICIES[policy]) {
       const tracker = rule.trackBy(request);
       if (!tracker) continue;
       const key = `${this.options.keyPrefix}${policy}:${rule.name}:${hashOf(tracker)}`;
-      retryAfter = Math.max(retryAfter, await this.hit(key, rule));
+      const retryAfter = await this.hit(key, rule);
+      // Stop at the first refusal, so later rules aren't counted
+      if (retryAfter > 0) this.refuse(http.getResponse<Response>(), retryAfter);
     }
-    if (retryAfter === 0) return true;
+    return true;
+  }
 
-    http.getResponse<Response>().setHeader('Retry-After', String(retryAfter));
+  private refuse(response: Response, retryAfter: number): never {
+    response.setHeader('Retry-After', String(retryAfter));
     throw new HttpException(
       `Too many requests. Try again in ${describeWait(retryAfter)}.`,
       HttpStatus.TOO_MANY_REQUESTS,
@@ -71,6 +77,9 @@ export class RateLimitGuard implements CanActivate {
 
   /** Counts one request: 0 if allowed, else seconds until the count resets */
   private async hit(key: string, rule: RateLimitRule): Promise<number> {
+    // Not connected: let the request through without trying; the connection
+    // logger has already reported the outage
+    if (this.redis.status !== 'ready') return 0;
     try {
       // One round trip, all or nothing: the count can never lose its expiry
       const results = await this.redis
@@ -92,10 +101,27 @@ export class RateLimitGuard implements CanActivate {
       return ttl > 0 ? ttl : rule.windowSeconds;
     } catch (error) {
       // Fail open: a Redis outage shouldn't take sign-in or browsing down
-      this.logger.warn(
-        `Rate limit not checked: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.warn(error);
       return 0;
     }
+  }
+
+  /**
+   * Logs a failed check, such as a timeout on a connection that stopped
+   * replying. A lost connection is left to the connection logger, which
+   * reports it once, and a repeated message is logged at most once a minute.
+   */
+  private warn(error: unknown) {
+    if (this.redis.status !== 'ready') return;
+    const message = error instanceof Error ? error.message : String(error);
+    const now = Date.now();
+    if (
+      this.lastWarning?.message === message &&
+      now - this.lastWarning.at < WARNING_INTERVAL_MS
+    ) {
+      return;
+    }
+    this.lastWarning = { message, at: now };
+    this.logger.warn(`Rate limit not checked: ${message}`);
   }
 }
