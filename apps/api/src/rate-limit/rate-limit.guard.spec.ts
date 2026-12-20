@@ -123,7 +123,7 @@ describe('RateLimitGuard', () => {
 
   it('refuses a fourth link for one address within 15 minutes', async () => {
     usePolicy('magic-link');
-    countsAre(4, 4); // IP still under 10, email over 3
+    countsAre(4, 4); // IP still under 30, email over 3
 
     await expect(
       guard.canActivate(contextFor({ email: 'rita@example.com' })),
@@ -151,7 +151,7 @@ describe('RateLimitGuard', () => {
   it('describes a long wait in minutes', async () => {
     usePolicy('magic-link');
     transaction.exec.mockResolvedValue([
-      [null, 11],
+      [null, 31],
       [null, 0],
       [null, 600],
     ]);

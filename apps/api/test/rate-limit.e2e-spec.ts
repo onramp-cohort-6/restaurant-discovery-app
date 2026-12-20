@@ -36,6 +36,11 @@ describe('Rate limits (e2e)', () => {
     setupApp(app);
     await app.init();
     redis = app.get(RATE_LIMIT_REDIS);
+    // The client fails fast instead of queuing, so wait for the connection:
+    // a request before it would go through uncounted
+    if (redis.status !== 'ready') {
+      await new Promise((resolve) => redis.once('ready', resolve));
+    }
   });
 
   beforeEach(() => {
@@ -65,8 +70,8 @@ describe('Rate limits (e2e)', () => {
     await magicLink(randomEmail()).expect(200);
   });
 
-  it('accepts at most 10 sign-in requests from one IP in 15 minutes', async () => {
-    for (let i = 0; i < 10; i++) await magicLink(randomEmail()).expect(200);
+  it('accepts at most 30 sign-in requests from one IP in 15 minutes', async () => {
+    for (let i = 0; i < 30; i++) await magicLink(randomEmail()).expect(200);
     await magicLink(randomEmail()).expect(429);
   });
 
@@ -79,7 +84,7 @@ describe('Rate limits (e2e)', () => {
   });
 
   it('keeps each policy separate and leaves other routes alone', async () => {
-    for (let i = 0; i < 10; i++) await magicLink(randomEmail()).expect(200);
+    for (let i = 0; i < 30; i++) await magicLink(randomEmail()).expect(200);
     await magicLink(randomEmail()).expect(429);
 
     // The sign-in limit is used up, but browsing has its own count

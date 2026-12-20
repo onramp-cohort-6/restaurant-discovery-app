@@ -32,10 +32,12 @@ export const RATE_LIMIT_POLICIES: Record<RateLimitPolicyName, RateLimitRule[]> =
     // Anonymous browse traffic. Keyword search fires on Enter, so a person
     // stays far below this; it stops scripts scraping the catalogue.
     browse: [{ name: 'ip', limit: 120, windowSeconds: 60, trackBy: byIp }],
-    // Each request can send an email: per IP against scripts, and per address
-    // so one inbox can't be flooded from many IPs
+    // Each request can send an email: per address so one inbox can't be
+    // flooded from many IPs, and per IP against scripts. The IP limit is loose
+    // because a demo room, a campus or a mobile carrier puts many people
+    // behind one IP.
     'magic-link': [
-      { name: 'ip', limit: 10, windowSeconds: FIFTEEN_MINUTES, trackBy: byIp },
+      { name: 'ip', limit: 30, windowSeconds: FIFTEEN_MINUTES, trackBy: byIp },
       {
         name: 'email',
         limit: 3,
