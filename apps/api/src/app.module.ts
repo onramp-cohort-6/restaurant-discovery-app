@@ -9,6 +9,7 @@ import { ClaimsModule } from './claims/claims.module';
 import { DatabaseModule } from './database/database.module';
 import { StorageModule } from './storage/storage.module';
 import { AiModule } from './ai/ai.module';
+import { EmbeddingsModule } from './embeddings/embeddings.module';
 import { CatalogueModule } from './catalogue/catalogue.module';
 import { BranchesModule } from './branches/branches.module';
 import { RateLimitModule } from './rate-limit';
@@ -30,6 +31,7 @@ import { validateEnv } from './config/env';
     AuthModule,
     MailModule,
     AiModule,
+    EmbeddingsModule,
     CatalogueModule,
     BranchesModule,
     ClaimsModule,
