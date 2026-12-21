@@ -12,6 +12,7 @@ import { AiModule } from './ai/ai.module';
 import { EmbeddingsModule } from './embeddings/embeddings.module';
 import { CatalogueModule } from './catalogue/catalogue.module';
 import { BranchesModule } from './branches/branches.module';
+import { RestaurantsModule } from './restaurants/restaurants.module';
 import { RateLimitModule } from './rate-limit';
 import { validateEnv } from './config/env';
 
@@ -34,6 +35,7 @@ import { validateEnv } from './config/env';
     EmbeddingsModule,
     CatalogueModule,
     BranchesModule,
+    RestaurantsModule,
     ClaimsModule,
   ],
   controllers: [AppController],

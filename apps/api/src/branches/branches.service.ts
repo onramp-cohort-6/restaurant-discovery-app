@@ -1,9 +1,13 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   BRANCH_SEARCH_PAGE_SIZE,
+  REVIEW_LIST_PAGE_SIZE,
   type BranchCard,
+  type BranchDetailResponse,
   type BranchSearchQuery,
   type BranchSearchResponse,
+  type ReviewListQuery,
+  type ReviewListResponse,
 } from '@repo/contracts';
 import { PrismaService } from '../database/prisma.service';
 import { beirutClock } from './beirut-clock';
@@ -12,6 +16,17 @@ import {
   KEYWORD_SIMILARITY_THRESHOLD,
   type BranchSearchRow,
 } from './branch-search.query';
+import {
+  reviewPageSql,
+  starCountsSql,
+  toReview,
+  toStarCounts,
+  type ReviewRow,
+  type StarCountRow,
+} from './branch-reviews.query';
+import { openUntil } from './open-until';
+
+const AREA_SELECT = { slug: true, name: true, city: true } as const;
 
 @Injectable()
 export class BranchesService {
@@ -46,6 +61,103 @@ export class BranchesService {
     return { items, total, page: query.page, pageSize };
   }
 
+  // The public branch page. An archived branch is gone for diners, so it
+  // answers 404 like an unknown ID. Public tenant data: not scoped to one
+  // restaurantId. branchCount counts the restaurant's branches diners can see.
+  async findOne(
+    id: string,
+    now: Date = new Date(),
+  ): Promise<BranchDetailResponse> {
+    const branch = await this.prisma.branch.findFirst({
+      where: { id, archivedAt: null },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        phone: true,
+        mapUrl: true,
+        avgPricePerPerson: true,
+        ratingAvg: true,
+        ratingCount: true,
+        restaurant: {
+          select: {
+            id: true,
+            name: true,
+            claimedAt: true,
+            cuisine: { select: { slug: true, name: true } },
+            _count: { select: { branches: { where: { archivedAt: null } } } },
+          },
+        },
+        area: { select: AREA_SELECT },
+        tags: {
+          where: { active: true },
+          select: { tag: { select: { slug: true, name: true } } },
+          orderBy: { tag: { name: 'asc' } },
+        },
+        openingHours: {
+          select: { dayOfWeek: true, opensAt: true, closesAt: true },
+          orderBy: [{ dayOfWeek: 'asc' }, { opensAt: 'asc' }],
+        },
+      },
+    });
+    if (!branch) {
+      throw new NotFoundException('Branch not found');
+    }
+
+    const { restaurant, tags, openingHours, ...details } = branch;
+    return {
+      ...details,
+      restaurant: {
+        id: restaurant.id,
+        name: restaurant.name,
+        claimed: restaurant.claimedAt !== null,
+        branchCount: restaurant._count.branches,
+      },
+      cuisine: restaurant.cuisine,
+      tags: tags.map(({ tag }) => tag),
+      openingHours,
+      openUntil: openUntil(openingHours, beirutClock(now)),
+    };
+  }
+
+  // A page of the branch's reviews, with the star counts for the whole
+  // branch. Reviews and replies are public tenant data, so no restaurantId
+  // scope.
+  async listReviews(
+    id: string,
+    query: ReviewListQuery,
+  ): Promise<ReviewListResponse> {
+    const branch = await this.prisma.branch.findFirst({
+      where: { id, archivedAt: null },
+      select: { id: true },
+    });
+    if (!branch) {
+      throw new NotFoundException('Branch not found');
+    }
+
+    const pageSize = REVIEW_LIST_PAGE_SIZE;
+    const { starCounts, rows } = await this.prisma.$transaction(async (tx) => {
+      const starCounts = toStarCounts(
+        await tx.$queryRaw<StarCountRow[]>(starCountsSql(id)),
+      );
+      const total = starCounts.reduce((sum, count) => sum + count, 0);
+      const rows = total
+        ? await tx.$queryRaw<ReviewRow[]>(
+            reviewPageSql(id, query.sort, query.page, pageSize),
+          )
+        : [];
+      return { starCounts, rows };
+    });
+
+    return {
+      items: rows.map(toReview),
+      total: starCounts.reduce((sum, count) => sum + count, 0),
+      starCounts,
+      page: query.page,
+      pageSize,
+    };
+  }
+
   // Loads the cards for the matching IDs, keeping the SQL query's order
   private async loadCards(rows: BranchSearchRow[]): Promise<BranchCard[]> {
     if (!rows.length) {
@@ -67,7 +179,7 @@ export class BranchesService {
             cuisine: { select: { slug: true, name: true } },
           },
         },
-        area: { select: { slug: true, name: true, city: true } },
+        area: { select: AREA_SELECT },
         tags: {
           where: { active: true },
           select: { tag: { select: { slug: true, name: true } } },
