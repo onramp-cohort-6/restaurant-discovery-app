@@ -1,8 +1,10 @@
 import { Controller, Get, Param } from '@nestjs/common';
 import type { RestaurantDetailResponse } from '@repo/contracts';
 import { Public } from '../auth/decorators';
+import { RateLimit } from '../rate-limit';
 import { RestaurantsService } from './restaurants.service';
 
+@RateLimit('browse')
 @Controller('restaurants')
 export class RestaurantsController {
   constructor(private readonly restaurantsService: RestaurantsService) {}
