@@ -3,6 +3,10 @@
   "compilerOptions": {
     "outDir": "./dist",
     "baseUrl": "./",
-    "incremental": true
+    "incremental": true,
+    // An app, not a library: nothing reads its .d.ts files, and TypeScript can't
+    // write one for the tenant client that PrismaService.forTenant() returns.
+    "declaration": false,
+    "declarationMap": false
   }
 }

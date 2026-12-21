@@ -35,7 +35,7 @@ In the Tables tab: blue header = public tenant data, orange header = private ten
 
 **Account vs job.** `User` is the passport, `Membership` is the employee badge. Maria has both. Sara the diner has only the account. Owners and managers are still diners too: they browse and review other restaurants.
 
-**Platform roles and suspension.** The starter kit had a third platform role, ORG_ADMIN; it went with the `Organization` table. The migration that removed it first turns any ORG_ADMIN user into a MEMBER, because changing the enum fails while a row still holds the old value (only the kit's seed accounts had it). `User.suspendedAt` marks an account an admin has suspended. Nothing checks it yet: the request guard (Dev 2) will reject suspended accounts, and admins set it from the admin users page (M3).
+**Platform roles and suspension.** The starter kit had a third platform role, ORG_ADMIN; it went with the `Organization` table. The migration that removed it first turns any ORG_ADMIN user into a MEMBER, because changing the enum fails while a row still holds the old value (only the kit's seed accounts had it). `User.suspendedAt` marks an account an admin has suspended. The request guard refuses the account and ends the session it used, and no new sign-in link is sent or accepted. Admins will set it from the admin users page (M3), which should also end the account's other sessions (`SessionService.deleteAllUserSessions()`): one that isn't used during the suspension would work again after it.
 
 Rules and where they're enforced:
 
@@ -136,7 +136,10 @@ Why it's built this way:
 
 ## How tenants stay apart
 
-1. **Prisma extension:** adds `where restaurantId = …` to owner-portal queries and tenant jobs in one central place, not in each handler.
+1. **Prisma extension** (`PrismaService.forTenant()`): adds `where restaurantId = …` to owner-portal queries and tenant jobs in one central place, not in each handler, and for a manager narrows them to their branch. It sets `restaurantId` on new rows and refuses to change it. It refuses global tables: those without `restaurantId`, and `Claim`, which points to a restaurant but isn't its data (`ImportItem` will need the same when it's added). It also refuses what it can't scope: nested writes (a `connect` can move a row into another restaurant through a composite relation) and raw SQL. `ReviewReply` has no `branchId`, so a manager's replies are narrowed through their review (decided 16 Dec: the column would save one lookup when a manager replies, which isn't worth a migration and another unique index on `Review`).
+
+   Last, it refuses writes the staff may not make: deleting a branch (it's archived, because a delete would take its reviews with it) or the restaurant, changing a review (staff can only reply and report), and moving a reply to another review. A manager's client can read `Membership` but not change it, because managing the staff is the owner's job.
+
 2. **Row-level security (RLS) in Postgres** (decided 11 Dec: it's in the plan, as PR 7) on the private tenant tables (Membership, ReviewEmbedding, ReviewMention, BranchInsight). The app connects as a non-superuser role, so even raw SQL is filtered. Users can always read their own memberships, so a request can find its restaurant. Admins pass on `Membership` but never on the insight tables.
 3. **`vectorSearch()`:** the only way to run a vector search, and it refuses a call without a scope (public, or one restaurant).
 
