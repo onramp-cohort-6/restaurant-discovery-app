@@ -12,6 +12,7 @@ interface LoadErrorProps {
 // worth retrying
 export function LoadError({ error, what, onRetry }: LoadErrorProps) {
   const notFound = error.status === 404;
+  const tooMany = error.status === 429;
   return (
     <div
       role="alert"
@@ -25,7 +26,9 @@ export function LoadError({ error, what, onRetry }: LoadErrorProps) {
       <p className="text-sm text-ink-muted">
         {notFound
           ? 'It may have closed, or the link may be wrong.'
-          : 'Check your connection and try again.'}
+          : tooMany
+            ? 'Too many requests right now. Wait a minute and try again.'
+            : 'Check your connection and try again.'}
       </p>
       {notFound ? (
         <Link

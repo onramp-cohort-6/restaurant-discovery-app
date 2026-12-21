@@ -15,6 +15,12 @@ export function useBranchReviews(branchId: string, sort: ReviewSort) {
         const params = new URLSearchParams({ sort, page: String(index + 1) });
         return `/branches/${encodeURIComponent(branchId)}/reviews?${params}`;
       },
+      {
+        // Keep the count and Sort menu on screen while another order loads
+        keepPreviousData: true,
+        // Refetch every loaded page, so a new review can't leave a gap
+        revalidateAll: true,
+      },
     );
 
   const first = data?.[0];

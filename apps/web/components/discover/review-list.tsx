@@ -102,24 +102,27 @@ export function ReviewList({ branchId, ratingAvg }: ReviewListProps) {
               <ReviewItem key={review.id} review={review} />
             ))}
           </div>
-          {error && (
-            <p role="alert" className="text-sm font-semibold">
-              We couldn’t load more reviews.
-            </p>
-          )}
-          {hasMore && (
-            <button
-              type="button"
-              className={`${GHOST_BUTTON} self-start`}
-              onClick={() => (error ? retry() : loadMore())}
-              disabled={isLoadingMore}
-            >
-              {isLoadingMore
-                ? 'Loading…'
-                : error
-                  ? 'Try again'
-                  : 'Show more reviews'}
-            </button>
+          {/* A failed page or a failed change of order: both retry the same way */}
+          {error ? (
+            <div role="alert" className="flex flex-wrap items-center gap-3">
+              <p className="text-sm font-semibold">
+                We couldn’t load the reviews.
+              </p>
+              <button type="button" className={GHOST_BUTTON} onClick={retry}>
+                Try again
+              </button>
+            </div>
+          ) : (
+            hasMore && (
+              <button
+                type="button"
+                className={`${GHOST_BUTTON} self-start`}
+                onClick={loadMore}
+                disabled={isLoadingMore}
+              >
+                {isLoadingMore ? 'Loading…' : 'Show more reviews'}
+              </button>
+            )
           )}
         </>
       )}
@@ -205,7 +208,7 @@ function ReviewItem({ review }: { review: Review }) {
           ))}
         </span>
       </div>
-      <p className="max-w-[68ch] text-[15px] leading-[1.6] whitespace-pre-line text-[#3A2A1C]">
+      <p className="max-w-[68ch] text-[15px] leading-[1.6] wrap-break-word whitespace-pre-line text-[#3A2A1C]">
         {review.body}
       </p>
       {review.reply && (
@@ -214,7 +217,9 @@ function ReviewItem({ review }: { review: Review }) {
             Reply from {review.reply.authorName ?? 'the restaurant'} ·{' '}
             {formatDate(review.reply.createdAt)}
           </span>
-          <span className="whitespace-pre-line">{review.reply.body}</span>
+          <span className="wrap-break-word whitespace-pre-line">
+            {review.reply.body}
+          </span>
         </div>
       )}
       {/* Dev 2's "Report and moderation" adds the Report button here */}

@@ -25,11 +25,14 @@ export function formatRating(avg: number | null, count: number): string {
 }
 
 // An opening period as the design writes it: 720, 1320 -> "12 – 10 pm";
-// 660, 1410 -> "11 am – 11:30 pm"; 1080, 1560 -> "6 pm – 2 am"
+// 660, 1410 -> "11 am – 11:30 pm"; 1080, 1560 -> "6 pm – 2 am";
+// 660, 1440 -> "11 am – 12 am"; 0, 1440 -> "Open 24 hours"
 export function formatHoursRange(opensAt: number, closesAt: number): string {
+  if (closesAt - opensAt >= 1440) return 'Open 24 hours';
   const opens = clockParts(opensAt);
   const closes = clockParts(closesAt);
-  return opens.suffix === closes.suffix
+  // One am/pm only when both times fall in the same half of the same day
+  return Math.floor(opensAt / 720) === Math.floor(closesAt / 720)
     ? `${opens.time} – ${closes.time} ${closes.suffix}`
     : `${opens.time} ${opens.suffix} – ${closes.time} ${closes.suffix}`;
 }

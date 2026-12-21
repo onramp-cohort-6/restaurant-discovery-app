@@ -99,7 +99,9 @@ function BranchDetail({
   const { restaurant } = branch;
   const claimed = restaurant.claimed;
   const price = formatPricePerPerson(branch.avgPricePerPerson);
-  const isOpen = branch.openUntil !== null;
+  // Without hours, a null openUntil means "unknown", not "closed"
+  const hasHours = branch.openingHours.length > 0;
+  const detail = hasHours ? todayDetail(branch) : null;
 
   return (
     <>
@@ -140,7 +142,7 @@ function BranchDetail({
             </span>
             <span>{branch.cuisine.name}</span>
             {price && <span>{price}</span>}
-            <OpenStatus isOpen={isOpen} />
+            {hasHours && <OpenStatus isOpen={branch.openUntil !== null} />}
           </p>
         </div>
         {/* Save (Favourites, M3) and "Write a review" (Dev 2) go here */}
@@ -158,7 +160,8 @@ function BranchDetail({
               <InfoIcon size={18} className="mt-px flex-none" />
               <span>
                 Details come from public listings. Hours and prices may be out
-                of date. Reviews and ratings are from Tawla diners.
+                of date. Some reviews and ratings may come from public listings
+                too.
               </span>
             </p>
           )}
@@ -195,20 +198,26 @@ function BranchDetail({
           >
             {claimed ? (
               <>
-                <TodayStatus branch={branch} />
+                {hasHours && (
+                  <TodayStatus
+                    isOpen={branch.openUntil !== null}
+                    detail={detail}
+                  />
+                )}
                 <OpeningHours
                   hours={branch.openingHours}
                   today={beirutNow().dayOfWeek}
                 />
                 <div className="h-px bg-line" />
               </>
-            ) : (
+            ) : hasHours ? (
               <p>
-                <OpenStatus isOpen={isOpen} />
-                {branch.openUntil !== null &&
-                  ` · closes ${formatClock(branch.openUntil)}`}{' '}
+                <OpenStatus isOpen={branch.openUntil !== null} />
+                {detail && ` · ${detail}`}{' '}
                 <span className="text-ink-muted">(from public listing)</span>
               </p>
+            ) : (
+              <p className="text-ink-muted">Hours not listed.</p>
             )}
             <Contact branch={branch} price={claimed ? price : null} />
           </div>
@@ -252,21 +261,26 @@ function OpenStatus({ isOpen }: { isOpen: boolean }) {
   );
 }
 
-// "Open now · closes 11:30 pm", or "Closed now · opens 7 pm" when it opens
-// again later today
-function TodayStatus({ branch }: { branch: BranchDetailResponse }) {
-  const isOpen = branch.openUntil !== null;
-  let detail: string | null = null;
+// "closes 11:30 pm" when open, "opens 7 pm" when it opens again later today
+function todayDetail(branch: BranchDetailResponse): string | null {
   if (branch.openUntil !== null) {
-    detail = `closes ${formatClock(branch.openUntil)}`;
-  } else {
-    const { dayOfWeek, minute } = beirutNow();
-    const next = branch.openingHours
-      .filter((row) => row.dayOfWeek === dayOfWeek && row.opensAt > minute)
-      .sort((a, b) => a.opensAt - b.opensAt)[0];
-    if (next) detail = `opens ${formatClock(next.opensAt)}`;
+    return `closes ${formatClock(branch.openUntil)}`;
   }
+  const { dayOfWeek, minute } = beirutNow();
+  const next = branch.openingHours
+    .filter((row) => row.dayOfWeek === dayOfWeek && row.opensAt > minute)
+    .sort((a, b) => a.opensAt - b.opensAt)[0];
+  return next ? `opens ${formatClock(next.opensAt)}` : null;
+}
 
+// "Open now · closes 11:30 pm" or "Closed now · opens 7 pm"
+function TodayStatus({
+  isOpen,
+  detail,
+}: {
+  isOpen: boolean;
+  detail: string | null;
+}) {
   return (
     <div className="flex items-center gap-2.5">
       <span
