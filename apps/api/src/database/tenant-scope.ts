@@ -102,7 +102,9 @@ const CREATES = new Set(['create', 'createMany', 'createManyAndReturn']);
  *   listed above.
  *
  * Not checked: `include` and `select` read related rows unscoped, so don't reach another
- * restaurant through a shared table. Row-level security (Dev 3, M3) backs up the private
+ * restaurant through a shared table. Never include or select `claims`, `reviewedClaims`,
+ * `importItems` or `importRuns`: they reach the refused tables, and through `ImportRun`
+ * every restaurant's import logs. Row-level security (Dev 3, M3) backs up the private
  * tables.
  */
 export function scopeArgs(
