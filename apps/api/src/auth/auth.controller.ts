@@ -30,12 +30,14 @@ import {
 } from '@repo/contracts';
 import type { User } from '@repo/db';
 import { ZodValidationPipe } from '../common/pipes';
+import { RateLimit } from '../rate-limit';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
+  @RateLimit('magic-link')
   @Post('magic-link')
   @HttpCode(HttpStatus.OK)
   async requestMagicLink(
