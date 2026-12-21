@@ -4,7 +4,7 @@ Rules for Claude Code in this repo. The whole team uses Claude Code, so this fil
 
 ## What this repo is
 
-The Restaurant Discovery App: diners across Lebanon browse restaurants, review them and search with AI; owners manage their restaurant, branches and staff; admins moderate. It is built on the bootcamp's Turborepo starter kit.
+Tawla, the Restaurant Discovery App: diners across Lebanon browse restaurants, review them and search with AI; owners manage their restaurant, branches and staff; admins moderate. It is built on the bootcamp's Turborepo starter kit.
 
 - **Approved schema and architecture:** https://claude.ai/artifact/AvUueEi7DTWb3s8AU5YJWR (approved by the team on 11 Dec 2026). Don't change the data model without telling the team first.
 - **Why the schema looks the way it does:** [`docs/schema-logic.md`](docs/schema-logic.md). Read it before changing the schema, writing a query on tenant data, or answering a question about a table.
@@ -14,12 +14,12 @@ The Restaurant Discovery App: diners across Lebanon browse restaurants, review t
 
 This file is the team's shared memory. Every developer updates it in the same PR as the code:
 
-- **Every PR that adds or changes a feature, page, endpoint, job, env var, command, convention or schema** updates this file: its row in "Feature status" (status and PR number), plus any rule or section the change affects.
+- **Every PR that adds or changes a feature, page, endpoint, job, env var, command, convention or schema** updates this file: its row in "Feature status" (status as it will read after the merge, and PR number), plus any rule or section the change affects.
 - **Schema changes also update [`docs/schema-logic.md`](docs/schema-logic.md)** in the same PR: the table, the rule and the reason.
 - **Keep entries short:** what exists and where, not how it works. The code holds the details.
 - **The code wins:** if this file contradicts the code, fix this file in your PR.
 - **Reviewers check it:** a PR that changes behaviour without updating this file isn't done.
-- **Claude:** before opening a PR, update the "Feature status" row, any section your change touches, and `docs/schema-logic.md` if the schema changed.
+- **Claude:** before opening a PR, update the "Feature status" row as it will read once the PR merges (Done if the PR finishes the feature), any section your change touches, and `docs/schema-logic.md` if the schema changed.
 
 ## Project scope
 
@@ -37,23 +37,23 @@ This file is the team's shared memory. Every developer updates it in the same PR
 
 ## Feature status
 
-Update your row in every PR. Status: Planned, In progress, Done, Waiting (with the reason) or Descoped.
+Update your row in every PR, written as it will read once the PR merges: Done if the PR finishes the feature, In progress if part of it is still to come. `main` only sees the row when the PR merges, so a PR never needs a follow-up to mark itself Done. Status: Planned, In progress, Done, Waiting (with the reason) or Descoped.
 
 | Area               | Feature                                                                                        | Owner | Milestone | Status      | PR  |
 | ------------------ | ---------------------------------------------------------------------------------------------- | ----- | --------- | ----------- | --- |
 | Foundation         | Team CLAUDE.md                                                                                 | Dev 1 | M0        | Done        | #2  |
 | Foundation         | Schema: tenancy cleanup (Organization removed; roles SUPER_ADMIN, MEMBER; `suspendedAt` added) | Dev 1 | M0        | Done        | #3  |
 | Foundation         | Schema: catalogue, claims, reviews                                                             | Dev 1 | M0        | Done        | #4  |
-| Foundation         | Schema: AI tables (embeddings, summaries, mentions, insights)                                  | Dev 1 | M0        | Planned     | —   |
+| Foundation         | Schema: AI tables (embeddings, summaries, mentions, insights)                                  | Dev 1 | M0        | Done        | #10 |
 | Foundation         | Schema: areas by city, optional address, Lebanon-wide catalogue                                | Dev 1 | M1        | Done        | #8  |
 | Foundation         | Schema: imports                                                                                | Dev 1 | M1        | Planned     | —   |
 | Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | Done        | #4  |
 | Foundation         | Tenant scoping: Prisma extension, request and role guards                                      | Dev 2 | M0        | Done        | #13 |
-| Foundation         | AI client, embedding queue, `vectorSearch()`                                                   | Dev 3 | M0        | Planned     | —   |
-| Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | In progress | #5  |
-| Foundation         | File storage: RustFS, `StorageService`                                                         | Dev 3 | M0        | In progress | #6  |
+| Foundation         | AI client, embedding queue, `vectorSearch()`                                                   | Dev 3 | M0        | Done        | #21 |
+| Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | Done        | #5  |
+| Foundation         | File storage: RustFS, `StorageService`                                                         | Dev 3 | M0        | Done        | #6  |
 | Discovery          | Import job (the instructor's listings, kept out of git)                                        | Dev 1 | M1        | Planned     | —   |
-| Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Planned     | —   |
+| Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Done        | #11 |
 | Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Planned     | —   |
 | Discovery          | AI search: embed-branch job, quota, refinement                                                 | Dev 1 | M2        | Planned     | —   |
 | Discovery          | Sign-up, profile and settings                                                                  | Dev 1 | M2        | Planned     | —   |
@@ -65,7 +65,7 @@ Update your row in every PR. Status: Planned, In progress, Done, Waiting (with t
 | Reviews and AI     | Reviews inbox and replies                                                                      | Dev 2 | M2        | Planned     | —   |
 | Reviews and AI     | Review analysis, suggested replies, insights                                                   | Dev 2 | M3        | Planned     | —   |
 | Reviews and AI     | Analytics page and owner dashboard                                                             | Dev 2 | M3        | Planned     | —   |
-| Business and admin | Claims and the admin claims queue                                                              | Dev 3 | M1        | Planned     | —   |
+| Business and admin | Claims and the admin claims queue (API built; screens next)                                    | Dev 3 | M1        | In progress | #14 |
 | Business and admin | Owner portal: settings, branches, staff                                                        | Dev 3 | M2        | Planned     | —   |
 | Business and admin | Admin restaurants and users                                                                    | Dev 3 | M3        | Planned     | —   |
 | Business and admin | Row-level security (schema PR 7) and isolation tests                                           | Dev 3 | M3        | Planned     | —   |
@@ -75,9 +75,10 @@ Update your row in every PR. Status: Planned, In progress, Done, Waiting (with t
 Remove an item once it's answered, and record the answer where it belongs in this file.
 
 - **LLM provider** for search filters, reasons, summaries, insights and suggested replies (embeddings are OpenAI).
-- **Instructor heads-up:** diner AI search reads public branch embeddings across restaurants (before Dec 17).
 - **Auth tests:** how the Guide's register, login, refresh and logout tests map onto the kit's magic-link sign-in.
-- **Unowned:** a rate limit on magic-link requests.
+- **Unowned: rate limits.** Magic-link requests, and anonymous browse traffic (`GET /branches` runs a count and a page query, `GET /catalogue/options` three reads). One `@nestjs/throttler` setup could cover both.
+- **Browse filter counts (after M1, if time allows):** show how many branches each cuisine, tag and area option would return with the current filters ("Cozy (3)") and grey out the zeros, so a diner sees a dead end before clicking. One more query in `GET /branches` or `GET /catalogue/options`.
+- **Ambiance vs amenities (schema change):** tags mix alternatives (quiet, lively, romantic) with requirements (Wi-Fi, parking, wheelchair access). Browse matches any picked tag today. A category on `Tag` would let Ambiance match any of and Amenities all of, and would tell AI search whether "quiet" is a preference or a requirement.
 
 ## Stack
 
@@ -87,6 +88,7 @@ Remove an item once it's answered, and record the answer where it belongs in thi
 - **`packages/contracts`** — Zod schemas shared by api + web, exported as `@repo/contracts`
 - **AI** — OpenAI `text-embedding-3-small` for embeddings (`vector(1536)`); the chat model is still to be chosen
 - **Docker services** — Postgres :5433, Redis :6380, Mailpit :8025, RustFS (S3-compatible file storage) :9000, console :9001
+- **Name:** the app is called "Tawla": everything users see says Tawla, the email sender (`no-reply@tawla.local`) included. Technical names stay `restaurant-discovery-app`: the package, Docker project, database, bucket, session cookie and seed admin use `restaurant-discovery-app` (`restaurant_discovery_app` where a hyphen isn't allowed). `npm run setup` moves a local setup from the starter kit's old `bootcamp-starter` names.
 
 ## Dev workflow
 
@@ -121,7 +123,8 @@ After changing contracts, run `npx tsc -p packages/contracts` to rebuild before 
 - **It also refuses writes the staff may not make:** deleting a branch (archive it) or the restaurant, changing a review, moving a reply to another review and, for a manager, changing `Membership`. The list is `accessTo()` in the same file.
 - **Managers** read and write only their own branch (`Membership.branchId`). `forTenant(membership)` narrows a manager's queries to it, so another branch's row answers 404.
 - **Staff routes:** `@TenantRoles('OWNER')` or `@TenantRoles('OWNER', 'MANAGER')`, and `@CurrentMembership()` for the caller's restaurant, role and branch. The `AuthGuard` loads the membership on every request; diners and admins have none and get a 403.
-- **Vector search** only through `vectorSearch()`, always with a scope: public (branch embeddings) or one restaurant (review embeddings).
+- **Vector search** only through `vectorSearch()`, always with a scope: public (branch embeddings) or one restaurant (review embeddings). It also filters on `model = 'text-embedding-3-small'`, written into the SQL as a constant (not a parameter): the HNSW indexes cover that model only, and Postgres uses them only when it can see the value.
+- **Vector columns** (`embedding`) are `Unsupported` in Prisma, so the client can't create those rows or read the column: embedding jobs and `vectorSearch()` use raw SQL (`$executeRaw`, `$queryRaw`).
 - **BullMQ jobs** carry `restaurantId` (and `branchId` where relevant) and query through `forTenant()`, or scope by hand where they need raw SQL.
 
 Cross-tenant leakage is the #1 security bug in multi-tenant apps.
@@ -129,8 +132,12 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 ### Data rules that are easy to get wrong
 
 - **Reviews are read through the `VisibleReview` view** (not deleted, not hidden): pages, averages, summaries, search and embeddings.
+- **Every review write locks the branch row first** (`SELECT … FROM "Branch" WHERE id = $1 FOR UPDATE`), before any other change in its transaction. The embed job and the nightly insight job rely on it: with the lock taken last, a job could save output built from the old review between the two, or deadlock with it.
+- **Editing, hiding, deleting or unhiding a review** deletes, in the same transaction, the branch's `ReviewSummary`, its `BranchEmbedding` (built from the summary) and its `BranchInsight` for the month the review was posted (an insight can quote a review). An edit also deletes that review's `ReviewMention` and `ReviewEmbedding` rows. After the commit (Redis can't join the transaction), queue the summary job and `queueBranch`, plus analyse-review for an edited review in a claimed restaurant; if queuing fails, the branch shows no summary until the next review change, never a stale one. The summary job writes only if the `sourceHash` of the branch's visible reviews (each review's `id` and `updatedAt`) still matches the one it started from. Readers of `ReviewMention` and `ReviewEmbedding` join `VisibleReview`.
+- **The nightly insight job** rebuilds the current month and any earlier month with mentions of visible reviews but no `BranchInsight`. It calls the LLM outside any transaction, then writes in a short one that locks the branch row (`FOR UPDATE`, the lock every review write takes first) and skips the write if the month's visible mention IDs changed since it started.
 - **`Branch.ratingAvg` and `ratingCount`** are recalculated in SQL from `VisibleReview`, in the same transaction as every review write, never by adding or subtracting. `ratingAvg` is rounded to 1 decimal place.
-- **Opening hours:** `dayOfWeek` 0 = Sunday (JavaScript's `getDay()`); `opensAt` and `closesAt` are minutes after midnight in `Asia/Beirut`; `closesAt` above 1440 means closing after midnight.
+- **Opening hours:** `dayOfWeek` 0 = Sunday (JavaScript's `getDay()`); `opensAt` and `closesAt` are minutes after midnight in `Asia/Beirut`; `closesAt` above 1440 means closing after midnight. Get the day and minute in Beirut from `beirutClock()` (`apps/api/src/branches/`), never from the server's clock. "Open now" checks today's rows and yesterday's rows that run past midnight.
+- **Browse and keyword search** (`GET /branches`, public) is one raw SQL query in `branch-search.query.ts`: the filters, "open now" and `pg_trgm` keyword matching (substring with `ILIKE`, typos with `<%` at a 0.45 threshold set per transaction). Filter lists come from `GET /catalogue/options`.
 - **No coordinates:** a branch has `mapUrl`; "near X" means the branch's `Area`. An area is a Beirut neighbourhood or a town, and `Area.city` groups them, so "in Beirut" means `city = 'Beirut'`. `Branch.address` is optional: imported listings have only a map link.
 - **Review body:** required, at most 2,000 characters, checked in the Zod contract.
 - **AI output** (summaries, mentions, insights, embeddings) is written by background jobs and stored; pages never call the LLM. Suggested replies are drafted on click, never stored and never posted automatically.
@@ -141,19 +148,25 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - Validate every request body / query with `ZodValidationPipe` from `src/common/pipes/`. Schemas come from `@repo/contracts`. Pass it to the parameter (`@Body(new ZodValidationPipe(schema))`), not `@UsePipes`, which would also run it on `@CurrentUser()` and route params.
 - Database access only through `PrismaService` (extends `PrismaClient`, in `src/database/`). Never `new PrismaClient()` outside `packages/database`.
 - Routes are protected by default (global `AuthGuard`, which also turns away a suspended account and ends the session it used). Use `@Public()` for what visitors can reach (browse, branch and restaurant pages, keyword search), `@Roles(...)` to restrict by platform role, `@TenantRoles(...)` by role in the restaurant, `@CurrentUser()` and `@CurrentMembership()` to get the calling user and their membership.
-- Cookie-based sessions (`bootcamp_starter_session`, `HttpOnly`, 7-day TTL). Magic-link auth only — no passwords. Suspending an account must also call `SessionService.deleteAllUserSessions()`.
+- Cookie-based sessions (`restaurant_discovery_app_session`, `HttpOnly`, 7-day TTL). Magic-link auth only — no passwords. Suspending an account must also call `SessionService.deleteAllUserSessions()`.
 - Async work goes through BullMQ. See `src/mail/` for the canonical pattern: constants → module → service → processor.
 - Files go through `StorageService.upload(target, buffer)` (`src/storage/`; import `StorageModule`), the only way to write to the bucket. It checks the file's real type (from its bytes, not the browser's `mimetype`) and size against `UPLOAD_LIMITS` in `@repo/contracts`, then builds the key on the server from the owner's IDs: `claims/<claimId>/documents/<uuid>`, `restaurants/<restaurantId>/branches/<branchId>/photos/<uuid>`, `restaurants/<restaurantId>/logo/<uuid>`. Never build a key from the uploader's filename. Save the returned `key`, `contentType` and `size` on the row (`ClaimDocument.path`, `BranchPhoto.path`, `Restaurant.logoPath`), never a URL, and hand out a fresh presigned link with `getDownloadUrl()` only to a caller allowed to see the file. A new kind of upload adds an entry to `UPLOAD_LIMITS` and a key layout in `object-key.ts`. Local storage is RustFS; config is the `S3_*` env vars.
+- OpenAI is called only through `AiService` (`src/ai/`; import `AiModule`). `embed(texts)` returns one 1,536-number vector per text. Its defaults (15 s per attempt, 2 retries) suit queued jobs; pass `{ timeoutMs, maxRetries }` when someone is waiting. A 503 is worth retrying; on `AiRequestRejectedException` a job throws BullMQ's `UnrecoverableError` instead. `OPENAI_API_KEY` is optional: when it's empty the app runs with AI turned off, so check `isEnabled` before queuing AI work or showing an AI feature. Tests mock the `OPENAI_CLIENT` provider; CI never calls OpenAI and has no key. Never log prompts, texts or the SDK's error messages (they can quote the key).
+- Branch vectors (`src/embeddings/`; import `EmbeddingsModule`): after any committed change to what a branch's public page shows, call `EmbeddingsService.queueBranch(branchId, restaurantId)`; after a change to a restaurant's name, description or cuisine, call `queueRestaurant(restaurantId)`, which queues all its live branches. The summary job calls `queueBranch` after it writes a summary. The `embed-branch` job builds the page text with `buildBranchDocument()` (public fields only, no opening hours), skips OpenAI when its hash is unchanged, and deletes the vector of an archived branch. It saves under the branch row lock only if the text still matches, otherwise it queues the branch again. Admins refill every vector with `POST /admin/embeddings/branches`, e.g. after an import or a change to `buildBranchDocument()`.
+- `VectorSearchService.search(scope, vector, { limit, ids })` is `vectorSearch()`: scope `{ kind: 'public' }` ranks branches, `{ kind: 'restaurant', restaurantId }` ranks that restaurant's visible reviews. `ids` limits the ranking to candidates, such as the branches AI search's SQL filters matched. Embed the query with `AiService.embed()` first, with a short timeout when someone is waiting.
+- Claims (`src/claims/`): diners use `/claims`, admins `/admin/claims`. Claim documents are only downloadable through the admin `download-url` route. Anything that changes `Restaurant.claimedAt` or adds an open claim must lock the restaurant row first, then the claimant (`lockClaimant()`), as `approve` and `create` do. Approval queues a `backfill-reviews` job on the `claims` queue, a stub until review analysis exists.
 - `DevelopmentOnlyGuard` (`src/common/guards/`) makes a route answer 404 in production; use it for demo and debug endpoints.
 - Errors: throw NestJS exceptions (`NotFoundException`, `UnauthorizedException`, `BadRequestException`). Don't return error envelopes.
 - Environment variables are validated at startup in `src/config/env.ts`. Add new ones there, in `env.d.ts`, in `.env.example`, and in `turbo.json`.
-- Tests: `*.spec.ts` next to the code (mock `PrismaService`), `test/*.e2e-spec.ts` for e2e. CI runs both. Every business rule gets a unit test.
+- Tests: `*.spec.ts` next to the code (mock `PrismaService`), `test/*.e2e-spec.ts` for e2e. CI runs both. E2E files run one at a time (`maxWorkers: 1`), because they share the seeded database: a suite that creates rows must delete them in `afterAll`. Every business rule gets a unit test.
 - Logging: every service uses NestJS's `Logger` (`private readonly logger = new Logger(MyService.name)`). **Never `console.log` in `apps/api/src/`.** `console.*` is fine in CLI scripts under `packages/database/prisma/seeders/` because they're one-shot scripts, not the running server.
 
 ### Next.js (`apps/web`)
 
 - Default to server components. Add `'use client'` only when you need state, effects, hooks, or browser APIs.
 - Protected routes go under `app/(authenticated)/`. The `proxy.ts` middleware short-circuits unauthed access. Public pages (browse, branch and restaurant pages, sign-up, sign-in) must stay reachable when signed out.
+- **The diner site** lives in `app/(public)/` with its own header (`components/discover/`): `/search` today, `/branches/[id]` and `/restaurants/[id]` next. A new public path goes in `publicRoutes` in `proxy.ts`; `/` redirects to `/search` until the Home page lands. Its colours and display font follow design Option A: `cream`, `ink`, `terracotta`, `olive`, `star`, `font-display` in `globals.css`.
+- **Browse filters live in the URL** (`/search?cuisine=italian&openNow=true`), read and written by `lib/search-filters.ts` with the contract's schema.
 - Data fetching = SWR hooks under `hooks/`, one per resource. Type with `@repo/contracts` types.
 - API calls go through `lib/api.ts`. Errors become `ApiError` instances — catch in submit handlers and toast.
 - Forms = `react-hook-form` + `zodResolver(<schema from contracts>)`. See `app/login/page.tsx`.
@@ -170,7 +183,7 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - Cascade for owned children, `SetNull` for soft refs (author columns such as `Review.userId` are `SetNull`).
 - Create migrations with `npm run db:migrate -- --name <change>` (also regenerates the client). Don't hand-edit the SQL Prisma generates.
 - **The one exception:** what Prisma can't express — pgvector, HNSW and `pg_trgm` indexes, the `VisibleReview` view, partial unique indexes, CHECK constraints, row-level security, data steps such as converting old values, and running a migration in one transaction — goes in a migration created with `npm run db:migrate -- --create-only --name <change>`, with the SQL added by hand and flagged in the PR description.
-- **Hand-written constraints survive later migrations:** Prisma ignores partial indexes, CHECKs and views when it generates a migration, so it won't drop them. Check each new migration anyway. **Dropping a column is the exception:** Postgres silently deletes any CHECK or partial index that mentions it, including that CHECK's rules on other columns, so recreate them in the same migration.
+- **Hand-written constraints survive later migrations:** Prisma ignores partial indexes, CHECKs and views when it generates a migration, so it won't drop them. A plain index it can't declare (such as HNSW) is different: Prisma drops it in the next migration, which is why the HNSW indexes are partial (`WHERE model = ...`). Check each new migration anyway. **Dropping a column is the exception:** Postgres silently deletes any CHECK or partial index that mentions it, including that CHECK's rules on other columns, so recreate them in the same migration.
 - **Changing `Review`'s columns means recreating `VisibleReview`:** the view is `SELECT *` from `Review`, but Postgres fixes its column list when the view is created. An added column doesn't appear in it, and dropping a column or changing its type fails. So create such a migration with `--create-only` and wrap Prisma's change like this, in one transaction so a failure leaves the view in place (flagged in the PR):
   ```sql
   BEGIN;
@@ -198,6 +211,7 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - Branch from `main`; never push to `main` directly.
 - PR titles follow Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`). PRs are squash-merged, so the title becomes the commit on `main`.
 - Every PR needs green CI and one teammate's approval. Reviews rotate: Dev 1 reviews Dev 2, Dev 2 reviews Dev 3, Dev 3 reviews Dev 1.
+- The author merges their own PR once it's approved and CI is green. The reviewer approves but doesn't merge.
 - "Done" means: works end to end on seeded data, its endpoints are in `packages/contracts`, and the PR is approved.
 
 ## Quality gates

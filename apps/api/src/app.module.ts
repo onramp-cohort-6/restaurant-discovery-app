@@ -5,8 +5,13 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { MailModule } from './mail/mail.module';
+import { ClaimsModule } from './claims/claims.module';
 import { DatabaseModule } from './database/database.module';
 import { StorageModule } from './storage/storage.module';
+import { AiModule } from './ai/ai.module';
+import { EmbeddingsModule } from './embeddings/embeddings.module';
+import { CatalogueModule } from './catalogue/catalogue.module';
+import { BranchesModule } from './branches/branches.module';
 import { validateEnv } from './config/env';
 
 @Module({
@@ -23,6 +28,11 @@ import { validateEnv } from './config/env';
     StorageModule,
     AuthModule,
     MailModule,
+    AiModule,
+    EmbeddingsModule,
+    CatalogueModule,
+    BranchesModule,
+    ClaimsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

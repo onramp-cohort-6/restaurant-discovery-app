@@ -41,7 +41,11 @@ export class MailService {
 
       await this.mailpit.sendMessage({
         To: [{ Email: params.to }],
-        From: { Email: params.from || 'no-reply@bootcamp-starter.local' },
+        // Users see the sender, so it carries the app's name
+        From: {
+          Email: params.from || 'no-reply@tawla.local',
+          Name: 'Tawla',
+        },
         Subject: params.subject,
         Text: params.text || '',
         HTML: params.html || '',

@@ -155,6 +155,29 @@ enum ReportStatus {
   @@schema("public")
 }
 
+// What a review praises or complains about (ReviewMention.aspect)
+enum Aspect {
+  FOOD
+  SERVICE
+  WAIT_TIME
+  VALUE
+  NOISE
+  CLEANLINESS
+  PORTIONS
+  ATMOSPHERE
+  STAFF
+  OTHER
+
+  @@schema("public")
+}
+
+enum Sentiment {
+  POSITIVE
+  NEGATIVE
+
+  @@schema("public")
+}
+
 // --- Catalogue -------------------------------------------------------------
 
 model Cuisine {
@@ -221,6 +244,12 @@ model Restaurant {
   replies      ReviewReply[]
   claims       Claim[]
 
+  reviewSummaries  ReviewSummary[]
+  branchEmbeddings BranchEmbedding[]
+  reviewEmbeddings ReviewEmbedding[]
+  reviewMentions   ReviewMention[]
+  branchInsights   BranchInsight[]
+
   @@unique([externalSource, externalId])
   @@index([cuisineId])
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Restaurant_name_trgm_idx")
@@ -253,6 +282,12 @@ model Branch {
   managers     Membership[]
   reviews      Review[]
   favourites   Favourite[]
+
+  reviewSummary    ReviewSummary?
+  embedding        BranchEmbedding?
+  reviewEmbeddings ReviewEmbedding[]
+  reviewMentions   ReviewMention[]
+  insights         BranchInsight[]
 
   @@unique([id, restaurantId]) // Target of the "same restaurant" composite foreign keys
   @@unique([externalSource, externalId])
@@ -435,12 +470,14 @@ model Review {
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
-  branch     Branch         @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
-  restaurant Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  user       User?          @relation("ReviewAuthor", fields: [userId], references: [id], onDelete: SetNull)
-  hiddenBy   User?          @relation("ReviewHider", fields: [hiddenById], references: [id], onDelete: SetNull)
+  branch     Branch           @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  restaurant Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  user       User?            @relation("ReviewAuthor", fields: [userId], references: [id], onDelete: SetNull)
+  hiddenBy   User?            @relation("ReviewHider", fields: [hiddenById], references: [id], onDelete: SetNull)
   reply      ReviewReply?
   reports    ReviewReport[]
+  embedding  ReviewEmbedding?
+  mentions   ReviewMention[]
 
   @@unique([id, restaurantId]) // Target of the "same restaurant" composite foreign keys
   @@unique([source, externalId])
@@ -506,5 +543,130 @@ model Favourite {
 
   @@unique([userId, branchId])
   @@index([branchId])
+  @@schema("public")
+}
+
+// --- AI ----------------------------------------------------------------------
+// Background jobs write every AI table; pages only read them. Jobs read reviews
+// through VisibleReview. Vectors are OpenAI text-embedding-3-small (1,536
+// numbers). Prisma can't read or write vector columns: jobs and vectorSearch()
+// use raw SQL. The HNSW indexes are hand-written SQL.
+
+// Public. The branch page's summary card, from the newest 50 visible reviews.
+// sourceHash lets the job skip a branch whose reviews haven't changed.
+model ReviewSummary {
+  id              String   @id @default(uuid())
+  branchId        String
+  restaurantId    String
+  headline        String
+  loved           String[]
+  watchOut        String[]
+  summarisedCount Int // Reviews the summary was written from (at most 50)
+  totalCount      Int // Visible reviews the branch had at the time
+  lastReviewAt    DateTime // Newest review the summary covers
+  sourceHash      String
+  model           String
+  generatedAt     DateTime
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  branch     Branch     @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([branchId, restaurantId]) // One summary per branch
+  @@index([restaurantId])
+  @@schema("public")
+}
+
+// Public. The vector behind diner AI search, built only from what the public
+// branch page shows. Searched across restaurants, through vectorSearch().
+model BranchEmbedding {
+  id           String                      @id @default(uuid())
+  branchId     String
+  restaurantId String
+  embedding    Unsupported("vector(1536)")
+  sourceHash   String
+  model        String
+  createdAt    DateTime                    @default(now())
+  updatedAt    DateTime                    @updatedAt
+
+  branch     Branch     @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([branchId, restaurantId]) // One vector per branch
+  @@index([restaurantId])
+  @@schema("public")
+}
+
+// Private to the restaurant's staff (row-level security in PR 7). Review
+// vectors for suggested replies; always searched within one restaurant.
+model ReviewEmbedding {
+  id           String                      @id @default(uuid())
+  reviewId     String
+  branchId     String
+  restaurantId String
+  embedding    Unsupported("vector(1536)")
+  model        String
+  createdAt    DateTime                    @default(now())
+  updatedAt    DateTime                    @updatedAt
+
+  review     Review     @relation(fields: [reviewId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  branch     Branch     @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([reviewId, restaurantId]) // One vector per review
+  @@index([branchId, restaurantId])
+  @@index([restaurantId])
+  @@schema("public")
+}
+
+// Private to the restaurant's staff (row-level security in PR 7). One thing a
+// review praises or complains about. reviewCreatedAt copies the review's date
+// so monthly counts need no join.
+model ReviewMention {
+  id              String    @id @default(uuid())
+  reviewId        String
+  branchId        String
+  restaurantId    String
+  aspect          Aspect
+  sentiment       Sentiment
+  detail          String? // Short quote or paraphrase, e.g. "slow at lunch"
+  reviewCreatedAt DateTime
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  review     Review     @relation(fields: [reviewId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  branch     Branch     @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([reviewId, restaurantId])
+  @@index([branchId, restaurantId])
+  @@index([restaurantId, branchId, reviewCreatedAt]) // Monthly counts per branch
+  @@schema("public")
+}
+
+// Private to the owner (row-level security in PR 7; admins never read it).
+// One row per branch per calendar month, refreshed nightly. praise and
+// complaints are Json lists of { aspect, count, example }, counted from
+// ReviewMention.
+model BranchInsight {
+  id           String   @id @default(uuid())
+  branchId     String
+  restaurantId String
+  periodStart  DateTime @db.Date // First day of the month
+  periodEnd    DateTime @db.Date // Last day of the month
+  summary      String   @db.Text
+  praise       Json
+  complaints   Json
+  generatedAt  DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  branch     Branch     @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([branchId, periodStart])
+  @@index([branchId, restaurantId])
+  @@index([restaurantId, periodStart])
   @@schema("public")
 }
