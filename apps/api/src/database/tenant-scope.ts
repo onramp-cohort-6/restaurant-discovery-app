@@ -96,7 +96,7 @@ const CREATES = new Set(['create', 'createMany', 'createManyAndReturn']);
  * - A manager's scope also narrows to their branch: `branchId`, or `id` on `Branch`, or the
  *   review's branch on `ReviewReply`, and an update can't change those.
  * - Refused: tables that aren't the restaurant's data (those without `restaurantId`, such as
- *   users, areas and favourites, and `Claim`), writes the role may not make (see `accessTo`),
+ *   users, areas and favourites, and `Claim` and `ImportItem`), writes the role may not make (see `accessTo`),
  *   moving a reply to another review, relations in `data` (a `connect` can attach or move
  *   another restaurant's row; set foreign keys as columns instead), and any operation not
  *   listed above.
@@ -238,6 +238,12 @@ function ruleFor(model: string, scope: ResolvedScope): Rule {
   };
 }
 
+/**
+ * Tables that name a restaurant but aren't its data: claimants send claims and admins
+ * decide them; admins run imports and read their logs.
+ */
+const NOT_TENANT_DATA: ReadonlySet<string> = new Set(['Claim', 'ImportItem']);
+
 /** The rows a client reaches, and the columns that keep them within its reach. */
 function reachOf(
   model: string,
@@ -253,10 +259,9 @@ function reachOf(
       `${model} has no restaurantId, so a tenant client can't scope it: use PrismaService`,
     );
   }
-  if (model === 'Claim') {
-    // It names a restaurant but isn't its data: claimants send claims and admins decide them
+  if (NOT_TENANT_DATA.has(model)) {
     throw new TenantScopeError(
-      "Claim isn't the restaurant's own data, so a tenant client can't use it: use PrismaService",
+      `${model} isn't the restaurant's own data, so a tenant client can't use it: use PrismaService`,
     );
   }
   if (branchId === null) {

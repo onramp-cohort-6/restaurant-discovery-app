@@ -221,7 +221,7 @@ describe('scopeArgs', () => {
     });
 
     // New tables are classified by their columns, with no change to the extension
-    it('scopes every table that has a restaurantId column, except Claim', () => {
+    it('scopes every table that has a restaurantId column, except Claim and ImportItem', () => {
       const enums = Prisma as unknown as Record<string, Record<string, string>>;
       for (const model of Object.values(Prisma.ModelName)) {
         const columns = Object.values(enums[`${model}ScalarFieldEnum`] ?? {});
@@ -229,7 +229,10 @@ describe('scopeArgs', () => {
           expect(scopeArgs(model, 'findMany', {}, owner).where).toEqual({
             AND: [{ id: 'r1' }],
           });
-        } else if (columns.includes('restaurantId') && model !== 'Claim') {
+        } else if (
+          columns.includes('restaurantId') &&
+          !['Claim', 'ImportItem'].includes(model)
+        ) {
           expect(scopeArgs(model, 'findMany', {}, owner).where).toEqual({
             AND: [{ restaurantId: 'r1' }],
           });
@@ -334,6 +337,18 @@ describe('scopeArgs', () => {
   ])('refuses Claim.%s to owners and managers', (operation, args) => {
     for (const scope of [owner, manager]) {
       expect(() => scopeArgs('Claim', operation, args, scope)).toThrow(
+        /isn't the restaurant's own data/,
+      );
+    }
+  });
+
+  // An import log names a restaurant, but admins run imports and read their logs
+  it.each([
+    ['findMany', {}],
+    ['deleteMany', {}],
+  ])('refuses ImportItem.%s to owners and managers', (operation, args) => {
+    for (const scope of [owner, manager]) {
+      expect(() => scopeArgs('ImportItem', operation, args, scope)).toThrow(
         /isn't the restaurant's own data/,
       );
     }
