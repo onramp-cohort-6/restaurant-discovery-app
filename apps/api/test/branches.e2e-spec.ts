@@ -138,6 +138,7 @@ describe('Browse and filter (e2e)', () => {
         (item) => item.name === 'Trattoria Sole Gemmayzeh',
       );
       expect(sole?.openUntil).toBe(15 * 60 + 30);
+      expect(sole?.hasHours).toBe(true);
     });
 
     it('between lunch and dinner leaves out the split-hours branches', async () => {

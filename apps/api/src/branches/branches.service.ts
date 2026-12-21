@@ -185,6 +185,7 @@ export class BranchesService {
           select: { tag: { select: { slug: true, name: true } } },
           orderBy: { tag: { name: 'asc' } },
         },
+        _count: { select: { openingHours: true } },
       },
     });
     const byId = new Map(branches.map((branch) => [branch.id, branch]));
@@ -207,6 +208,7 @@ export class BranchesService {
           ratingCount: branch.ratingCount,
           tags: branch.tags.map(({ tag }) => tag),
           openUntil: row.openUntil,
+          hasHours: branch._count.openingHours > 0,
         },
       ];
     });

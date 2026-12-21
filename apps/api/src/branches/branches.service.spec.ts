@@ -31,6 +31,7 @@ describe('BranchesService', () => {
     },
     area: { slug: 'gemmayzeh', name: 'Gemmayzeh', city: 'Beirut' },
     tags: [{ tag: { slug: 'quiet', name: 'Quiet' } }],
+    _count: { openingHours: 7 },
   });
 
   beforeEach(async () => {
@@ -61,11 +62,26 @@ describe('BranchesService', () => {
     expect(result.items.map((item) => item.id)).toEqual(['b2', 'b1']);
     expect(result.items[0]).toMatchObject({
       openUntil: 930,
+      hasHours: true,
       restaurant: { id: 'r-b2', name: 'Trattoria Sole' },
       cuisine: { slug: 'italian' },
       tags: [{ slug: 'quiet', name: 'Quiet' }],
     });
     expect(result.items[1]).toMatchObject({ openUntil: null });
+  });
+
+  it('says when a branch has no opening hours', async () => {
+    tx.$queryRaw
+      .mockResolvedValueOnce([{ total: 1 }])
+      .mockResolvedValueOnce([{ id: 'b1', openUntil: null }]);
+    prisma.branch.findMany.mockResolvedValue([
+      { ...branch('b1'), _count: { openingHours: 0 } },
+    ]);
+
+    const result = await service.search(branchSearchQuerySchema.parse({}));
+
+    expect(result.items[0]).toMatchObject({ openUntil: null, hasHours: false });
+    expect(result.items[0]).not.toHaveProperty('_count');
   });
 
   it('skips a branch archived after the SQL query ran', async () => {
