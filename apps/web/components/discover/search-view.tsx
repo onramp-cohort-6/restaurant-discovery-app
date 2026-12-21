@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type {
@@ -11,6 +11,7 @@ import type {
 import { useUser } from '@/hooks/use-auth';
 import { useBranchSearch } from '@/hooks/use-branch-search';
 import { useCatalogueOptions } from '@/hooks/use-catalogue-options';
+import { rememberSearch } from '@/hooks/use-last-search';
 import {
   EMPTY_FILTERS,
   readFilters,
@@ -77,6 +78,9 @@ export function SearchView() {
   );
   const { data, error, isLoading, isValidating, mutate } =
     useBranchSearch(filters);
+  // For "Back to results" on the branch pages
+  const searchUrl = `/search${searchParams.size ? `?${searchParams.toString()}` : ''}`;
+  useEffect(() => rememberSearch(searchUrl), [searchUrl]);
   const {
     data: options,
     error: optionsError,

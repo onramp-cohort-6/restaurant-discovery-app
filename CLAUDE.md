@@ -54,7 +54,7 @@ Update your row in every PR, written as it will read once the PR merges: Done if
 | Foundation         | File storage: RustFS, `StorageService`                                                         | Dev 3 | M0        | Done        | #6  |
 | Discovery          | Import job (the instructor's listings, kept out of git)                                        | Dev 1 | M1        | Planned     | —   |
 | Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Done        | #11 |
-| Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | In progress | #20 |
+| Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | In progress | #23 |
 | Discovery          | AI search: embed-branch job, quota, refinement                                                 | Dev 1 | M2        | Planned     | —   |
 | Discovery          | Sign-up, profile and settings                                                                  | Dev 1 | M2        | Planned     | —   |
 | Discovery          | Favourites and For You                                                                         | Dev 1 | M3        | Planned     | —   |
@@ -168,7 +168,8 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 
 - Default to server components. Add `'use client'` only when you need state, effects, hooks, or browser APIs.
 - Protected routes go under `app/(authenticated)/`. The `proxy.ts` middleware short-circuits unauthed access. Public pages (browse, branch and restaurant pages, sign-up, sign-in) must stay reachable when signed out.
-- **The diner site** lives in `app/(public)/` with its own header (`components/discover/`): `/search` today, `/branches/[id]` and `/restaurants/[id]` next. A new public path goes in `publicRoutes` in `proxy.ts`; `/` redirects to `/search` until the Home page lands. Its colours and display font follow design Option A: `cream`, `ink`, `terracotta`, `olive`, `star`, `font-display` in `globals.css`.
+- **The diner site** lives in `app/(public)/` with its own header (`components/discover/`): `/search` and `/branches/[id]` today, `/restaurants/[id]` next. A new public path goes in `publicRoutes` in `proxy.ts`; `/` redirects to `/search` until the Home page lands. Its colours and display font follow design Option A: `cream`, `ink`, `terracotta`, `olive`, `star`, `font-display` in `globals.css`.
+- **The branch page follows design Option A** (screen 3, and the "Unclaimed listing" state). Parts that wait on other features are marked in the code where they go: Save (Favourites, Dev 1, M3), "Write a review" and the "What diners say" card with its Food, Service, Value and Quiet scores (Dev 2), Report on each review (Dev 2, M2), and the claim link on an unclaimed listing (Dev 3). The reviews list itself is done; replies show in it once Dev 2's replies land.
 - **Browse filters live in the URL** (`/search?cuisine=italian&openNow=true`), read and written by `lib/search-filters.ts` with the contract's schema.
 - Data fetching = SWR hooks under `hooks/`, one per resource. Type with `@repo/contracts` types.
 - API calls go through `lib/api.ts`. Errors become `ApiError` instances — catch in submit handlers and toast.

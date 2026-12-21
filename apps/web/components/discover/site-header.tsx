@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSWRConfig } from 'swr';
-import { ChevronDown, LogOut, Settings, UtensilsCrossed } from 'lucide-react';
+import { ChevronDown, LogOut, Settings } from 'lucide-react';
 import type { LogoutResponse } from '@repo/contracts';
 import { useUser } from '@/hooks/use-auth';
 import { apiPost } from '@/lib/api';
@@ -15,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { LogoIcon } from './icons';
 
 export const SITE_NAME = 'Tawla';
 
@@ -46,7 +47,7 @@ export function SiteHeader() {
           className="inline-flex items-center gap-2.5 font-display text-[26px] font-extrabold tracking-[-0.04em]"
         >
           <span className="inline-flex size-[30px] items-center justify-center rounded-full bg-terracotta text-white">
-            <UtensilsCrossed className="size-4" aria-hidden />
+            <LogoIcon size={16} />
           </span>
           {SITE_NAME}
         </Link>
