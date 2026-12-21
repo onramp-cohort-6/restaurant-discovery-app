@@ -15,6 +15,9 @@ export const restaurantLocationSchema = z.object({
   // Minutes after midnight (0-1439, Asia/Beirut) when the branch closes, or
   // null when it is closed now
   openUntil: z.number().int().min(0).max(1439).nullable(),
+  // False when we have no opening hours (imported listings): openUntil is
+  // then null, but "closed now" would be wrong
+  hasHours: z.boolean(),
 });
 export type RestaurantLocation = z.infer<typeof restaurantLocationSchema>;
 

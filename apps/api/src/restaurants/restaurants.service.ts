@@ -62,6 +62,7 @@ export class RestaurantsService {
           ...branch,
           tags: tags.map(({ tag }) => tag),
           openUntil: openUntil(openingHours, clock),
+          hasHours: openingHours.length > 0,
         }),
       ),
     };

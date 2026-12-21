@@ -60,10 +60,26 @@ describe('RestaurantsService', () => {
         address: 'Gouraud Street',
         tags: [{ slug: 'quiet', name: 'Quiet' }],
         openUntil: 930,
+        hasHours: true,
       }),
-      expect.objectContaining({ id: 'b2', openUntil: null }),
+      expect.objectContaining({ id: 'b2', openUntil: null, hasHours: true }),
     ]);
     expect(result.branches[0]).not.toHaveProperty('openingHours');
+  });
+
+  // An imported listing has no hours: not "closed now", just unknown
+  it('says when a branch has no opening hours', async () => {
+    prisma.restaurant.findUnique.mockResolvedValue({
+      ...restaurant,
+      branches: [{ ...location('b1', 0), openingHours: [] }],
+    });
+
+    const result = await service.findOne('r1', sundayLunch);
+
+    expect(result.branches[0]).toMatchObject({
+      openUntil: null,
+      hasHours: false,
+    });
   });
 
   it('loads only branches that are not archived', async () => {
