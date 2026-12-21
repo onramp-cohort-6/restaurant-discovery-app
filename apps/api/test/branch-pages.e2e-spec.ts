@@ -92,6 +92,12 @@ describe('Branch and restaurant pages (e2e)', () => {
         .expect(404);
     });
 
+    // Postgres text can't hold a null byte: the global NoNullBytePipe
+    // answers 400 before the lookup can fail with a 500
+    it('answers 400 for a null byte in the ID', () => {
+      return request(app.getHttpServer()).get('/branches/%00').expect(400);
+    });
+
     // openUntil() in TypeScript and the SQL in branch-search.query.ts must
     // agree, including past midnight and between lunch and dinner
     it.each([SUN_0100, MON_1300, MON_1600, THU_2315])(
@@ -212,6 +218,12 @@ describe('Branch and restaurant pages (e2e)', () => {
         .get(`/branches/${id}/reviews?sort=best`)
         .expect(400);
     });
+
+    it('answers 400 for a null byte in the branch ID', () => {
+      return request(app.getHttpServer())
+        .get('/branches/%00/reviews')
+        .expect(400);
+    });
   });
 
   describe('GET /restaurants/:id', () => {
@@ -252,6 +264,10 @@ describe('Branch and restaurant pages (e2e)', () => {
       return request(app.getHttpServer())
         .get('/restaurants/00000000-0000-4000-8000-000000000000')
         .expect(404);
+    });
+
+    it('answers 400 for a null byte in the ID', () => {
+      return request(app.getHttpServer()).get('/restaurants/%00').expect(400);
     });
   });
 });

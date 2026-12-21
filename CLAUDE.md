@@ -148,6 +148,7 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 
 - One folder per feature: `src/<feature>/<feature>.{controller,service,module}.ts`. Register the module in `app.module.ts`.
 - Validate every request body / query with `ZodValidationPipe` from `src/common/pipes/`. Schemas come from `@repo/contracts`. Pass it to the parameter (`@Body(new ZodValidationPipe(schema))`), not `@UsePipes`, which would also run it on `@CurrentUser()` and route params.
+- **Null bytes:** Postgres text can't hold one, so a query with one fails with a 500. The global `NoNullBytePipe` (`src/common/pipes/`) answers 400 for any route param with one; a free-text query or body field refuses it in its Zod contract (see `branch-search.request.ts`).
 - Database access only through `PrismaService` (extends `PrismaClient`, in `src/database/`). Never `new PrismaClient()` outside `packages/database`.
 - Routes are protected by default (global `AuthGuard`, which also turns away a suspended account and ends the session it used). Use `@Public()` for what visitors can reach (browse, branch and restaurant pages, keyword search), `@Roles(...)` to restrict by platform role, `@TenantRoles(...)` by role in the restaurant, `@CurrentUser()` and `@CurrentMembership()` to get the calling user and their membership.
 - Cookie-based sessions (`restaurant_discovery_app_session`, `HttpOnly`, 7-day TTL). Magic-link auth only — no passwords. Suspending an account must also call `SessionService.deleteAllUserSessions()`.

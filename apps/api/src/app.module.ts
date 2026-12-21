@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { ConfigModule } from '@nestjs/config';
+import { APP_PIPE } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
@@ -15,6 +16,7 @@ import { BranchesModule } from './branches/branches.module';
 import { RestaurantsModule } from './restaurants/restaurants.module';
 import { RateLimitModule } from './rate-limit';
 import { validateEnv } from './config/env';
+import { NoNullBytePipe } from './common/pipes';
 
 @Module({
   imports: [
@@ -39,6 +41,10 @@ import { validateEnv } from './config/env';
     ClaimsModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    // Every route param: a null byte answers 400, not a database error
+    { provide: APP_PIPE, useClass: NoNullBytePipe },
+  ],
 })
 export class AppModule {}
