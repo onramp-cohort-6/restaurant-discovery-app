@@ -13,7 +13,13 @@ export const RATE_LIMIT_REDIS_OPTIONS = {
   maxRetriesPerRequest: 1,
   // Also bounds quit() on shutdown, which then falls back to disconnect()
   commandTimeout: 500,
+  // After a reconnect, drop commands that never got a reply instead of
+  // sending them again: a resent INCR would count a request twice
+  autoResendUnfulfilledCommands: false,
 } as const;
+
+/** What ioredis rejects a command with when `commandTimeout` runs out */
+export const COMMAND_TIMED_OUT = 'Command timed out';
 
 export function createRateLimitRedis(url: string): Redis {
   const logger = new Logger('RateLimitRedis');

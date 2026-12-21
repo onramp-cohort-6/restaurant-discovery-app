@@ -18,7 +18,7 @@ describe('RateLimitGuard', () => {
     ttl: jest.Mock;
     exec: jest.Mock;
   };
-  let redis: { multi: jest.Mock; status: string };
+  let redis: { multi: jest.Mock; status: string; disconnect: jest.Mock };
   let setHeader: jest.Mock;
   let warn: jest.SpyInstance;
   let guard: RateLimitGuard;
@@ -57,7 +57,11 @@ describe('RateLimitGuard', () => {
       ttl: jest.fn().mockReturnThis(),
       exec: jest.fn(),
     };
-    redis = { multi: jest.fn(() => transaction), status: 'ready' };
+    redis = {
+      multi: jest.fn(() => transaction),
+      status: 'ready',
+      disconnect: jest.fn(),
+    };
     setHeader = jest.fn();
     guard = new RateLimitGuard(
       reflector as unknown as Reflector,
@@ -182,24 +186,46 @@ describe('RateLimitGuard', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('logs a repeated failure at most once a minute, and a new one at once', async () => {
+  it('logs each message at most once a minute, even when errors alternate', async () => {
     usePolicy('browse');
     const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
-    transaction.exec.mockRejectedValue(new Error('Command timed out'));
+    const failWith = async (message: string) => {
+      transaction.exec.mockRejectedValueOnce(new Error(message));
+      await guard.canActivate(contextFor());
+    };
 
-    await guard.canActivate(contextFor());
-    await guard.canActivate(contextFor());
-    expect(warn).toHaveBeenCalledTimes(1);
-
-    transaction.exec.mockRejectedValueOnce(new Error('OOM'));
-    await guard.canActivate(contextFor());
-    expect(warn).toHaveBeenLastCalledWith('Rate limit not checked: OOM');
+    await failWith('OOM');
+    await failWith('READONLY');
+    await failWith('OOM');
+    await failWith('READONLY');
+    expect(warn.mock.calls).toEqual([
+      ['Rate limit not checked: OOM'],
+      ['Rate limit not checked: READONLY'],
+    ]);
 
     now.mockReturnValue(1_000_000 + 61_000);
-    await guard.canActivate(contextFor());
-    await guard.canActivate(contextFor());
+    await failWith('OOM');
     expect(warn).toHaveBeenCalledTimes(3);
     now.mockRestore();
+  });
+
+  it('resets the connection after a timeout, logging it first', async () => {
+    usePolicy('browse');
+    transaction.exec.mockRejectedValueOnce(new Error('Command timed out'));
+
+    await expect(guard.canActivate(contextFor())).resolves.toBe(true);
+    expect(warn).toHaveBeenCalledWith(
+      'Rate limit not checked: Command timed out',
+    );
+    expect(redis.disconnect).toHaveBeenCalledWith(true);
+  });
+
+  it('does not reset the connection for other errors', async () => {
+    usePolicy('browse');
+    transaction.exec.mockRejectedValueOnce(new Error('OOM'));
+
+    await guard.canActivate(contextFor());
+    expect(redis.disconnect).not.toHaveBeenCalled();
   });
 
   it('describes a long wait in minutes', async () => {

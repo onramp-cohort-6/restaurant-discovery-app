@@ -20,6 +20,7 @@ import {
   type RateLimitRule,
 } from './rate-limit.constants';
 import { RATE_LIMIT_KEY } from './rate-limit.decorator';
+import { COMMAND_TIMED_OUT } from './rate-limit.redis';
 
 const WARNING_INTERVAL_MS = 60_000;
 
@@ -39,7 +40,8 @@ const describeWait = (seconds: number) =>
 @Injectable()
 export class RateLimitGuard implements CanActivate {
   private readonly logger = new Logger(RateLimitGuard.name);
-  private lastWarning?: { message: string; at: number };
+  /** When each message was last logged; entries go after a minute */
+  private readonly lastLogged = new Map<string, number>();
 
   constructor(
     private readonly reflector: Reflector,
@@ -102,8 +104,22 @@ export class RateLimitGuard implements CanActivate {
     } catch (error) {
       // Fail open: a Redis outage shouldn't take sign-in or browsing down
       this.warn(error);
+      this.resetIfStalled(error);
       return 0;
     }
+  }
+
+  /**
+   * A timed-out command stays in ioredis's queue until Redis replies, so a
+   * Redis that stays connected but silent would collect one per request.
+   * Reconnecting drops them (nothing is resent), and until the connection is
+   * ready again the guard doesn't call Redis at all. Only a timeout does this,
+   * so a healthy connection is never reset.
+   */
+  private resetIfStalled(error: unknown) {
+    const timedOut =
+      error instanceof Error && error.message === COMMAND_TIMED_OUT;
+    if (timedOut && this.redis.status === 'ready') this.redis.disconnect(true);
   }
 
   /**
@@ -115,13 +131,11 @@ export class RateLimitGuard implements CanActivate {
     if (this.redis.status !== 'ready') return;
     const message = error instanceof Error ? error.message : String(error);
     const now = Date.now();
-    if (
-      this.lastWarning?.message === message &&
-      now - this.lastWarning.at < WARNING_INTERVAL_MS
-    ) {
-      return;
+    for (const [logged, at] of this.lastLogged) {
+      if (now - at >= WARNING_INTERVAL_MS) this.lastLogged.delete(logged);
     }
-    this.lastWarning = { message, at: now };
+    if (this.lastLogged.has(message)) return;
+    this.lastLogged.set(message, now);
     this.logger.warn(`Rate limit not checked: ${message}`);
   }
 }

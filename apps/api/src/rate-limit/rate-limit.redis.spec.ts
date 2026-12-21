@@ -73,8 +73,16 @@ describe('createRateLimitRedis', () => {
  * A server that answers ioredis's handshake and then never replies:
  * Redis still connected, but hung
  */
-async function startHungRedis(): Promise<{ url: string; close: () => void }> {
+interface HungRedis {
+  url: string;
+  /** Every command name received, across reconnects */
+  commands: string[];
+  close: () => void;
+}
+
+async function startHungRedis(): Promise<HungRedis> {
   const sockets: Socket[] = [];
+  const commands: string[] = [];
   const server: Server = createServer((socket) => {
     sockets.push(socket);
     socket.on('data', (chunk) => {
@@ -83,7 +91,8 @@ async function startHungRedis(): Promise<{ url: string; close: () => void }> {
       for (const [, command] of chunk
         .toString()
         .matchAll(/\*\d+\r\n\$\d+\r\n([a-z]+)\r\n/gi)) {
-        const name = command?.toLowerCase();
+        const name = command?.toLowerCase() ?? '';
+        commands.push(name);
         if (name === 'client') socket.write('+OK\r\n');
         if (name === 'info') {
           const info = '# Server\r\nloading:0\r\n';
@@ -96,6 +105,7 @@ async function startHungRedis(): Promise<{ url: string; close: () => void }> {
   const { port } = server.address() as { port: number };
   return {
     url: `redis://127.0.0.1:${port}`,
+    commands,
     close: () => {
       sockets.forEach((socket) => socket.destroy());
       server.close();
@@ -104,7 +114,7 @@ async function startHungRedis(): Promise<{ url: string; close: () => void }> {
 }
 
 describe('createRateLimitRedis with a Redis that stops replying', () => {
-  let hung: { url: string; close: () => void };
+  let hung: HungRedis;
   let redis: Redis;
 
   beforeEach(async () => {
@@ -146,5 +156,36 @@ describe('createRateLimitRedis with a Redis that stops replying', () => {
     await redis.quit().catch(() => redis.disconnect());
     await ended;
     expect(Date.now() - started).toBeLessThan(1500);
+  });
+
+  it('resets the connection after a timeout and never resends the command', async () => {
+    const guard = new RateLimitGuard(
+      { getAllAndOverride: () => 'browse' } as unknown as Reflector,
+      { enabled: true, keyPrefix: 'rl:' },
+      redis,
+    );
+    const context = {
+      getHandler: () => undefined,
+      getClass: () => undefined,
+      switchToHttp: () => ({
+        getRequest: () => ({ ip: '203.0.113.7', body: {} }),
+        getResponse: () => ({ setHeader: jest.fn() }),
+      }),
+    } as unknown as ExecutionContext;
+
+    const closed = new Promise((resolve) => redis.once('close', resolve));
+    await guard.canActivate(context);
+    await closed;
+    expect(redis.status).not.toBe('ready');
+
+    // While reconnecting, the guard doesn't call Redis at all
+    await guard.canActivate(context);
+
+    await new Promise((resolve) => redis.once('ready', resolve));
+    expect(hung.commands.filter((name) => name === 'incr')).toHaveLength(1);
+    const { commandQueue } = redis as unknown as {
+      commandQueue: { length: number };
+    };
+    expect(commandQueue.length).toBe(0);
   });
 });
