@@ -9,5 +9,6 @@ declare namespace NodeJS {
     S3_ACCESS_KEY_ID: string;
     S3_SECRET_ACCESS_KEY: string;
     S3_BUCKET: string;
+    OPENAI_API_KEY?: string;
   }
 }

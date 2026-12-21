@@ -6,3 +6,5 @@ export * from './catalogue';
 export * from './branches';
 export * from './restaurants';
 export * from './reviews';
+export * from './claims';
+export * from './embeddings';
