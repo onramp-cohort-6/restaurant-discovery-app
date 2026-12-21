@@ -53,6 +53,12 @@ export class AuthGuard implements CanActivate {
 
     const user = await this.sessionService.validateSession(sessionId);
 
+    if (user?.suspendedAt) {
+      // End the session as well: otherwise a saved copy of the cookie would work
+      // again if the account is unsuspended before the session expires
+      await this.sessionService.deleteSession(sessionId);
+    }
+
     if (!user || user.suspendedAt) {
       // Drop the cookie. The web proxy treats any cookie as "signed in",
       // so leaving it would loop the browser between /login and /dashboard.

@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   INestApplication,
+  Injectable,
   NotFoundException,
   Param,
 } from '@nestjs/common';
@@ -15,29 +16,26 @@ import { CurrentMembership, TenantRoles } from './../src/auth/decorators';
 import type { TenantMembership } from './../src/auth/membership.service';
 import { SESSION_COOKIE_NAME } from './../src/auth/session.constants';
 import { SessionService } from './../src/auth/session.service';
-import { PrismaService } from './../src/database/prisma.service';
+import {
+  PrismaService,
+  type TenantPrismaClient,
+} from './../src/database/prisma.service';
 import { TenantScopeError } from './../src/database/tenant-scope';
 
-// Test-only routes that read through the tenant client, as owner-portal handlers will
-@Controller('tenant-probe')
-class TenantProbeController {
+// Test-only routes that read through the tenant client, as the owner portal will:
+// the controller passes the caller's membership on, the service scopes with it
+@Injectable()
+class TenantProbeService {
   constructor(private readonly prisma: PrismaService) {}
 
-  @TenantRoles('OWNER', 'MANAGER')
-  @Get('branches')
-  async branches(@CurrentMembership() membership: TenantMembership) {
+  async branchIds(membership: TenantMembership) {
     const branches = await this.prisma
       .forTenant(membership)
       .branch.findMany({ select: { id: true } });
     return branches.map((branch) => branch.id).sort();
   }
 
-  @TenantRoles('OWNER', 'MANAGER')
-  @Get('branches/:id')
-  async branch(
-    @CurrentMembership() membership: TenantMembership,
-    @Param('id') id: string,
-  ) {
+  async branch(membership: TenantMembership, id: string) {
     const branch = await this.prisma
       .forTenant(membership)
       .branch.findUnique({ where: { id }, select: { id: true } });
@@ -45,6 +43,26 @@ class TenantProbeController {
       throw new NotFoundException('Branch not found');
     }
     return branch;
+  }
+}
+
+@Controller('tenant-probe')
+class TenantProbeController {
+  constructor(private readonly probe: TenantProbeService) {}
+
+  @TenantRoles('OWNER', 'MANAGER')
+  @Get('branches')
+  branches(@CurrentMembership() membership: TenantMembership) {
+    return this.probe.branchIds(membership);
+  }
+
+  @TenantRoles('OWNER', 'MANAGER')
+  @Get('branches/:id')
+  branch(
+    @CurrentMembership() membership: TenantMembership,
+    @Param('id') id: string,
+  ) {
+    return this.probe.branch(membership, id);
   }
 
   @TenantRoles('OWNER')
@@ -61,6 +79,22 @@ class TenantProbeController {
 
 /** Thrown at the end of a transaction so it rolls back and the seed stays as it is. */
 class Rollback extends Error {}
+
+type TenantTransaction = Parameters<
+  Parameters<TenantPrismaClient['$transaction']>[0]
+>[0];
+
+/** Tries a write and rolls it back: returns Rollback if it went through, else its error. */
+const attempt = (
+  db: TenantPrismaClient,
+  write: (tx: TenantTransaction) => Promise<unknown>,
+) =>
+  db
+    .$transaction(async (tx) => {
+      await write(tx);
+      throw new Rollback();
+    })
+    .catch((e: unknown) => e);
 
 // Needs Postgres and Redis with the seed loaded: run `npm run setup` first
 describe('Tenant isolation (e2e)', () => {
@@ -114,6 +148,7 @@ describe('Tenant isolation (e2e)', () => {
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
       controllers: [TenantProbeController],
+      providers: [TenantProbeService],
     }).compile();
 
     app = moduleFixture.createNestApplication();
@@ -190,15 +225,22 @@ describe('Tenant isolation (e2e)', () => {
       return get('/tenant-probe/membership', diner).expect(403);
     });
 
-    it('refuses a suspended account and clears its cookie', async () => {
+    it('refuses a suspended account and ends its session', async () => {
       const response = await get('/auth/me', suspended).expect(401);
 
       expect(response.body).toMatchObject({
         message: 'This account is suspended',
       });
       expect(response.headers['set-cookie']?.[0]).toMatch(
-        /^bootcamp_starter_session=;/,
+        new RegExp(`^${SESSION_COOKIE_NAME}=;`),
       );
+
+      // A saved copy of the cookie doesn't come back to life with the account
+      await prisma.user.update({
+        where: { id: suspendedUserId },
+        data: { suspendedAt: null },
+      });
+      await get('/auth/me', suspended).expect(401);
     });
   });
 
@@ -252,7 +294,9 @@ describe('Tenant isolation (e2e)', () => {
             }),
           ).toEqual({ count: 0 });
           expect(
-            await tx.review.deleteMany({ where: { branchId: gemmayzeh.id } }),
+            await tx.openingHours.deleteMany({
+              where: { branchId: gemmayzeh.id },
+            }),
           ).toEqual({ count: 0 });
           expect(
             await tx.membership.deleteMany({
@@ -297,7 +341,7 @@ describe('Tenant isolation (e2e)', () => {
       expect(await addHours(cedar.id)).toMatchObject({ code: 'P2003' });
     });
 
-    it('refuses raw SQL, nested writes and tables without restaurantId', async () => {
+    it("refuses raw SQL, nested writes and tables that aren't the restaurant's data", async () => {
       const db = prisma.forTenant({ restaurantId: cedar.id });
       const soleReview = await prisma.review.findFirstOrThrow({
         where: { restaurantId: sole.id },
@@ -307,6 +351,9 @@ describe('Tenant isolation (e2e)', () => {
         TenantScopeError,
       );
       await expect(db.user.findMany()).rejects.toBeInstanceOf(TenantScopeError);
+      await expect(db.claim.findMany()).rejects.toBeInstanceOf(
+        TenantScopeError,
+      );
       // This shape would move a reply into Trattoria Sole
       await expect(
         db.reviewReply.update({
@@ -320,6 +367,37 @@ describe('Tenant isolation (e2e)', () => {
           },
         }),
       ).rejects.toBeInstanceOf(TenantScopeError);
+    });
+
+    it('refuses writes the staff may not make', async () => {
+      const owner = prisma.forTenant({ restaurantId: cedar.id });
+      const manager = prisma.forTenant({
+        restaurantId: cedar.id,
+        branchId: hamra.id,
+      });
+
+      for (const db of [owner, manager]) {
+        // Branches are archived, and reviews belong to their authors
+        expect(
+          await attempt(db, (tx) =>
+            tx.branch.delete({ where: { id: hamra.id } }),
+          ),
+        ).toBeInstanceOf(TenantScopeError);
+        expect(
+          await attempt(db, (tx) =>
+            tx.review.updateMany({ data: { hiddenAt: new Date() } }),
+          ),
+        ).toBeInstanceOf(TenantScopeError);
+      }
+
+      // Only the owner manages the staff
+      const touchStaff = (tx: TenantTransaction) =>
+        tx.membership.updateMany({ data: { updatedAt: new Date() } });
+      expect(await attempt(manager, touchStaff)).toBeInstanceOf(
+        TenantScopeError,
+      );
+      expect(await attempt(owner, touchStaff)).toBeInstanceOf(Rollback);
+      expect(await manager.membership.count()).toBe(1);
     });
 
     it("keeps a manager's client to their branch", async () => {
@@ -343,34 +421,64 @@ describe('Tenant isolation (e2e)', () => {
       ).rejects.toBeInstanceOf(TenantScopeError);
     });
 
-    it("lets a manager reply to their own branch's reviews only", async () => {
-      const db = prisma.forTenant({
-        restaurantId: cedar.id,
-        branchId: hamra.id,
-      });
-      const unanswered = (branchId: string) =>
-        prisma.review.findFirstOrThrow({
-          where: { branchId, reply: { is: null } },
-        });
-      const [hamraReview, achrafiehReview] = await Promise.all([
-        unanswered(hamra.id),
-        unanswered(achrafieh.id),
-      ]);
-      const replyTo = (reviewId: string) =>
-        db
-          .$transaction(async (tx) => {
-            const reply = await tx.reviewReply.create({
-              data: { reviewId, restaurantId: cedar.id, body: 'Thank you!' },
-            });
-            expect(await tx.reviewReply.findMany()).toContainEqual(reply);
-            throw new Rollback();
-          })
-          .catch((e: unknown) => e);
+    describe('replies', () => {
+      let hamraReview: { id: string };
+      let achrafiehReview: { id: string };
 
-      expect(await replyTo(hamraReview.id)).toBeInstanceOf(Rollback);
-      expect(await replyTo(achrafiehReview.id)).toBeInstanceOf(
-        TenantScopeError,
-      );
+      const replyTo = (review: { id: string }) => ({
+        data: {
+          reviewId: review.id,
+          restaurantId: cedar.id,
+          body: 'Thank you!',
+        },
+      });
+
+      beforeAll(async () => {
+        const unanswered = (branchId: string) =>
+          prisma.review.findFirstOrThrow({
+            where: { branchId, reply: { is: null } },
+          });
+        [hamraReview, achrafiehReview] = await Promise.all([
+          unanswered(hamra.id),
+          unanswered(achrafieh.id),
+        ]);
+      });
+
+      it("lets a manager reply to their own branch's reviews only", async () => {
+        const manager = prisma.forTenant({
+          restaurantId: cedar.id,
+          branchId: hamra.id,
+        });
+
+        const toOwnBranch = await attempt(manager, async (tx) => {
+          const reply = await tx.reviewReply.create(replyTo(hamraReview));
+          expect(await tx.reviewReply.findMany()).toContainEqual(reply);
+        });
+        expect(toOwnBranch).toBeInstanceOf(Rollback);
+
+        const toOtherBranch = await attempt(manager, (tx) =>
+          tx.reviewReply.create(replyTo(achrafiehReview)),
+        );
+        expect(toOtherBranch).toBeInstanceOf(TenantScopeError);
+      });
+
+      it('never moves a reply to another review', async () => {
+        for (const branchId of [null, hamra.id]) {
+          const db = prisma.forTenant({ restaurantId: cedar.id, branchId });
+
+          const moved = await attempt(db, async (tx) => {
+            const { id } = await tx.reviewReply.create(replyTo(hamraReview));
+            await tx.reviewReply.update({
+              where: { id },
+              data: { reviewId: achrafiehReview.id },
+            });
+          });
+          expect(moved).toBeInstanceOf(TenantScopeError);
+          expect(moved).toMatchObject({
+            message: expect.stringContaining("can't be changed") as string,
+          });
+        }
+      });
     });
   });
 });

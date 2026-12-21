@@ -56,7 +56,8 @@ describe('scopeArgs', () => {
       'deleteMany',
     ])('scopes %s', (operation) => {
       expect(
-        scopeArgs('Review', operation, { where: { id: 'x' } }, owner).where,
+        scopeArgs('OpeningHours', operation, { where: { id: 'x' } }, owner)
+          .where,
       ).toEqual({ id: 'x', AND: [{ restaurantId: 'r1' }] });
     });
 
@@ -65,14 +66,14 @@ describe('scopeArgs', () => {
       (operation) => {
         expect(
           scopeArgs(
-            'Review',
+            'OpeningHours',
             operation,
-            { where: { id: 'x' }, data: { body: 'New' } },
+            { where: { id: 'x' }, data: { opensAt: 600 } },
             owner,
           ),
         ).toEqual({
           where: { id: 'x', AND: [{ restaurantId: 'r1' }] },
-          data: { body: 'New' },
+          data: { opensAt: 600 },
         });
       },
     );
@@ -175,7 +176,7 @@ describe('scopeArgs', () => {
       });
     });
 
-    it('matches the restaurant itself by id, and never creates one', () => {
+    it('matches the restaurant itself by id', () => {
       expect(
         scopeArgs(
           'Restaurant',
@@ -187,18 +188,22 @@ describe('scopeArgs', () => {
         where: { id: 'x', AND: [{ id: 'r1' }] },
         data: { description: 'New' },
       });
-      expect(() =>
-        scopeArgs('Restaurant', 'create', { data: { name: 'X' } }, owner),
-      ).toThrow(TenantScopeError);
-      expect(() =>
-        scopeArgs(
-          'Restaurant',
-          'upsert',
-          { where: { id: 'r1' }, create: {}, update: {} },
-          owner,
-        ),
-      ).toThrow(TenantScopeError);
     });
+
+    // A new id would cascade into every restaurantId
+    it.each([{ id: 'r2' }, { id: { set: 'r2' } }])(
+      "refuses changing the restaurant's id: %o",
+      (data) => {
+        expect(() =>
+          scopeArgs(
+            'Restaurant',
+            'update',
+            { where: { id: 'r1' }, data },
+            owner,
+          ),
+        ).toThrow(TenantScopeError);
+      },
+    );
 
     it.each(['User', 'Area', 'Favourite', 'ReviewReport', 'ClaimDocument'])(
       'refuses %s, which has no restaurantId',
@@ -216,7 +221,7 @@ describe('scopeArgs', () => {
     });
 
     // New tables are classified by their columns, with no change to the extension
-    it('scopes every table that has a restaurantId column', () => {
+    it('scopes every table that has a restaurantId column, except Claim', () => {
       const enums = Prisma as unknown as Record<string, Record<string, string>>;
       for (const model of Object.values(Prisma.ModelName)) {
         const columns = Object.values(enums[`${model}ScalarFieldEnum`] ?? {});
@@ -224,7 +229,7 @@ describe('scopeArgs', () => {
           expect(scopeArgs(model, 'findMany', {}, owner).where).toEqual({
             AND: [{ id: 'r1' }],
           });
-        } else if (columns.includes('restaurantId')) {
+        } else if (columns.includes('restaurantId') && model !== 'Claim') {
           expect(scopeArgs(model, 'findMany', {}, owner).where).toEqual({
             AND: [{ restaurantId: 'r1' }],
           });
@@ -256,6 +261,17 @@ describe('scopeArgs', () => {
       });
     });
 
+    it("refuses changing their branch's id", () => {
+      expect(() =>
+        scopeArgs(
+          'Branch',
+          'update',
+          { where: { id: 'b1' }, data: { id: 'b2' } },
+          manager,
+        ),
+      ).toThrow(TenantScopeError);
+    });
+
     it('sets the branch on new rows and refuses another branch', () => {
       expect(
         scopeArgs('BranchPhoto', 'create', { data: { path: 'p' } }, manager)
@@ -279,27 +295,148 @@ describe('scopeArgs', () => {
       ).toThrow(TenantScopeError);
     });
 
-    it("reads the restaurant but can't change it or add a branch", () => {
+    it('reads the restaurant itself', () => {
       expect(scopeArgs('Restaurant', 'findFirst', {}, manager).where).toEqual({
         AND: [{ id: 'r1' }],
       });
-      expect(() =>
-        scopeArgs(
-          'Restaurant',
-          'update',
-          { where: { id: 'r1' }, data: { name: 'X' } },
-          manager,
-        ),
-      ).toThrow(TenantScopeError);
-      expect(() =>
-        scopeArgs('Branch', 'create', { data: { name: 'X' } }, manager),
-      ).toThrow(TenantScopeError);
     });
 
-    it('refuses a table that is not stored per branch', () => {
-      expect(() => scopeArgs('Claim', 'findMany', {}, manager)).toThrow(
-        /isn't stored per branch/,
+    it("reads their branch's memberships", () => {
+      expect(scopeArgs('Membership', 'findMany', {}, manager).where).toEqual({
+        AND: [{ restaurantId: 'r1', branchId: 'b1' }],
+      });
+    });
+
+    // Covers new tables too: one without a branchId column is refused until
+    // someone decides how to narrow it
+    it('reaches nothing but the restaurant without narrowing to the branch', () => {
+      const whereFor = (model: string) => {
+        try {
+          return JSON.stringify(scopeArgs(model, 'findMany', {}, manager));
+        } catch {
+          return 'refused';
+        }
+      };
+      expect(
+        Object.values(Prisma.ModelName).filter((model) => {
+          const where = whereFor(model);
+          return where !== 'refused' && !where.includes('"b1"');
+        }),
+      ).toEqual(['Restaurant']);
+    });
+  });
+
+  // A claim names a restaurant, but claimants send it and admins decide it
+  it.each([
+    ['findMany', {}],
+    ['updateMany', { data: { status: 'APPROVED' } }],
+    ['deleteMany', {}],
+  ])('refuses Claim.%s to owners and managers', (operation, args) => {
+    for (const scope of [owner, manager]) {
+      expect(() => scopeArgs('Claim', operation, args, scope)).toThrow(
+        /isn't the restaurant's own data/,
       );
+    }
+  });
+
+  describe('what each role may write', () => {
+    const writes = {
+      create: ['create', 'createMany', 'createManyAndReturn'],
+      update: ['update', 'updateMany', 'updateManyAndReturn'],
+      delete: ['delete', 'deleteMany'],
+    };
+    const attempt = (model: string, operation: string, scope: TenantScope) => {
+      const args = operation.startsWith('delete')
+        ? { where: { id: 'x' } }
+        : { data: {} };
+      return () => scopeArgs(model, operation, args, scope);
+    };
+
+    it.each([
+      // table, write, owner, manager
+      ['Restaurant', 'create', false, false],
+      ['Restaurant', 'update', true, false],
+      ['Restaurant', 'delete', false, false],
+      ['Branch', 'create', true, false],
+      ['Branch', 'update', true, true],
+      ['Branch', 'delete', false, false], // archived instead
+      ['Membership', 'create', true, false],
+      ['Membership', 'update', true, false],
+      ['Membership', 'delete', true, false],
+      ['Review', 'create', false, false],
+      ['Review', 'update', false, false],
+      ['Review', 'delete', false, false],
+      ['ReviewReply', 'create', true, true],
+      ['ReviewReply', 'update', true, true],
+      ['ReviewReply', 'delete', true, true],
+      ['OpeningHours', 'create', true, true],
+      ['OpeningHours', 'update', true, true],
+      ['OpeningHours', 'delete', true, true],
+    ] as const)(
+      '%s %s: owner %s, manager %s',
+      (model, write, ownerMay, managerMay) => {
+        for (const operation of writes[write]) {
+          for (const [scope, allowed] of [
+            [owner, ownerMay],
+            [manager, managerMay],
+          ] as const) {
+            const run = attempt(model, operation, scope);
+            if (allowed) expect(run).not.toThrow();
+            else expect(run).toThrow(/isn't allowed on/);
+          }
+        }
+      },
+    );
+
+    it.each([
+      ['Restaurant', owner],
+      ['Review', owner],
+      ['Membership', manager],
+      ['Branch', manager],
+    ])('refuses an upsert on %s without both rights', (model, scope) => {
+      expect(() =>
+        scopeArgs(
+          model,
+          'upsert',
+          { where: { id: 'x' }, create: {}, update: {} },
+          scope,
+        ),
+      ).toThrow(/isn't allowed on/);
+    });
+  });
+
+  // It would leave its review unanswered, and could end up in another branch
+  describe.each([
+    ["an owner's client", owner],
+    ["a manager's client", manager],
+  ])('a reply on %s', (_label, scope) => {
+    it.each([
+      ['update', { where: { id: 'x' }, data: { reviewId: 'rev2' } }],
+      ['updateMany', { data: { reviewId: { set: 'rev2' } } }],
+      ['updateManyAndReturn', { data: { reviewId: 'rev2' } }],
+      [
+        'upsert',
+        {
+          where: { id: 'x' },
+          create: { reviewId: 'rev1', body: 'Thanks' },
+          update: { reviewId: 'rev2' },
+        },
+      ],
+    ])("can't move to another review in %s", (operation, args) => {
+      expect(() => scopeArgs('ReviewReply', operation, args, scope)).toThrow(
+        /reviewId can't be changed/,
+      );
+    });
+
+    it('can still be edited', () => {
+      expect(
+        scopeArgs(
+          'ReviewReply',
+          'update',
+          { where: { id: 'x' }, data: { body: 'Thanks again' } },
+          scope,
+        ).data,
+      ).toEqual({ body: 'Thanks again' });
     });
   });
 

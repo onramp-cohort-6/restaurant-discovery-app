@@ -31,15 +31,33 @@ interface ResolvedScope {
   branchId: string | null;
 }
 
-interface Rule {
+/** What a client may do to a table besides reading it. */
+interface Access {
+  canCreate: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+}
+
+interface Rule extends Access {
   columns: ReadonlySet<string>;
   /** Added to every where clause, next to the caller's own conditions. */
   where: Row;
   /** Columns a new row gets and an update may not change. */
   fixed: Record<string, string>;
-  canCreate: boolean;
-  canWrite: boolean;
+  /** Columns an update may not set at all. */
+  locked: readonly string[];
 }
+
+const READ_ONLY: Access = {
+  canCreate: false,
+  canUpdate: false,
+  canDelete: false,
+};
+const READ_WRITE: Access = {
+  canCreate: true,
+  canUpdate: true,
+  canDelete: true,
+};
 
 // Each model's columns, read from the generated client, so a new table with a
 // restaurantId column is scoped without a change here.
@@ -73,13 +91,15 @@ const CREATES = new Set(['create', 'createMany', 'createManyAndReturn']);
  * Rewrites one query's arguments so it only reaches the scope's rows:
  *
  * - Tables with a `restaurantId` column get `restaurantId` added to every where clause,
- *   set on every new row, and an update can't change it. `Restaurant` is matched by `id`.
+ *   set on every new row, and an update can't change it. `Restaurant` is matched by `id`,
+ *   which can't change either.
  * - A manager's scope also narrows to their branch: `branchId`, or `id` on `Branch`, or the
- *   review's branch on `ReviewReply`. A manager can read the restaurant but not change it,
- *   and can't create a branch.
- * - Refused: tables without `restaurantId` (users, areas, favourites, reports...), relations
- *   in `data` (a `connect` can attach or move another restaurant's row; set foreign keys as
- *   columns instead), and any operation not listed above.
+ *   review's branch on `ReviewReply`, and an update can't change those.
+ * - Refused: tables that aren't the restaurant's data (those without `restaurantId`, such as
+ *   users, areas and favourites, and `Claim`), writes the role may not make (see `accessTo`),
+ *   moving a reply to another review, relations in `data` (a `connect` can attach or move
+ *   another restaurant's row; set foreign keys as columns instead), and any operation not
+ *   listed above.
  *
  * Not checked: `include` and `select` read related rows unscoped, so don't reach another
  * restaurant through a shared table. Row-level security (Dev 3, M3) backs up the private
@@ -106,12 +126,13 @@ export function scopeArgs(
 
   if (READS.has(operation)) {
     scoped.where = withScope(scoped.where, rule.where);
-  } else if (UPDATES.has(operation) || DELETES.has(operation)) {
-    if (!rule.canWrite) throw refuse();
+  } else if (UPDATES.has(operation)) {
+    if (!rule.canUpdate) throw refuse();
     scoped.where = withScope(scoped.where, rule.where);
-    if (UPDATES.has(operation)) {
-      scoped.data = checkedChanges(model, scoped.data, rule);
-    }
+    scoped.data = checkedChanges(model, scoped.data, rule);
+  } else if (DELETES.has(operation)) {
+    if (!rule.canDelete) throw refuse();
+    scoped.where = withScope(scoped.where, rule.where);
   } else if (CREATES.has(operation)) {
     if (!rule.canCreate) throw refuse();
     const data: unknown = scoped.data;
@@ -119,7 +140,7 @@ export function scopeArgs(
       ? data.map((row: unknown) => newRow(model, row, rule))
       : newRow(model, data, rule);
   } else if (operation === 'upsert') {
-    if (!rule.canCreate || !rule.canWrite) throw refuse();
+    if (!rule.canCreate || !rule.canUpdate) throw refuse();
     scoped.where = withScope(scoped.where, rule.where);
     scoped.create = newRow(model, scoped.create, rule);
     scoped.update = checkedChanges(model, scoped.update, rule);
@@ -153,7 +174,9 @@ export async function runScoped(
   const { restaurantId, branchId } = resolveScope(scope);
   const creates = CREATES.has(operation) || operation === 'upsert';
   if (model === 'ReviewReply' && branchId !== null && creates) {
-    // A reply has no branchId column, so check its review's branch here.
+    // A reply has no branchId column, so check its review's branch here. The lookup
+    // runs outside the caller's transaction (an extension can't reach it), which is
+    // safe: no tenant client can create a review or move one to another branch.
     const reviewIds = [...new Set(replyReviewIds(operation, scoped))];
     const found = await countReviews({
       id: { in: reviewIds },
@@ -201,68 +224,86 @@ function resolveScope(scope: TenantScope): ResolvedScope {
   return { restaurantId, branchId };
 }
 
-function ruleFor(
-  model: string,
-  { restaurantId, branchId }: ResolvedScope,
-): Rule {
+function ruleFor(model: string, scope: ResolvedScope): Rule {
   const columns = COLUMNS.get(model);
   if (!columns) {
     throw new TenantScopeError(`Unknown model ${model}`);
   }
+  return {
+    columns,
+    ...reachOf(model, columns, scope),
+    ...accessTo(model, scope.branchId !== null),
+    // A reply answers one review for good
+    locked: model === 'ReviewReply' ? ['reviewId'] : [],
+  };
+}
+
+/** The rows a client reaches, and the columns that keep them within its reach. */
+function reachOf(
+  model: string,
+  columns: ReadonlySet<string>,
+  { restaurantId, branchId }: ResolvedScope,
+): Pick<Rule, 'where' | 'fixed'> {
   if (model === 'Restaurant') {
-    // The tenant itself: a manager may read it but not change it, and nobody creates one here.
-    return {
-      columns,
-      where: { id: restaurantId },
-      fixed: {},
-      canCreate: false,
-      canWrite: branchId === null,
-    };
+    // The tenant itself. A new id would cascade into every restaurantId, so it's fixed too
+    return { where: { id: restaurantId }, fixed: { id: restaurantId } };
   }
   if (!columns.has('restaurantId')) {
     throw new TenantScopeError(
       `${model} has no restaurantId, so a tenant client can't scope it: use PrismaService`,
     );
   }
+  if (model === 'Claim') {
+    // It names a restaurant but isn't its data: claimants send claims and admins decide them
+    throw new TenantScopeError(
+      "Claim isn't the restaurant's own data, so a tenant client can't use it: use PrismaService",
+    );
+  }
   if (branchId === null) {
-    return {
-      columns,
-      where: { restaurantId },
-      fixed: { restaurantId },
-      canCreate: true,
-      canWrite: true,
-    };
+    return { where: { restaurantId }, fixed: { restaurantId } };
   }
   if (model === 'Branch') {
     return {
-      columns,
       where: { restaurantId, id: branchId },
-      fixed: { restaurantId },
-      canCreate: false,
-      canWrite: true,
+      fixed: { restaurantId, id: branchId },
     };
   }
   if (columns.has('branchId')) {
     return {
-      columns,
       where: { restaurantId, branchId },
       fixed: { restaurantId, branchId },
-      canCreate: true,
-      canWrite: true,
     };
   }
   if (model === 'ReviewReply') {
+    // A reply's branch is its review's. New replies are checked in runScoped.
     return {
-      columns,
       where: { restaurantId, review: { branchId } },
       fixed: { restaurantId },
-      canCreate: true,
-      canWrite: true,
     };
   }
   throw new TenantScopeError(
     `${model} isn't stored per branch, so a manager's client can't scope it`,
   );
+}
+
+/** What the restaurant's staff may do to a table. Tenant jobs get the same rules. */
+function accessTo(model: string, isManager: boolean): Access {
+  switch (model) {
+    case 'Restaurant':
+      // Imports and the seed create it; only its owner changes it
+      return { canCreate: false, canUpdate: !isManager, canDelete: false };
+    case 'Branch':
+      // Archived, never deleted: a delete would take its reviews with it
+      return { canCreate: !isManager, canUpdate: true, canDelete: false };
+    case 'Review':
+      // Staff can only reply and report: authors edit and delete, admins hide
+      return READ_ONLY;
+    case 'Membership':
+      // Managing the staff is the owner's job
+      return isManager ? READ_ONLY : READ_WRITE;
+    default:
+      return READ_WRITE;
+  }
 }
 
 function isRow(value: unknown): value is Row {
@@ -321,6 +362,13 @@ function checkedChanges(model: string, data: unknown, rule: Rule): Row {
     const change = data[column];
     const next = isRow(change) && 'set' in change ? change.set : change;
     if (next !== undefined && next !== value) {
+      throw new TenantScopeError(
+        `${model}.${column} can't be changed by a tenant client`,
+      );
+    }
+  }
+  for (const column of rule.locked) {
+    if (data[column] !== undefined) {
       throw new TenantScopeError(
         `${model}.${column} can't be changed by a tenant client`,
       );

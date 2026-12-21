@@ -7,11 +7,12 @@ import type { MembershipService } from '../membership.service';
 
 describe('AuthGuard', () => {
   const validateSession = jest.fn();
+  const deleteSession = jest.fn();
   const findForUser = jest.fn();
   const clearCookie = jest.fn();
   const guard = new AuthGuard(
     new Reflector(),
-    { validateSession } as unknown as SessionService,
+    { validateSession, deleteSession } as unknown as SessionService,
     { findForUser } as unknown as MembershipService,
   );
 
@@ -59,7 +60,7 @@ describe('AuthGuard', () => {
     expect(clearCookie).not.toHaveBeenCalled();
   });
 
-  it('rejects a suspended user and clears the cookie', async () => {
+  it('rejects a suspended user, ends the session and clears the cookie', async () => {
     validateSession.mockResolvedValue({
       id: 'user-1',
       suspendedAt: new Date(),
@@ -70,11 +71,28 @@ describe('AuthGuard', () => {
         contextFor({ cookies: { [SESSION_COOKIE_NAME]: 'valid' } }),
       ),
     ).rejects.toThrow('This account is suspended');
+    expect(deleteSession).toHaveBeenCalledWith('valid');
     expect(clearCookie).toHaveBeenCalledWith(
       SESSION_COOKIE_NAME,
       expect.objectContaining({ path: '/' }),
     );
     expect(findForUser).not.toHaveBeenCalled();
+  });
+
+  // The next request then tries again, instead of leaving a session nobody can end
+  it("keeps a suspended user's cookie when the session can't be ended", async () => {
+    validateSession.mockResolvedValue({
+      id: 'user-1',
+      suspendedAt: new Date(),
+    });
+    deleteSession.mockRejectedValue(new Error('Redis is down'));
+
+    await expect(
+      guard.canActivate(
+        contextFor({ cookies: { [SESSION_COOKIE_NAME]: 'valid' } }),
+      ),
+    ).rejects.toThrow('Redis is down');
+    expect(clearCookie).not.toHaveBeenCalled();
   });
 
   it('attaches the user, session and membership to the request', async () => {
@@ -96,5 +114,6 @@ describe('AuthGuard', () => {
     expect(request.sessionId).toBe('valid');
     expect(findForUser).toHaveBeenCalledWith('user-1');
     expect(request.membership).toBe(membership);
+    expect(deleteSession).not.toHaveBeenCalled();
   });
 });
