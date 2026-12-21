@@ -90,7 +90,7 @@ function Restaurant({ restaurant }: { restaurant: RestaurantDetailResponse }) {
 
       <section className="flex flex-wrap gap-10">
         {restaurant.description && (
-          <p className="max-w-[68ch] flex-[2_1_480px] text-lg leading-[1.6] wrap-break-word text-[#3A2A1C]">
+          <p className="max-w-[68ch] min-w-0 flex-[2_1_480px] text-lg leading-[1.6] wrap-break-word whitespace-pre-line text-[#3A2A1C]">
             {restaurant.description}
           </p>
         )}
@@ -126,7 +126,7 @@ function LocationCard({ branch }: { branch: RestaurantLocation }) {
   const price = formatPricePerPerson(branch.avgPricePerPerson);
 
   return (
-    <article className="relative overflow-hidden rounded-[20px] border border-line bg-white">
+    <article className="relative overflow-hidden rounded-[20px] border border-line bg-white has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2">
       <Link href={`/branches/${branch.id}`} className="group flex flex-col">
         <PhotoPlaceholder className="aspect-[16/10]" />
         <div className="flex flex-col gap-2.5 px-[22px] pt-5 pb-[22px]">
@@ -148,9 +148,10 @@ function LocationCard({ branch }: { branch: RestaurantLocation }) {
               )}
             </span>
           </div>
-          {branch.address && (
-            <p className="text-[15px] text-[#3A2A1C]">{branch.address}</p>
-          )}
+          {/* Imported branches have no address: the name tells two in one area apart */}
+          <p className="text-[15px] text-[#3A2A1C]">
+            {branch.address ?? branch.name}
+          </p>
           <p className="flex flex-wrap items-center gap-y-1 text-sm text-ink-muted [&>span+span]:before:mx-[7px] [&>span+span]:before:text-[#a89887] [&>span+span]:before:content-['·']">
             {/* No status without hours: unknown isn't closed */}
             {branch.hasHours &&
