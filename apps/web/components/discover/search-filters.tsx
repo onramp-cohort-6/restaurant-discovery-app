@@ -73,7 +73,7 @@ export function SearchFilters({
   return (
     <aside
       aria-label="Filters"
-      className="flex w-full flex-col gap-[22px] rounded-[20px] border border-line bg-white p-5 md:sticky md:top-4 md:max-w-[300px] md:flex-[1_1_260px]"
+      className="flex w-full flex-col gap-[22px] rounded-[20px] border border-line bg-white p-5 md:max-w-[300px] md:flex-[1_1_260px]"
     >
       <form role="search" onSubmit={submitKeyword}>
         <label htmlFor="keyword" className="mb-2 block text-sm font-semibold">

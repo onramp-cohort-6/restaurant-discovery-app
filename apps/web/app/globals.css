@@ -6,7 +6,12 @@
 html,
 body {
   max-width: 100vw;
-  /* clip, not hidden: hidden makes a scroll container, which breaks sticky */
+}
+
+/* clip, not hidden: hidden makes a scroll container, which breaks sticky.
+   On body only: with html left alone, a dropdown's scroll lock moves to the
+   viewport and sticky cards don't jump */
+body {
   overflow-x: clip;
 }
 
