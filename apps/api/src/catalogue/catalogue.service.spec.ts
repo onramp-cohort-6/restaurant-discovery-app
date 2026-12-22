@@ -56,18 +56,4 @@ describe('CatalogueService', () => {
     ]);
     expect(options.tags).toEqual([{ slug: 'quiet', name: 'Quiet' }]);
   });
-
-  it('asks only for areas with a branch diners can see', async () => {
-    prisma.cuisine.findMany.mockResolvedValue([]);
-    prisma.area.findMany.mockResolvedValue([]);
-    prisma.tag.findMany.mockResolvedValue([]);
-
-    await service.getOptions();
-
-    expect(prisma.area.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { branches: { some: { archivedAt: null } } },
-      }),
-    );
-  });
 });

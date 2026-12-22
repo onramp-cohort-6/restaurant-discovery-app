@@ -18,8 +18,6 @@ export class CatalogueService {
         orderBy: { name: 'asc' },
       }),
       this.prisma.area.findMany({
-        // An area with no branch would only lead to an empty search
-        where: { branches: { some: { archivedAt: null } } },
         select: { slug: true, name: true, city: true },
         orderBy: [{ city: 'asc' }, { name: 'asc' }],
       }),
