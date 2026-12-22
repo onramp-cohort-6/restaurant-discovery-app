@@ -55,6 +55,7 @@ Update your row in every PR, written as it will read once the PR merges: Done if
 | Discovery          | Import job (the instructor's listings, kept out of git)                                        | Dev 1 | M1        | Planned     | —   |
 | Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Done        | #11 |
 | Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Done        | #25 |
+| Discovery          | Area filter: A to Z, only areas with branches, counts                                          | Dev 1 | M3        | Done        | #30 |
 | Discovery          | AI search: embed-branch job, quota, refinement                                                 | Dev 1 | M2        | Planned     | —   |
 | Discovery          | Sign-up, profile and settings                                                                  | Dev 1 | M2        | Planned     | —   |
 | Discovery          | Favourites and For You                                                                         | Dev 1 | M3        | Planned     | —   |
@@ -176,6 +177,7 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - API calls go through `lib/api.ts`. Errors become `ApiError` instances — catch in submit handlers and toast.
 - Forms = `react-hook-form` + `zodResolver(<schema from contracts>)`. See `app/login/page.tsx`.
 - UI primitives live in `components/ui/` and come from shadcn. **Don't hand-edit them.** Use `npx shadcn@latest add <component>` or the shadcn MCP server (configured in `.mcp.json`).
+- To pick one value on a diner page, use `PickMenu` (`components/discover/`), not shadcn's `Select`: `Select` locks the page's scroll while it's open.
 - Tailwind v4. Use the design tokens (`primary-base`, `primary-100`, `gray-*`, `error`) defined in `globals.css`.
 - Error / loading UX: `app/loading.tsx`, `app/error.tsx`, `app/not-found.tsx` provide global defaults. Add route-scoped versions under any segment when a specific area needs different treatment.
 - Don't leave `console.log` in committed code. Use `console.error` for unexpected failures you want surfaced (the `app/error.tsx` boundary already does this); for everything else, surface to the user via `toast`.
