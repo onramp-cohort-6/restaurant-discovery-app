@@ -44,6 +44,7 @@ model User {
   reports           ReviewReport[] @relation("ReportReporter")
   resolvedReports   ReviewReport[] @relation("ReportResolver")
   favourites        Favourite[]
+  importRuns        ImportRun[]
 
   @@schema("public")
 }
@@ -249,6 +250,8 @@ model Restaurant {
   reviewEmbeddings ReviewEmbedding[]
   reviewMentions   ReviewMention[]
   branchInsights   BranchInsight[]
+
+  importItems ImportItem[]
 
   @@unique([externalSource, externalId])
   @@index([cuisineId])
@@ -668,5 +671,79 @@ model BranchInsight {
   @@unique([branchId, periodStart])
   @@index([branchId, restaurantId])
   @@index([restaurantId, periodStart])
+  @@schema("public")
+}
+
+// --- Imports ---------------------------------------------------------------
+// Global, not tenant data: admins start imports and read their logs. An import
+// skips a claimed restaurant (the owner's edits win) and logs SKIPPED_CLAIMED.
+
+enum ImportStatus {
+  RUNNING
+  SUCCEEDED
+  PARTIAL // Finished, with some items FAILED
+  FAILED
+
+  @@schema("public")
+}
+
+enum ImportEntity {
+  RESTAURANT
+  BRANCH
+  REVIEW
+
+  @@schema("public")
+}
+
+enum ImportAction {
+  CREATED
+  UPDATED
+  SKIPPED_CLAIMED
+  FAILED
+
+  @@schema("public")
+}
+
+// One import run. source matches the externalSource it writes on restaurants
+// and branches.
+model ImportRun {
+  id            String       @id @default(uuid())
+  source        String
+  status        ImportStatus @default(RUNNING)
+  startedAt     DateTime     @default(now())
+  finishedAt    DateTime?
+  triggeredById String? // Null for a run from the command line, or once the admin's account is deleted
+  createdCount  Int          @default(0)
+  updatedCount  Int          @default(0)
+  skippedCount  Int          @default(0)
+  failedCount   Int          @default(0)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  triggeredBy User?        @relation(fields: [triggeredById], references: [id], onDelete: SetNull)
+  items       ImportItem[]
+
+  @@index([startedAt])
+  @@index([triggeredById])
+  @@schema("public")
+}
+
+// One record an import touched, and what it did. Written once, never changed.
+model ImportItem {
+  id           String       @id @default(uuid())
+  importRunId  String
+  restaurantId String? // The restaurant the record belongs to; null if it failed before one existed
+  entity       ImportEntity
+  externalId   String
+  action       ImportAction
+  changes      Json? // Fields an update changed, as { field: { from, to } }
+  error        String?      @db.Text
+  createdAt    DateTime     @default(now())
+
+  importRun  ImportRun   @relation(fields: [importRunId], references: [id], onDelete: Cascade)
+  restaurant Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: SetNull)
+
+  @@index([importRunId])
+  @@index([restaurantId])
   @@schema("public")
 }
