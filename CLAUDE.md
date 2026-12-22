@@ -39,38 +39,38 @@ This file is the team's shared memory. Every developer updates it in the same PR
 
 Update your row in every PR, written as it will read once the PR merges: Done if the PR finishes the feature, In progress if part of it is still to come. `main` only sees the row when the PR merges, so a PR never needs a follow-up to mark itself Done. Status: Planned, In progress, Done, Waiting (with the reason) or Descoped.
 
-| Area               | Feature                                                                                        | Owner | Milestone | Status      | PR  |
-| ------------------ | ---------------------------------------------------------------------------------------------- | ----- | --------- | ----------- | --- |
-| Foundation         | Team CLAUDE.md                                                                                 | Dev 1 | M0        | Done        | #2  |
-| Foundation         | Schema: tenancy cleanup (Organization removed; roles SUPER_ADMIN, MEMBER; `suspendedAt` added) | Dev 1 | M0        | Done        | #3  |
-| Foundation         | Schema: catalogue, claims, reviews                                                             | Dev 1 | M0        | Done        | #4  |
-| Foundation         | Schema: AI tables (embeddings, summaries, mentions, insights)                                  | Dev 1 | M0        | Done        | #10 |
-| Foundation         | Schema: areas by city, optional address, Lebanon-wide catalogue                                | Dev 1 | M1        | Done        | #8  |
-| Foundation         | Schema: imports                                                                                | Dev 1 | M1        | Done        | #27 |
-| Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | Done        | #4  |
-| Foundation         | Tenant scoping: Prisma extension, request and role guards                                      | Dev 2 | M0        | Done        | #13 |
-| Foundation         | AI client, embedding queue, `vectorSearch()`                                                   | Dev 3 | M0        | Done        | #21 |
-| Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | Done        | #5  |
-| Foundation         | File storage: RustFS, `StorageService`                                                         | Dev 3 | M0        | Done        | #6  |
-| Discovery          | Import job (the instructor's listings, kept out of git)                                        | Dev 1 | M1        | Done        | #29 |
-| Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Done        | #11 |
-| Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Done        | #25 |
-| Discovery          | Area filter: A to Z, only areas with branches, counts                                          | Dev 1 | M3        | Done        | #30 |
-| Discovery          | AI search: embed-branch job, quota, refinement                                                 | Dev 1 | M2        | Planned     | —   |
-| Discovery          | Sign-up, profile and settings                                                                  | Dev 1 | M2        | Planned     | —   |
-| Discovery          | Favourites and For You                                                                         | Dev 1 | M3        | Planned     | —   |
-| Discovery          | Import logs page (admin)                                                                       | Dev 1 | M3        | Planned     | —   |
-| Reviews and AI     | Write, edit and delete reviews; ratings; scores                                                | Dev 2 | M1        | Planned     | —   |
-| Reviews and AI     | Review summaries; AI-picked tags (proposed)                                                    | Dev 2 | M2        | Planned     | —   |
-| Reviews and AI     | Report and moderation                                                                          | Dev 2 | M2        | Planned     | —   |
-| Reviews and AI     | Reviews inbox and replies                                                                      | Dev 2 | M2        | Planned     | —   |
-| Reviews and AI     | Review analysis, suggested replies, insights                                                   | Dev 2 | M3        | Planned     | —   |
-| Reviews and AI     | Analytics page and owner dashboard                                                             | Dev 2 | M3        | Planned     | —   |
-| Business and admin | Claims and the admin claims queue (API built; screens next)                                    | Dev 3 | M1        | In progress | #14 |
-| Business and admin | Rate limits: sign-in links and browse                                                          | Dev 3 | M2        | Done        | #22 |
-| Business and admin | Owner portal: settings, branches, staff                                                        | Dev 3 | M2        | Planned     | —   |
-| Business and admin | Admin restaurants and users                                                                    | Dev 3 | M3        | Planned     | —   |
-| Business and admin | Row-level security (schema PR 7) and isolation tests                                           | Dev 3 | M3        | Planned     | —   |
+| Area               | Feature                                                                                        | Owner | Milestone | Status  | PR  |
+| ------------------ | ---------------------------------------------------------------------------------------------- | ----- | --------- | ------- | --- |
+| Foundation         | Team CLAUDE.md                                                                                 | Dev 1 | M0        | Done    | #2  |
+| Foundation         | Schema: tenancy cleanup (Organization removed; roles SUPER_ADMIN, MEMBER; `suspendedAt` added) | Dev 1 | M0        | Done    | #3  |
+| Foundation         | Schema: catalogue, claims, reviews                                                             | Dev 1 | M0        | Done    | #4  |
+| Foundation         | Schema: AI tables (embeddings, summaries, mentions, insights)                                  | Dev 1 | M0        | Done    | #10 |
+| Foundation         | Schema: areas by city, optional address, Lebanon-wide catalogue                                | Dev 1 | M1        | Done    | #8  |
+| Foundation         | Schema: imports                                                                                | Dev 1 | M1        | Done    | #27 |
+| Foundation         | Seed: Beirut areas, cuisines, tags; 2+ claimed restaurants; admin; diners; pending claims      | Dev 1 | M0        | Done    | #4  |
+| Foundation         | Tenant scoping: Prisma extension, request and role guards                                      | Dev 2 | M0        | Done    | #13 |
+| Foundation         | AI client, embedding queue, `vectorSearch()`                                                   | Dev 3 | M0        | Done    | #21 |
+| Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | Done    | #5  |
+| Foundation         | File storage: RustFS, `StorageService`                                                         | Dev 3 | M0        | Done    | #6  |
+| Discovery          | Import job (the instructor's listings, kept out of git)                                        | Dev 1 | M1        | Done    | #29 |
+| Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Done    | #11 |
+| Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Done    | #25 |
+| Discovery          | Area filter: A to Z, only areas with branches, counts                                          | Dev 1 | M3        | Done    | #30 |
+| Discovery          | AI search: embed-branch job, quota, refinement                                                 | Dev 1 | M2        | Planned | —   |
+| Discovery          | Sign-up, profile and settings                                                                  | Dev 1 | M2        | Planned | —   |
+| Discovery          | Favourites and For You                                                                         | Dev 1 | M3        | Planned | —   |
+| Discovery          | Import logs page (admin)                                                                       | Dev 1 | M3        | Planned | —   |
+| Reviews and AI     | Write, edit and delete reviews; ratings; scores                                                | Dev 2 | M1        | Planned | —   |
+| Reviews and AI     | Review summaries; AI-picked tags (proposed)                                                    | Dev 2 | M2        | Planned | —   |
+| Reviews and AI     | Report and moderation                                                                          | Dev 2 | M2        | Planned | —   |
+| Reviews and AI     | Reviews inbox and replies                                                                      | Dev 2 | M2        | Planned | —   |
+| Reviews and AI     | Review analysis, suggested replies, insights                                                   | Dev 2 | M3        | Planned | —   |
+| Reviews and AI     | Analytics page and owner dashboard                                                             | Dev 2 | M3        | Planned | —   |
+| Business and admin | Claims and the admin claims queue: API and screens                                             | Dev 3 | M1        | Done    | #28 |
+| Business and admin | Rate limits: sign-in links and browse                                                          | Dev 3 | M2        | Done    | #22 |
+| Business and admin | Owner portal: settings, branches, staff                                                        | Dev 3 | M2        | Planned | —   |
+| Business and admin | Admin restaurants and users                                                                    | Dev 3 | M3        | Planned | —   |
+| Business and admin | Row-level security (schema PR 7) and isolation tests                                           | Dev 3 | M3        | Planned | —   |
 
 ## Open questions
 
@@ -173,11 +173,13 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 ### Next.js (`apps/web`)
 
 - Default to server components. Add `'use client'` only when you need state, effects, hooks, or browser APIs.
-- Protected routes go under `app/(authenticated)/`. The `proxy.ts` middleware short-circuits unauthed access. Public pages (browse, branch and restaurant pages, sign-up, sign-in) must stay reachable when signed out.
+- Protected routes are every route outside `publicRoutes` in `proxy.ts`, which sends visitors to sign in. They live in three groups: `app/(authenticated)/` (the dashboard and settings, with the starter sidebar), `app/(account)/` (signed-in diner pages, with the diner header) and `app/(admin)/` (the admin panel). Public pages (browse, branch and restaurant pages, sign-up, sign-in) must stay reachable when signed out.
 - **The diner site** lives in `app/(public)/` with its own header (`components/discover/`): `/search`, `/branches/[id]` and `/restaurants/[id]`. A new public path goes in `publicRoutes` in `proxy.ts`; `/` redirects to `/search` until the Home page lands. Its colours and display font follow design Option A: `cream`, `ink`, `terracotta`, `olive`, `star`, `font-display` in `globals.css`.
-- **The branch and restaurant pages follow design Option A** (screens 3 and 4, and the "Unclaimed listing" state). Parts that wait on other features are marked in the code where they go: Save on the branch page and the location cards (Favourites, Dev 1, M3); on the branch page, "Write a review" and the "What diners say" card with its Food, Service, Value and Quiet scores (Dev 2), Report on each review (Dev 2, M2), and the claim link on an unclaimed listing (Dev 3). The reviews list itself is done; replies show in it once Dev 2's replies land.
+- **The branch and restaurant pages follow design Option A** (screens 3 and 4, and the "Unclaimed listing" state). Parts that wait on other features are marked in the code where they go: Save on the branch page and the location cards (Favourites, Dev 1, M3); on the branch page, "Write a review" and the "What diners say" card with its Food, Service, Value and Quiet scores (Dev 2), and Report on each review (Dev 2, M2). The reviews list itself is done; replies show in it once Dev 2's replies land.
+- **Signed-in diner pages** live in `app/(account)/`, with the diner header but outside `publicRoutes`, so `proxy.ts` sends visitors to sign in: `/claim/[restaurantId]` (the claim form, linked from unclaimed branch and restaurant pages by `ClaimLink`) and `/claims` (each claim's status and timeline; "more proof needed" uploads more documents there). Components are in `components/claims/`. The design's role, business email and ambiance fields aren't in the claim API, so the form leaves them out.
+- **The admin panel** lives in `app/(admin)/admin/` with its own dark sidebar (`components/admin/admin-shell.tsx`), which shows a notice to anyone who isn't SUPER_ADMIN. `/admin/claims` is the claims queue; the design's other admin pages are listed as "Soon" until they land: add yours to `PAGES` there.
 - **Browse filters live in the URL** (`/search?cuisine=italian&openNow=true`), read and written by `lib/search-filters.ts` with the contract's schema.
-- Data fetching = SWR hooks under `hooks/`, one per resource. Type with `@repo/contracts` types.
+- Data fetching = SWR hooks under `hooks/`, one per resource. Type with `@repo/contracts` types. A hook for one account's private data (claims, the owner portal) adds its path to `PRIVATE_PATHS` in `lib/private-keys.ts`: signing out, or another account signing in, clears those keys and keeps public data on screen.
 - API calls go through `lib/api.ts`. Errors become `ApiError` instances — catch in submit handlers and toast.
 - Forms = `react-hook-form` + `zodResolver(<schema from contracts>)`. See `app/login/page.tsx`.
 - UI primitives live in `components/ui/` and come from shadcn. **Don't hand-edit them.** Use `npx shadcn@latest add <component>` or the shadcn MCP server (configured in `.mcp.json`).

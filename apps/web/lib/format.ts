@@ -77,6 +77,13 @@ export function formatDate(date: string | Date): string {
   return reviewDate.format(new Date(date));
 }
 
+// "820 KB", "1.2 MB": a file's size, as the claim form shows it
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  const mb = bytes / (1024 * 1024);
+  return `${Number.isInteger(mb) ? mb : mb.toFixed(1)} MB`;
+}
+
 const LETTER = /\p{L}/u;
 
 // "Maya M." -> "MM", "Cedar & Thyme" -> "CT"

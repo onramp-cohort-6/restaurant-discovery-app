@@ -3,7 +3,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSWRConfig } from 'swr';
-import { ChevronDown, LogOut, Settings } from 'lucide-react';
+import { isPrivateKey } from '@/lib/private-keys';
+import {
+  ChevronDown,
+  LogOut,
+  Settings,
+  ShieldCheck,
+  Store,
+} from 'lucide-react';
 import type { LogoutResponse } from '@repo/contracts';
 import { useUser } from '@/hooks/use-auth';
 import { apiPost } from '@/lib/api';
@@ -35,8 +42,12 @@ export function SiteHeader() {
 
   const signOut = async () => {
     await apiPost<LogoutResponse>('/auth/logout');
-    // Drop the cached user: on a 401 SWR would keep showing the old one
-    await mutate('/auth/me', undefined, { revalidate: false });
+    // Drop the account's private data (claims). Public data stays, so a
+    // restaurant page keeps showing
+    await mutate(isPrivateKey, undefined, { revalidate: false });
+    // Then drop the user and ask again: the 401 marks the visitor signed out,
+    // and a signed-in page such as /claims sends them to sign in
+    void mutate('/auth/me', undefined);
   };
 
   return (
@@ -82,6 +93,24 @@ export function SiteHeader() {
               <ChevronDown className="size-4 text-ink-muted" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
+              {user.role === 'SUPER_ADMIN' ? (
+                <DropdownMenuItem asChild>
+                  <Link
+                    href="/admin/claims"
+                    className="flex items-center gap-2"
+                  >
+                    <ShieldCheck className="size-4" />
+                    Claims queue
+                  </Link>
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem asChild>
+                  <Link href="/claims" className="flex items-center gap-2">
+                    <Store className="size-4" />
+                    Your claims
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem asChild>
                 <Link href="/settings" className="flex items-center gap-2">
                   <Settings className="size-4" />

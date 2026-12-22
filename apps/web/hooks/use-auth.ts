@@ -1,9 +1,10 @@
 'use client';
 
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import { useCallback, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { apiPost, ApiError } from '@/lib/api';
+import { isPrivateKey } from '@/lib/private-keys';
 import type {
   LogoutResponse,
   MagicLinkRequest,
@@ -34,13 +35,34 @@ function isAuthRoute(pathname: string): boolean {
   );
 }
 
+// The account this tab last saw: a user ID, null when signed out, undefined
+// before the first answer. Shared by every useUser() in the tab.
+let lastUserId: string | null | undefined;
+
 export function useUser(options: UseUserOptions = {}): UseUserReturn {
   const { redirectOnUnauthenticated = true } = options;
   const router = useRouter();
   const pathname = usePathname();
+  const { mutate: mutateCache } = useSWRConfig();
+  // Checked again whenever the tab gets focus: another tab may have signed
+  // out or into another account, and every tab shares the session cookie
   const { data, error, isLoading, mutate } = useSWR<UserResponse, ApiError>(
     '/auth/me',
+    { revalidateOnFocus: true },
   );
+
+  // When the account changes or the session ends, drop the previous account's
+  // private data (claims) and reload what's on screen. Public data stays.
+  const userId = error?.status === 401 ? null : data?.id;
+  useEffect(() => {
+    if (userId === undefined) return;
+    if (lastUserId !== undefined && lastUserId !== userId) {
+      void mutateCache(isPrivateKey, undefined, {
+        revalidate: userId !== null,
+      });
+    }
+    lastUserId = userId;
+  }, [userId, mutateCache]);
 
   // Redirect to login if session is invalid (401 Unauthorized)
   // Skip redirect if already on an auth route
@@ -65,6 +87,7 @@ export function useUser(options: UseUserOptions = {}): UseUserReturn {
 
 export function useAuth() {
   const { mutate } = useUser();
+  const { mutate: mutateCache } = useSWRConfig();
 
   const requestMagicLink = useCallback(async (data: MagicLinkRequest) => {
     return apiPost<MagicLinkResponse>('/auth/magic-link', data);
@@ -84,8 +107,10 @@ export function useAuth() {
 
   const logout = useCallback(async () => {
     await apiPost<LogoutResponse>('/auth/logout');
+    // Drop the previous account's private data (claims) before anything renders
+    await mutateCache(isPrivateKey, undefined, { revalidate: false });
     mutate();
-  }, [mutate]);
+  }, [mutate, mutateCache]);
 
   return {
     requestMagicLink,
