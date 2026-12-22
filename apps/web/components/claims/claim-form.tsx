@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -35,6 +35,15 @@ export function ClaimForm({ restaurantId }: { restaurantId: string }) {
   const canClaim = !!user && !isAdmin && !user.membership;
   const restaurant = useRestaurant(restaurantId);
   const claims = useMyClaims(canClaim);
+  // An approval creates the membership, so a claim approved since /auth/me
+  // last answered means the session is stale: reload it
+  const approved = claims.data?.items.find(
+    (claim) => claim.status === 'APPROVED',
+  );
+  const { mutate: reloadUser } = session;
+  useEffect(() => {
+    if (approved) reloadUser();
+  }, [approved, reloadUser]);
 
   if (restaurant.error && !restaurant.data) {
     return (
@@ -103,6 +112,14 @@ export function ClaimForm({ restaurantId }: { restaurantId: string }) {
             : `You already manage a branch of ${membership.restaurantName}`
         }
       >
+        An account can belong to one restaurant only. To claim another, use a
+        separate account.
+      </ClaimNotice>
+    );
+  } else if (approved) {
+    // Until /auth/me catches up with the approval
+    blocked = (
+      <ClaimNotice title={`You already own ${approved.restaurant.name}`}>
         An account can belong to one restaurant only. To claim another, use a
         separate account.
       </ClaimNotice>

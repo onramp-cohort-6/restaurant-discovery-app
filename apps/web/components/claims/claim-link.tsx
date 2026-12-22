@@ -13,8 +13,10 @@ export function ClaimLink({
   restaurantId: string;
   className?: string;
 }) {
-  const { user } = useUser({ redirectOnUnauthenticated: false });
-  if (user?.role === 'SUPER_ADMIN' || user?.membership) return null;
+  const { user, isLoading } = useUser({ redirectOnUnauthenticated: false });
+  // Hidden until we know who is signed in, so staff never see it flash
+  if (isLoading || user?.role === 'SUPER_ADMIN' || user?.membership)
+    return null;
 
   return (
     <p className={className ?? 'px-1 text-sm leading-normal text-ink-muted'}>
