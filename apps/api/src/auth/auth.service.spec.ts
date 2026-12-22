@@ -5,11 +5,13 @@ import { AuthService } from './auth.service';
 import { SessionService } from './session.service';
 import { PrismaService } from '../database/prisma.service';
 import { MAIL_QUEUE } from '../mail/mail.constants';
+import type { User } from '@repo/db';
 
 describe('AuthService', () => {
   let service: AuthService;
   const prisma = {
     user: { findUnique: jest.fn(), update: jest.fn() },
+    restaurant: { findUniqueOrThrow: jest.fn() },
     magicLink: {
       findUnique: jest.fn(),
       updateMany: jest.fn(),
@@ -128,6 +130,48 @@ describe('AuthService', () => {
         NotFoundException,
       );
       expect(sessionService.createSession).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getMe', () => {
+    const me = { ...user, suspendedAt: null } as unknown as User;
+
+    it("adds the owner's or manager's restaurant", async () => {
+      prisma.restaurant.findUniqueOrThrow.mockResolvedValue({
+        name: 'Cedar & Thyme',
+      });
+
+      await expect(
+        service.getMe(me, {
+          id: 'membership-1',
+          restaurantId: 'restaurant-1',
+          role: 'MANAGER',
+          branchId: 'branch-1',
+        }),
+      ).resolves.toEqual({
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        isConfirmed: user.isConfirmed,
+        membership: {
+          restaurantId: 'restaurant-1',
+          restaurantName: 'Cedar & Thyme',
+          role: 'MANAGER',
+        },
+      });
+      expect(prisma.restaurant.findUniqueOrThrow).toHaveBeenCalledWith({
+        where: { id: 'restaurant-1' },
+        select: { name: true },
+      });
+    });
+
+    it('answers a null membership for a diner or an admin', async () => {
+      await expect(service.getMe(me, null)).resolves.toMatchObject({
+        id: user.id,
+        membership: null,
+      });
+      expect(prisma.restaurant.findUniqueOrThrow).not.toHaveBeenCalled();
     });
   });
 });
