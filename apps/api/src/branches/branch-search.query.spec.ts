@@ -52,6 +52,20 @@ describe('buildBranchSearchSql', () => {
     expect(count.values).toContain('50%_off');
   });
 
+  it('counts areas with every filter except area and city', () => {
+    const { count, areaCounts } = build({
+      cuisine: 'italian',
+      area: 'hamra',
+      city: 'Beirut',
+    });
+    expect(count.values).toContainEqual(['hamra']);
+    expect(count.values).toContain('Beirut');
+    expect(areaCounts.values).toContainEqual(['italian']);
+    expect(areaCounts.values).not.toContainEqual(['hamra']);
+    expect(areaCounts.values).not.toContain('Beirut');
+    expect(text(areaCounts)).toContain('GROUP BY a.slug');
+  });
+
   it('pages with LIMIT and OFFSET', () => {
     const { page } = build({ page: '3' });
     expect(page.values.slice(-2)).toEqual([20, 40]);

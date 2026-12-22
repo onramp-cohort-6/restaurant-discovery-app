@@ -81,6 +81,14 @@ describe('Browse and filter (e2e)', () => {
   });
 
   describe('filters', () => {
+    it('counts each area with the other filters, whatever area is picked', async () => {
+      const italian = await search({ cuisine: 'italian' });
+      expect(italian.areaCounts).toEqual({ gemmayzeh: 1, verdun: 1 });
+      const inVerdun = await search({ cuisine: 'italian', area: 'verdun' });
+      expect(inVerdun.total).toBe(1);
+      expect(inVerdun.areaCounts).toEqual(italian.areaCounts);
+    });
+
     it('by cuisine', async () => {
       expect(await names({ cuisine: 'italian' })).toEqual([
         'Trattoria Sole Gemmayzeh',
@@ -247,6 +255,18 @@ describe('Browse and filter (e2e)', () => {
       expect(body.cities[0]?.name).toBe('Beirut');
       expect(body.cuisines.at(-1)?.slug).toBe('other');
       expect(body.tags.length).toBeGreaterThan(0);
+    });
+
+    it('lists only areas that have a branch', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/catalogue/options')
+        .expect(200);
+      const slugs = (response.body as CatalogueOptionsResponse).cities
+        .flatMap((city) => city.areas.map((area) => area.slug))
+        .sort();
+      const { areaCounts } = await search({});
+      expect(slugs).toEqual(Object.keys(areaCounts).sort());
+      expect(slugs).not.toContain('tariq-el-jdideh');
     });
   });
 });

@@ -14,6 +14,7 @@ import { beirutClock } from './beirut-clock';
 import {
   buildBranchSearchSql,
   KEYWORD_SIMILARITY_THRESHOLD,
+  type AreaCountRow,
   type BranchSearchRow,
 } from './branch-search.query';
 import {
@@ -44,21 +45,29 @@ export class BranchesService {
     const pageSize = BRANCH_SEARCH_PAGE_SIZE;
     const sql = buildBranchSearchSql(query, beirutClock(now), pageSize);
 
-    const { total, rows } = await this.prisma.$transaction(async (tx) => {
-      if (query.q) {
-        // Local to this transaction, so other queries keep Postgres's default
-        await tx.$queryRaw`SELECT set_config('pg_trgm.word_similarity_threshold', ${String(KEYWORD_SIMILARITY_THRESHOLD)}, true)`;
-      }
-      const [{ total }] = await tx.$queryRaw<[{ total: number }]>(sql.count);
-      const rows = total ? await tx.$queryRaw<BranchSearchRow[]>(sql.page) : [];
-      return { total, rows };
-    });
+    const { total, rows, areas } = await this.prisma.$transaction(
+      async (tx) => {
+        if (query.q) {
+          // Local to this transaction, so other queries keep Postgres's default
+          await tx.$queryRaw`SELECT set_config('pg_trgm.word_similarity_threshold', ${String(KEYWORD_SIMILARITY_THRESHOLD)}, true)`;
+        }
+        const [{ total }] = await tx.$queryRaw<[{ total: number }]>(sql.count);
+        const rows = total
+          ? await tx.$queryRaw<BranchSearchRow[]>(sql.page)
+          : [];
+        const areas = await tx.$queryRaw<AreaCountRow[]>(sql.areaCounts);
+        return { total, rows, areas };
+      },
+    );
 
     const items = await this.loadCards(rows);
     this.logger.debug(
       `Search matched ${total} branches, returning ${items.length}`,
     );
-    return { items, total, page: query.page, pageSize };
+    const areaCounts = Object.fromEntries(
+      areas.map((area) => [area.slug, area.total]),
+    );
+    return { items, total, page: query.page, pageSize, areaCounts };
   }
 
   // The public branch page. An archived branch is gone for diners, so it

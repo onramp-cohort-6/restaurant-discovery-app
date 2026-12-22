@@ -148,6 +148,7 @@ export function SearchView() {
         <SearchFilters
           filters={filters}
           options={options}
+          areaCounts={data?.areaCounts}
           onChange={setFilters}
           onClear={clearFilters}
         />

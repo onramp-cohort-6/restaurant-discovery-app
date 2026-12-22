@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { Search } from 'lucide-react';
 import type {
   BranchSearchQuery,
+  BranchSearchResponse,
   CatalogueOption,
   CatalogueOptionsResponse,
 } from '@repo/contracts';
@@ -13,9 +14,7 @@ import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
@@ -29,6 +28,7 @@ const CHECKBOX_CLASS =
 interface SearchFiltersProps {
   filters: BranchSearchQuery;
   options: CatalogueOptionsResponse | undefined;
+  areaCounts: BranchSearchResponse['areaCounts'] | undefined;
   onChange: (patch: Partial<BranchSearchQuery>) => void;
   onClear: () => void;
 }
@@ -48,6 +48,7 @@ function toggle(list: string[] | undefined, slug: string, on: boolean) {
 export function SearchFilters({
   filters,
   options,
+  areaCounts,
   onChange,
   onClear,
 }: SearchFiltersProps) {
@@ -69,6 +70,14 @@ export function SearchFilters({
     filters.maxPrice && !PRICE_LIMITS.includes(filters.maxPrice)
       ? [...PRICE_LIMITS, filters.maxPrice].sort((a, b) => a - b)
       : PRICE_LIMITS;
+
+  const cities = options?.cities ?? [];
+  const areas = cities
+    .flatMap((city) => city.areas)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const countIn = (list: CatalogueOption[]) =>
+    areaCounts &&
+    list.reduce((sum, area) => sum + (areaCounts[area.slug] ?? 0), 0);
 
   return (
     <aside
@@ -160,29 +169,26 @@ export function SearchFilters({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ANY}>Anywhere in Lebanon</SelectItem>
-            {options?.cities.map((city) =>
-              city.areas.length === 1 && city.areas[0] ? (
-                // A town is one area and its own city
-                <SelectItem
+            {cities
+              .filter((city) => city.areas.length > 1)
+              .map((city) => (
+                <PlaceItem
                   key={city.name}
-                  value={`area:${city.areas[0].slug}`}
-                >
-                  {city.areas[0].name}
-                </SelectItem>
-              ) : (
-                <SelectGroup key={city.name}>
-                  <SelectLabel>{city.name}</SelectLabel>
-                  <SelectItem value={`city:${city.name}`}>
-                    All of {city.name}
-                  </SelectItem>
-                  {city.areas.map((area) => (
-                    <SelectItem key={area.slug} value={`area:${area.slug}`}>
-                      {area.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              ),
-            )}
+                  value={`city:${city.name}`}
+                  name={`All of ${city.name}`}
+                  count={countIn(city.areas)}
+                  selected={areaValue(filters)}
+                />
+              ))}
+            {areas.map((area) => (
+              <PlaceItem
+                key={area.slug}
+                value={`area:${area.slug}`}
+                name={area.name}
+                count={countIn([area])}
+                selected={areaValue(filters)}
+              />
+            ))}
           </SelectContent>
         </Select>
       </div>
@@ -207,6 +213,23 @@ export function SearchFilters({
         Clear all
       </Button>
     </aside>
+  );
+}
+
+interface PlaceItemProps {
+  value: string;
+  name: string;
+  count: number | undefined;
+  selected: string;
+}
+
+// Hidden when the other filters leave nothing there, unless it's the pick
+function PlaceItem({ value, name, count, selected }: PlaceItemProps) {
+  if (count === 0 && value !== selected) return null;
+  return (
+    <SelectItem value={value}>
+      {count === undefined ? name : `${name} (${count})`}
+    </SelectItem>
   );
 }
 
