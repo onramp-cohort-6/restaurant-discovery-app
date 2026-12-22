@@ -13,8 +13,10 @@
     "postdb:reset": "npm run db:seed",
     "predb:seed": "prisma generate",
     "db:seed": "prisma db seed",
+    "db:import": "tsx prisma/import/index.ts",
     "db:build": "tsc",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit && tsc -p prisma/import",
+    "test": "tsx --test \"prisma/import/*.test.ts\""
   },
   "devDependencies": {
     "@repo/typescript-config": "*",

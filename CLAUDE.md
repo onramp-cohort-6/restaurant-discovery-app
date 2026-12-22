@@ -52,7 +52,7 @@ Update your row in every PR, written as it will read once the PR merges: Done if
 | Foundation         | AI client, embedding queue, `vectorSearch()`                                                   | Dev 3 | M0        | Done        | #21 |
 | Foundation         | Docker with pgvector, CI                                                                       | Dev 3 | M0        | Done        | #5  |
 | Foundation         | File storage: RustFS, `StorageService`                                                         | Dev 3 | M0        | Done        | #6  |
-| Discovery          | Import job (the instructor's listings, kept out of git)                                        | Dev 1 | M1        | Planned     | —   |
+| Discovery          | Import job (the instructor's listings, kept out of git)                                        | Dev 1 | M1        | Done        | #29 |
 | Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Done        | #11 |
 | Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Done        | #25 |
 | Discovery          | Area filter: A to Z, only areas with branches, counts                                          | Dev 1 | M3        | Done        | #30 |
@@ -79,6 +79,7 @@ Remove an item once it's answered, and record the answer where it belongs in thi
 - **LLM provider** for search filters, reasons, summaries, insights and suggested replies (embeddings are OpenAI).
 - **Auth tests:** how the Guide's register, login, refresh and logout tests map onto the kit's magic-link sign-in.
 - **Browse filter counts for cuisines and tags (if time allows):** the Area menu shows how many branches each area would return with the other filters, and hides the zeros. Cuisines and tags could do the same: one more query each in `GET /branches`.
+- **A separate e2e database:** e2e suites share the dev database, so `npm run db:import` breaks them locally. A test database in Docker would let the two live side by side.
 - **Ambiance vs amenities (schema change):** tags mix alternatives (quiet, lively, romantic) with requirements (Wi-Fi, parking, wheelchair access). Browse matches any picked tag today. A category on `Tag` would let Ambiance match any of and Amenities all of, and would tell AI search whether "quiet" is a preference or a requirement.
 
 ## Stack
@@ -96,13 +97,16 @@ Remove an item once it's answered, and record the answer where it belongs in thi
 ```bash
 npm run setup        # first run: .env files, install, docker services, migrate, seed (safe to re-run)
 npm run dev          # web :3000, api :3001, mailpit :8025, rustfs console :9001
+npm run db:import    # load the real listings from packages/database/data/ (safe to re-run)
 ```
 
 ## Seed data
 
 `npm run db:seed` loads sample data (safe to re-run): 15 cuisines (including "Other"), 51 areas (24 Beirut neighbourhoods and 27 towns elsewhere in Lebanon), 21 tags (ambiance and amenities), 9 made-up Beirut restaurants with 11 branches (Cedar & Thyme and Trattoria Sole are claimed, each with an owner and a manager), 5 diners, 25 reviews (one hidden, one deleted), favourites, and two open claims (one PENDING, one NEEDS_INFO). Accounts are listed in the README. Seeded restaurants and branches have `externalSource = 'seed'`.
 
-**Real listings:** the instructor shared real restaurant data from across Lebanon. It is never committed: it lives in the git-ignored `packages/database/data/` folder, is shared privately within the team, and the import job (planned) loads it from there. CI and fresh clones run on the made-up seed alone.
+**Real listings:** the instructor shared real restaurant data from across Lebanon. It is never committed: it lives in the git-ignored `packages/database/data/` folder, is shared privately within the team, and `npm run db:import` loads it from there. CI and fresh clones run on the made-up seed alone.
+
+**The import** (`packages/database/prisma/import/`, run after the seed): 50 restaurants, 83 branches and 369 reviews with `externalSource = 'lebanon-dataset'`. Names, descriptions, phones and map links are real; hours, prices, reviews and the tags of 4 branches are generated samples; addresses, photos and logos are empty. It matches records by `externalId`, so a re-run updates instead of duplicating, and leaves unchanged records alone. It skips a claimed restaurant (`SKIPPED_CLAIMED`), adds and removes only its own `IMPORT` tags and never brings back a removed one, keeps a review's first date, and recalculates `ratingAvg` the way a review write does. Each restaurant is one transaction: one that fails is rolled back and logged `FAILED`, and the run goes on. It never archives: a restaurant or branch removed from the file stays live. Every run is logged in `ImportRun` and `ImportItem`. Afterwards, refill the AI search vectors with `POST /admin/embeddings/branches`. Its rules are unit-tested with Node's test runner (`npm test` in `packages/database`). The e2e suites share the dev database and expect the seed alone, so with the import loaded 19 of them fail locally (CI is unaffected): run them after `npm run db:reset`, then import again.
 
 ## Conventions (read before editing)
 
@@ -139,7 +143,7 @@ Cross-tenant leakage is the #1 security bug in multi-tenant apps.
 - **`Branch.ratingAvg` and `ratingCount`** are recalculated in SQL from `VisibleReview`, in the same transaction as every review write, never by adding or subtracting. `ratingAvg` is rounded to 1 decimal place.
 - **Opening hours:** `dayOfWeek` 0 = Sunday (JavaScript's `getDay()`); `opensAt` and `closesAt` are minutes after midnight in `Asia/Beirut`; `closesAt` above 1440 means closing after midnight. Get the day and minute in Beirut from `beirutClock()` (`apps/api/src/branches/`), never from the server's clock. "Open now" checks today's rows and yesterday's rows that run past midnight.
 - **Browse and keyword search** (`GET /branches`, public) is one raw SQL query in `branch-search.query.ts`: the filters, "open now" and `pg_trgm` keyword matching (substring with `ILIKE`, typos with `<%` at a 0.45 threshold set per transaction). Filter lists come from `GET /catalogue/options`, which leaves out areas with no live branch. `areaCounts` in the response counts branches per area with every filter except area and city.
-- **Branch and restaurant pages** (`GET /branches/:id`, `GET /restaurants/:id`, public) answer 404 for an archived branch, and for a restaurant with no branch left. Their "open now" comes from `openUntil()` in `open-until.ts`, the TypeScript twin of the SQL in `branch-search.query.ts`: change both together. A branch with no hours (imported listings) shows no open status: `openUntil` is null then, but that means unknown, not closed (`hasHours` on the restaurant page's locations and on browse cards).
+- **Branch and restaurant pages** (`GET /branches/:id`, `GET /restaurants/:id`, public) answer 404 for an archived branch, and for a restaurant with no branch left. Their "open now" comes from `openUntil()` in `open-until.ts`, the TypeScript twin of the SQL in `branch-search.query.ts`: change both together. A branch with no hours shows no open status: `openUntil` is null then, but that means unknown, not closed (`hasHours` on the restaurant page's locations and on browse cards).
 - **A branch's reviews** (`GET /branches/:id/reviews?sort=&page=`, public) come from `branch-reviews.query.ts`, read through `VisibleReview`: a page of reviews, the star counts and each diner's review count. Authors show as first name and initial ("Maya M.").
 - **No coordinates:** a branch has `mapUrl`; "near X" means the branch's `Area`. An area is a Beirut neighbourhood or a town, and `Area.city` groups them, so "in Beirut" means `city = 'Beirut'`. `Branch.address` is optional: imported listings have only a map link.
 - **Review body:** required, at most 2,000 characters, checked in the Zod contract.

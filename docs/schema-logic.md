@@ -95,7 +95,7 @@ Why it's built this way:
 | `ReviewReport` | Someone flags a review for admins. One report per person per review                                                            |
 | `Favourite`    | A diner's saved branches. One flat list                                                                                        |
 
-- **Overall `rating` is required;** Food, Service, Value and Quiet are optional. Imported reviews skip the breakdown.
+- **Overall `rating` is required;** Food, Service, Value and Quiet are optional. Imported reviews may carry the breakdown too (decided 21 Dec: the import's generated reviews have one, so the scores card isn't empty on imported branches).
 - **No "one review per branch" unique key:** a diner may review the same branch again after 7 days. That's a service check, not a database rule.
 - **Soft deletes:** the author deletes (`deletedAt`), an admin hides (`hiddenAt`, with who and why) and can unhide. Owners can only reply and report, never hide.
 - **One view, `VisibleReview`** (not deleted, not hidden), is what every reader uses: pages, averages, summaries, search, embeddings. Jobs read it, so a hidden review never goes into new AI output; output already stored is handled by the moderation rule under AI.
@@ -195,6 +195,6 @@ The Guide asks for the tenant id on every tenant table, and both the Prisma filt
 
 ## Still open
 
-All 10 column choices were decided on 11 Dec. The data source was settled on 14 Dec: the instructor shared real listings from across Lebanon, so the import feature stays and imports that file. We keep restaurants only (cafés, bars, bakeries, wine bars and wineries are left out), and each listing's cuisine and area were checked by hand. The listings are real, so they are never committed: the file lives in the git-ignored `packages/database/data/` folder. The reviews and opening hours in that file are generated samples.
+All 10 column choices were decided on 11 Dec. The data source was settled on 14 Dec: the instructor shared real listings from across Lebanon, so the import feature stays and imports that file. We keep restaurants only (cafés, bars, bakeries, wine bars and wineries are left out), and each listing's cuisine and area were checked by hand. The listings are real, so they are never committed: the file lives in the git-ignored `packages/database/data/` folder. The reviews, opening hours, prices and the tags of 4 branches in that file are generated samples.
 
 Also not recorded yet: the LLM provider for review summaries, insights, turning search sentences into filters, and suggested replies. Embeddings are OpenAI; the Guide asks for the AI provider to be chosen and documented.
