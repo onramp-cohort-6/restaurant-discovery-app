@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -28,7 +28,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { LoadError } from '@/components/discover/load-error';
-import { FieldRow } from '@/components/claims/claim-ui';
+import { describedBy, FieldRow } from '@/components/claims/claim-ui';
 
 type Filter = ClaimStatus | 'ALL';
 
@@ -54,6 +54,8 @@ const STATUS_BADGES: Record<ClaimStatus, { label: string; className: string }> =
     },
   };
 
+const QUEUE_TITLE_ID = 'claims-queue-title';
+
 // Every admin claims key: the queue's pages and the sidebar's count
 const isClaimsKey = (key: unknown) =>
   typeof key === 'string' && key.startsWith('/admin/claims');
@@ -70,6 +72,11 @@ export function ClaimsQueue() {
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const label = FILTERS.find((f) => f.value === filter)?.label.toLowerCase();
 
+  // A decision can empty the last page: move back to the new last one
+  useEffect(() => {
+    if (page > pages) setPage(pages);
+  }, [page, pages]);
+
   return (
     <>
       <header className="flex flex-col gap-2">
@@ -78,7 +85,11 @@ export function ClaimsQueue() {
             ? `${data.total} ${filter === 'ALL' ? '' : `${label} `}${data.total === 1 ? 'claim' : 'claims'}`
             : ' '}
         </span>
-        <h1 className="font-display text-[40px] leading-none font-bold tracking-[-0.02em]">
+        <h1
+          id={QUEUE_TITLE_ID}
+          tabIndex={-1}
+          className="font-display text-[40px] leading-none font-bold tracking-[-0.02em] outline-none"
+        >
           Claims queue
         </h1>
         <p className="max-w-[64ch] text-[15px] leading-normal text-ink-muted">
@@ -89,21 +100,20 @@ export function ClaimsQueue() {
       </header>
 
       <div
-        role="tablist"
-        aria-label="Claim status"
+        role="group"
+        aria-label="Show claims"
         className="flex flex-wrap gap-2"
       >
         {FILTERS.map((option) => (
           <button
             key={option.value}
             type="button"
-            role="tab"
-            aria-selected={filter === option.value}
+            aria-pressed={filter === option.value}
             onClick={() => {
               setFilter(option.value);
               setPage(1);
             }}
-            className="inline-flex min-h-9 items-center rounded-full border border-line-strong bg-white px-3.5 text-sm font-semibold hover:bg-sand aria-selected:border-ink aria-selected:bg-ink aria-selected:text-white"
+            className="inline-flex min-h-9 items-center rounded-full border border-line-strong bg-white px-3.5 text-sm font-semibold hover:bg-sand aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
           >
             {option.label}
           </button>
@@ -235,6 +245,19 @@ type Decision = 'approve' | 'reject' | 'request-info';
 
 function ClaimRow({ claim }: { claim: AdminClaimResponse }) {
   const [decision, setDecision] = useState<Decision | null>(null);
+  // The button that opened a dialog gets focus back when it closes; after a
+  // decision the row may be gone, so the queue's heading takes it instead
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const open =
+    (next: Decision) => (event: React.MouseEvent<HTMLButtonElement>) => {
+      opener.current = event.currentTarget;
+      setDecision(next);
+    };
+  const returnFocus = (event: Event) => {
+    event.preventDefault();
+    if (opener.current?.isConnected) opener.current.focus();
+    else document.getElementById(QUEUE_TITLE_ID)?.focus();
+  };
   const badge = STATUS_BADGES[claim.status];
   const isOpen = claim.status === 'PENDING' || claim.status === 'NEEDS_INFO';
 
@@ -289,7 +312,7 @@ function ClaimRow({ claim }: { claim: AdminClaimResponse }) {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setDecision('approve')}
+            onClick={open('approve')}
             className="inline-flex min-h-9 items-center rounded-full bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-dark"
           >
             Approve
@@ -297,7 +320,7 @@ function ClaimRow({ claim }: { claim: AdminClaimResponse }) {
           {claim.status === 'PENDING' && (
             <button
               type="button"
-              onClick={() => setDecision('request-info')}
+              onClick={open('request-info')}
               className="inline-flex min-h-9 items-center rounded-full border border-line-strong bg-white px-4 text-sm font-semibold hover:bg-sand"
             >
               Ask for more proof
@@ -305,7 +328,7 @@ function ClaimRow({ claim }: { claim: AdminClaimResponse }) {
           )}
           <button
             type="button"
-            onClick={() => setDecision('reject')}
+            onClick={open('reject')}
             className="inline-flex min-h-9 items-center px-2 text-sm font-semibold text-terracotta hover:text-terracotta-dark"
           >
             Reject…
@@ -314,13 +337,18 @@ function ClaimRow({ claim }: { claim: AdminClaimResponse }) {
       )}
 
       {decision === 'approve' && (
-        <ApproveDialog claim={claim} onClose={() => setDecision(null)} />
+        <ApproveDialog
+          claim={claim}
+          onClose={() => setDecision(null)}
+          onCloseAutoFocus={returnFocus}
+        />
       )}
       {(decision === 'reject' || decision === 'request-info') && (
         <ReasonDialog
           claim={claim}
           decision={decision}
           onClose={() => setDecision(null)}
+          onCloseAutoFocus={returnFocus}
         />
       )}
     </article>
@@ -401,26 +429,28 @@ function useDecide(claim: AdminClaimResponse, onClose: () => void) {
   };
 }
 
-function ApproveDialog({
-  claim,
-  onClose,
-}: {
+interface DialogProps {
   claim: AdminClaimResponse;
   onClose: () => void;
-}) {
+  onCloseAutoFocus: (event: Event) => void;
+}
+
+function ApproveDialog({ claim, onClose, onCloseAutoFocus }: DialogProps) {
   const decide = useDecide(claim, onClose);
   const [busy, setBusy] = useState(false);
   const others = claim.competingClaims;
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>Approve this claim?</DialogTitle>
           <DialogDescription>
-            {claim.claimant.name} becomes the owner of {claim.restaurant.name}.
-            {others > 0 &&
-              ` The ${others === 1 ? 'other open claim' : `${others} other open claims`} on it will be rejected.`}
+            {claim.claimant.name} becomes the owner of {claim.restaurant.name}.{' '}
+            Any other open claim on it is rejected when you approve
+            {others > 0
+              ? ` (${others} right now).`
+              : ', though there are none right now.'}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -456,11 +486,8 @@ function ReasonDialog({
   claim,
   decision,
   onClose,
-}: {
-  claim: AdminClaimResponse;
-  decision: 'reject' | 'request-info';
-  onClose: () => void;
-}) {
+  onCloseAutoFocus,
+}: DialogProps & { decision: 'reject' | 'request-info' }) {
   const decide = useDecide(claim, onClose);
   const {
     register,
@@ -474,7 +501,7 @@ function ReasonDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !isSubmitting && onClose()}>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <form
           onSubmit={handleSubmit((body) => decide(decision, body))}
           noValidate
@@ -500,6 +527,10 @@ function ReasonDialog({
               id={`reason-${claim.id}`}
               rows={4}
               aria-invalid={!!errors.reason}
+              aria-describedby={describedBy(
+                `reason-${claim.id}`,
+                errors.reason,
+              )}
               placeholder={
                 rejecting
                   ? 'The document is for a different business.'

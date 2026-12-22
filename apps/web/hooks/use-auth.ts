@@ -1,6 +1,6 @@
 'use client';
 
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import { useCallback, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { apiPost, ApiError } from '@/lib/api';
@@ -65,6 +65,7 @@ export function useUser(options: UseUserOptions = {}): UseUserReturn {
 
 export function useAuth() {
   const { mutate } = useUser();
+  const { mutate: mutateCache } = useSWRConfig();
 
   const requestMagicLink = useCallback(async (data: MagicLinkRequest) => {
     return apiPost<MagicLinkResponse>('/auth/magic-link', data);
@@ -84,8 +85,12 @@ export function useAuth() {
 
   const logout = useCallback(async () => {
     await apiPost<LogoutResponse>('/auth/logout');
+    // Drop the previous account's private data (claims) before anything renders
+    await mutateCache((key) => key !== '/auth/me', undefined, {
+      revalidate: false,
+    });
     mutate();
-  }, [mutate]);
+  }, [mutate, mutateCache]);
 
   return {
     requestMagicLink,

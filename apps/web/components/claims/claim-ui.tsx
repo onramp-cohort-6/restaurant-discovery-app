@@ -21,6 +21,14 @@ export function Section({
   );
 }
 
+// The ID of a field's error message, for the input's aria-describedby
+export const errorId = (fieldId: string) => `${fieldId}-error`;
+
+// Points an input at its error message while there is one, so screen readers
+// read it with the field
+export const describedBy = (fieldId: string, error?: unknown) =>
+  error ? errorId(fieldId) : undefined;
+
 // A labelled input with its error. The input is passed as the child and
 // styled here, so every field looks the same.
 export function FieldRow({
@@ -47,7 +55,11 @@ export function FieldRow({
         {label}
       </label>
       {children}
-      {error && <p className="text-sm text-error">{error}</p>}
+      {error && (
+        <p id={errorId(id)} className="text-sm text-error">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

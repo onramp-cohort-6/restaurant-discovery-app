@@ -58,7 +58,23 @@ export function MyClaimsView() {
     );
   } else {
     content = data.items.map((claim) => (
-      <ClaimCard key={claim.id} claim={claim} onChange={() => mutate()} />
+      <ClaimCard
+        key={claim.id}
+        claim={claim}
+        // The API answers with the updated claim, so the page shows it without
+        // waiting on another request that could fail
+        onChange={(updated) =>
+          mutate(
+            (current) =>
+              current && {
+                items: current.items.map((item) =>
+                  item.id === updated.id ? updated : item,
+                ),
+              },
+            { revalidate: false },
+          )
+        }
+      />
     ));
   }
 
@@ -77,7 +93,7 @@ function ClaimCard({
   onChange,
 }: {
   claim: ClaimResponse;
-  onChange: () => void;
+  onChange: (updated: ClaimResponse) => void;
 }) {
   return (
     <article
@@ -112,7 +128,7 @@ function StatusBanner({
   onChange,
 }: {
   claim: ClaimResponse;
-  onChange: () => void;
+  onChange: (updated: ClaimResponse) => void;
 }) {
   switch (claim.status) {
     case 'PENDING':
@@ -213,7 +229,7 @@ function MoreDocuments({
   onSent,
 }: {
   claimId: string;
-  onSent: () => void;
+  onSent: (updated: ClaimResponse) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
@@ -235,18 +251,19 @@ function MoreDocuments({
   const send = async () => {
     setSending(true);
     try {
-      await apiPostForm<ClaimResponse>(
+      const updated = await apiPostForm<ClaimResponse>(
         `/claims/${claimId}/documents`,
         appendDocuments(new FormData(), files),
       );
       toast.success('Documents sent. Your claim is back in the queue.');
-      onSent();
+      onSent(updated);
     } catch (error) {
       toast.error(
         error instanceof ApiError
           ? error.message
           : 'Something went wrong. Please try again.',
       );
+    } finally {
       setSending(false);
     }
   };

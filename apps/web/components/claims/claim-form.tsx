@@ -20,7 +20,7 @@ import { ApiError, apiPostForm } from '@/lib/api';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LoadError } from '@/components/discover/load-error';
 import { appendDocuments, DocumentPicker } from './document-picker';
-import { ClaimNotice, FieldRow, Section, WRAP } from './claim-ui';
+import { ClaimNotice, describedBy, FieldRow, Section, WRAP } from './claim-ui';
 
 const NO_DOCUMENT = 'Attach at least one registration document.';
 
@@ -74,11 +74,13 @@ export function ClaimForm({ restaurantId }: { restaurantId: string }) {
 
   const { name } = restaurant.data;
   const back = `/restaurants/${restaurantId}`;
-  const mine = claims.data?.items.find(
-    (claim) =>
-      claim.restaurant.id === restaurantId &&
-      (claim.status === 'PENDING' || claim.status === 'NEEDS_INFO'),
+  // The API allows one open claim per account, whatever the restaurant, and
+  // none once the account owns a restaurant
+  const items = claims.data?.items ?? [];
+  const open = items.find(
+    (claim) => claim.status === 'PENDING' || claim.status === 'NEEDS_INFO',
   );
+  const owned = items.find((claim) => claim.status === 'APPROVED');
 
   let blocked: React.ReactNode = null;
   if (isAdmin) {
@@ -91,9 +93,25 @@ export function ClaimForm({ restaurantId }: { restaurantId: string }) {
         .
       </ClaimNotice>
     );
-  } else if (mine) {
+  } else if (owned) {
     blocked = (
-      <ClaimNotice title="You already claimed this restaurant">
+      <ClaimNotice title={`You already own ${owned.restaurant.name}`}>
+        One account can own one restaurant. To claim another, use a separate
+        account.
+      </ClaimNotice>
+    );
+  } else if (open) {
+    blocked = (
+      <ClaimNotice
+        title={
+          open.restaurant.id === restaurantId
+            ? 'You already claimed this restaurant'
+            : `You have an open claim on ${open.restaurant.name}`
+        }
+      >
+        {open.restaurant.id === restaurantId
+          ? ''
+          : 'You can send one claim at a time, so wait for its decision first. '}
         <Link href="/claims" className="font-semibold underline">
           See your claim
         </Link>{' '}
@@ -201,6 +219,10 @@ function ClaimFormFields({
               id="businessName"
               autoComplete="organization"
               aria-invalid={!!errors.businessName}
+              aria-describedby={describedBy(
+                'businessName',
+                errors.businessName,
+              )}
               {...register('businessName')}
             />
           </FieldRow>
@@ -212,6 +234,10 @@ function ClaimFormFields({
             <input
               id="registrationNumber"
               aria-invalid={!!errors.registrationNumber}
+              aria-describedby={describedBy(
+                'registrationNumber',
+                errors.registrationNumber,
+              )}
               {...register('registrationNumber')}
             />
           </FieldRow>
@@ -226,6 +252,10 @@ function ClaimFormFields({
               autoComplete="tel"
               placeholder="+961 1 234 567"
               aria-invalid={!!errors.contactPhone}
+              aria-describedby={describedBy(
+                'contactPhone',
+                errors.contactPhone,
+              )}
               {...register('contactPhone')}
             />
           </FieldRow>

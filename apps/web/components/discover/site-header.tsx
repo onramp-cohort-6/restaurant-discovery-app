@@ -41,8 +41,12 @@ export function SiteHeader() {
 
   const signOut = async () => {
     await apiPost<LogoutResponse>('/auth/logout');
-    // Drop the cached user: on a 401 SWR would keep showing the old one
-    await mutate('/auth/me', undefined, { revalidate: false });
+    // Drop every cached response, not only the user: on a 401 SWR would keep
+    // showing the old data, and some of it is private (claims)
+    await mutate(() => true, undefined, { revalidate: false });
+    // Then ask again: the 401 marks the visitor signed out, and a signed-in
+    // page such as /claims sends them to sign in
+    void mutate('/auth/me');
   };
 
   return (

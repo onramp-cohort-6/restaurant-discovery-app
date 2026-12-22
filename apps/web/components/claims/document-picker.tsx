@@ -41,6 +41,7 @@ export function DocumentPicker({
 }: DocumentPickerProps) {
   const input = useRef<HTMLInputElement>(null);
   const hintId = useId();
+  const errorId = `${hintId}-error`;
   const full = files.length >= MAX_CLAIM_DOCUMENTS_PER_REQUEST;
 
   const add = (picked: FileList | null) => {
@@ -88,7 +89,7 @@ export function DocumentPicker({
         />
         <button
           type="button"
-          aria-describedby={hintId}
+          aria-describedby={error ? `${hintId} ${errorId}` : hintId}
           disabled={disabled || full}
           onClick={() => input.current?.click()}
           className="mt-1 inline-flex min-h-10 items-center rounded-full border border-line-strong bg-white px-4 text-sm font-semibold hover:bg-sand disabled:opacity-50"
@@ -96,7 +97,11 @@ export function DocumentPicker({
           {files.length ? 'Add another file' : 'Choose file'}
         </button>
       </div>
-      {error && <p className="text-sm text-error">{error}</p>}
+      {error && (
+        <p id={errorId} className="text-sm text-error">
+          {error}
+        </p>
+      )}
       {files.length > 0 && (
         <ul aria-label="Documents to send" className="flex flex-col gap-2">
           {files.map((file, index) => (
