@@ -13,6 +13,7 @@ export const claimSelect = {
   decisionReason: true,
   reviewedAt: true,
   createdAt: true,
+  updatedAt: true,
   documents: {
     select: {
       id: true,

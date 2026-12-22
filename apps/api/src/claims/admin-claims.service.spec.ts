@@ -18,6 +18,11 @@ describe('AdminClaimsService', () => {
   };
   const storage = { getDownloadUrl: jest.fn() };
   const queue = { add: jest.fn() };
+  // The claim as the admin saw it
+  const updatedAt = new Date('2026-12-20T10:00:00.000Z');
+  const seen = { updatedAt: updatedAt.toISOString() };
+  const changed =
+    'This claim changed since you opened it. Refresh and check again.';
 
   const claim = {
     id: 'claim-1',
@@ -57,8 +62,17 @@ describe('AdminClaimsService', () => {
 
   describe('approve', () => {
     it('creates the owner, rejects the others and queues the backfill', async () => {
-      await service.approve('admin-1', 'claim-1');
+      await service.approve('admin-1', 'claim-1', seen);
 
+      expect(prisma.claim.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 'claim-1',
+            status: { in: ['PENDING', 'NEEDS_INFO'] },
+            updatedAt,
+          },
+        }),
+      );
       expect(prisma.membership.create).toHaveBeenCalledWith({
         data: {
           userId: 'user-1',
@@ -90,7 +104,12 @@ describe('AdminClaimsService', () => {
       ],
       [
         'the claim was already decided',
-        () => prisma.claim.updateMany.mockResolvedValue({ count: 0 }),
+        () => {
+          prisma.claim.updateMany.mockResolvedValue({ count: 0 });
+          prisma.claim.findUnique
+            .mockResolvedValueOnce(claim)
+            .mockResolvedValueOnce({ status: 'REJECTED' });
+        },
       ],
       [
         'the claimant joined a restaurant meanwhile',
@@ -106,7 +125,7 @@ describe('AdminClaimsService', () => {
     ])('refuses when %s', async (_name, setUp) => {
       setUp();
       await expect(
-        service.approve('admin-1', 'claim-1'),
+        service.approve('admin-1', 'claim-1', seen),
       ).rejects.toBeInstanceOf(ConflictException);
       expect(prisma.membership.create).not.toHaveBeenCalled();
       expect(queue.add).not.toHaveBeenCalled();
@@ -115,25 +134,71 @@ describe('AdminClaimsService', () => {
     it('does not wait for the queue', async () => {
       queue.add.mockReturnValue(new Promise(() => {})); // Redis is down
       await expect(
-        service.approve('admin-1', 'claim-1'),
+        service.approve('admin-1', 'claim-1', seen),
       ).resolves.toMatchObject({ id: 'claim-1' });
     });
 
     it('still succeeds when the backfill cannot be queued', async () => {
       queue.add.mockRejectedValue(new Error('Redis is down'));
       await expect(
-        service.approve('admin-1', 'claim-1'),
+        service.approve('admin-1', 'claim-1', seen),
       ).resolves.toMatchObject({ id: 'claim-1' });
+    });
+  });
+
+  describe('a claim that changed since the admin opened it', () => {
+    beforeEach(() => {
+      // The claimant added documents: still open, but a newer updatedAt
+      prisma.claim.updateMany.mockResolvedValue({ count: 0 });
+      prisma.claim.findUnique.mockResolvedValue(claim);
+    });
+
+    it('is not approved, and nobody becomes its owner', async () => {
+      await expect(service.approve('admin-1', 'claim-1', seen)).rejects.toThrow(
+        changed,
+      );
+      expect(prisma.membership.create).not.toHaveBeenCalled();
+      expect(queue.add).not.toHaveBeenCalled();
+    });
+
+    it('is not rejected', async () => {
+      await expect(
+        service.reject('admin-1', 'claim-1', { ...seen, reason: 'No proof' }),
+      ).rejects.toThrow(changed);
+      expect(prisma.claim.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 'claim-1',
+            status: { in: ['PENDING', 'NEEDS_INFO'] },
+            updatedAt,
+          },
+        }),
+      );
+    });
+
+    it('gets no new request for proof', async () => {
+      await expect(
+        service.requestInfo('admin-1', 'claim-1', {
+          ...seen,
+          reason: 'Send the certificate',
+        }),
+      ).rejects.toThrow(changed);
     });
   });
 
   it('only asks for more proof on a pending claim', async () => {
     prisma.claim.updateMany.mockResolvedValue({ count: 0 });
+    prisma.claim.findUnique.mockResolvedValue({ status: 'NEEDS_INFO' });
     await expect(
-      service.requestInfo('admin-1', 'claim-1', 'Send the certificate'),
-    ).rejects.toBeInstanceOf(ConflictException);
+      service.requestInfo('admin-1', 'claim-1', {
+        ...seen,
+        reason: 'Send the certificate',
+      }),
+    ).rejects.toThrow('This claim is already waiting for more proof.');
     expect(prisma.claim.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'claim-1', status: 'PENDING' } }),
+      expect.objectContaining({
+        where: { id: 'claim-1', status: 'PENDING', updatedAt },
+      }),
     );
   });
 
@@ -141,7 +206,7 @@ describe('AdminClaimsService', () => {
     prisma.claim.updateMany.mockResolvedValue({ count: 0 });
     prisma.claim.findUnique.mockResolvedValue(null);
     await expect(
-      service.reject('admin-1', 'claim-x', 'No proof'),
+      service.reject('admin-1', 'claim-x', { ...seen, reason: 'No proof' }),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
