@@ -4,6 +4,7 @@ import useSWR, { useSWRConfig } from 'swr';
 import { useCallback, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { apiPost, ApiError } from '@/lib/api';
+import { isPrivateKey } from '@/lib/private-keys';
 import type {
   LogoutResponse,
   MagicLinkRequest,
@@ -50,13 +51,13 @@ export function useUser(options: UseUserOptions = {}): UseUserReturn {
     { revalidateOnFocus: true },
   );
 
-  // When the account changes or the session ends, drop everything cached for
-  // the previous one (claims are private) and reload what's on screen
+  // When the account changes or the session ends, drop the previous account's
+  // private data (claims) and reload what's on screen. Public data stays.
   const userId = error?.status === 401 ? null : data?.id;
   useEffect(() => {
     if (userId === undefined) return;
     if (lastUserId !== undefined && lastUserId !== userId) {
-      void mutateCache((key) => key !== '/auth/me', undefined, {
+      void mutateCache(isPrivateKey, undefined, {
         revalidate: userId !== null,
       });
     }
@@ -107,9 +108,7 @@ export function useAuth() {
   const logout = useCallback(async () => {
     await apiPost<LogoutResponse>('/auth/logout');
     // Drop the previous account's private data (claims) before anything renders
-    await mutateCache((key) => key !== '/auth/me', undefined, {
-      revalidate: false,
-    });
+    await mutateCache(isPrivateKey, undefined, { revalidate: false });
     mutate();
   }, [mutate, mutateCache]);
 

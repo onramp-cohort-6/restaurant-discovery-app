@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSWRConfig } from 'swr';
+import { isPrivateKey } from '@/lib/private-keys';
 import {
   ChevronDown,
   LogOut,
@@ -41,12 +42,12 @@ export function SiteHeader() {
 
   const signOut = async () => {
     await apiPost<LogoutResponse>('/auth/logout');
-    // Drop every cached response, not only the user: on a 401 SWR would keep
-    // showing the old data, and some of it is private (claims)
-    await mutate(() => true, undefined, { revalidate: false });
-    // Then ask again: the 401 marks the visitor signed out, and a signed-in
-    // page such as /claims sends them to sign in
-    void mutate('/auth/me');
+    // Drop the account's private data (claims). Public data stays, so a
+    // restaurant page keeps showing
+    await mutate(isPrivateKey, undefined, { revalidate: false });
+    // Then drop the user and ask again: the 401 marks the visitor signed out,
+    // and a signed-in page such as /claims sends them to sign in
+    void mutate('/auth/me', undefined);
   };
 
   return (
