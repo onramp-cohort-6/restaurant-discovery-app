@@ -257,16 +257,20 @@ describe('Browse and filter (e2e)', () => {
       expect(body.tags.length).toBeGreaterThan(0);
     });
 
-    it('lists only areas that have a branch', async () => {
+    it('names areas with no branch too, for old links to them', async () => {
       const response = await request(app.getHttpServer())
         .get('/catalogue/options')
         .expect(200);
-      const slugs = (response.body as CatalogueOptionsResponse).cities
-        .flatMap((city) => city.areas.map((area) => area.slug))
-        .sort();
+      const areas = (response.body as CatalogueOptionsResponse).cities.flatMap(
+        (city) => city.areas,
+      );
+      expect(areas).toContainEqual({
+        slug: 'tariq-el-jdideh',
+        name: 'Tariq El Jdideh',
+      });
+      // The menu hides it, because it has no count
       const { areaCounts } = await search({});
-      expect(slugs).toEqual(Object.keys(areaCounts).sort());
-      expect(slugs).not.toContain('tariq-el-jdideh');
+      expect(areaCounts).not.toHaveProperty('tariq-el-jdideh');
     });
   });
 });
