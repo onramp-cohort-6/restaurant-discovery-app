@@ -10,10 +10,20 @@ export class ApiError extends Error {
   }
 }
 
+// A request that never got an answer (API down or restarting, no network):
+// status 0, so pages can tell it apart from an HTTP error and offer a retry
+export const NETWORK_ERROR_STATUS = 0;
+
 export async function fetcher<T>(endpoint: string): Promise<T> {
-  const res = await fetch(`${API_URL}${endpoint}`, {
-    credentials: 'include',
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${endpoint}`, { credentials: 'include' });
+  } catch {
+    throw new ApiError(
+      NETWORK_ERROR_STATUS,
+      'Couldn’t reach the server. Check your connection and try again.',
+    );
+  }
 
   if (!res.ok) {
     const error = await res

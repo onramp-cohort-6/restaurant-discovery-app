@@ -8,6 +8,7 @@ import type {
 import { useRestaurant } from '@/hooks/use-restaurant';
 import { formatPricePerPerson, formatTimeOfDay, initials } from '@/lib/format';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ClaimLink } from '@/components/claims/claim-link';
 import { CheckIcon, StarIcon } from './icons';
 import { LoadError } from './load-error';
 import { PhotoPlaceholder } from './photo-placeholder';
@@ -102,6 +103,12 @@ function Restaurant({ restaurant }: { restaurant: RestaurantDetailResponse }) {
             Each branch is reviewed on its own, so you know what to expect from
             the one you visit.
           </p>
+          {!restaurant.claimed && (
+            <ClaimLink
+              restaurantId={restaurant.id}
+              className="mt-2 leading-normal text-ink-muted"
+            />
+          )}
         </div>
       </section>
 

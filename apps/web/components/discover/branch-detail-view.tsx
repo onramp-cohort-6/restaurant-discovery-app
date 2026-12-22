@@ -12,6 +12,7 @@ import {
   safeExternalUrl,
 } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { ClaimLink } from '@/components/claims/claim-link';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   ArrowRightIcon,
@@ -246,7 +247,7 @@ function BranchDetail({
               <ArrowRightIcon size={18} />
             </Link>
           )}
-          {/* Unclaimed: "Is this your business?" claim link (Dev 3) goes here */}
+          {!claimed && <ClaimLink restaurantId={restaurant.id} />}
         </aside>
       </div>
     </>
