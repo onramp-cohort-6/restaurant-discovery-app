@@ -17,7 +17,6 @@ import {
   SESSION_TTL_SECONDS,
   sessionCookieOptions,
 } from './session.constants';
-import { toUserResponse } from './to-user-response';
 import {
   magicLinkRequestSchema,
   magicLinkVerifyRequestSchema,
@@ -26,7 +25,7 @@ import {
   type MagicLinkResponse,
   type MagicLinkVerifyRequest,
   type MagicLinkVerifyResponse,
-  type UserResponse,
+  type MeResponse,
 } from '@repo/contracts';
 import type { User } from '@repo/db';
 import { ZodValidationPipe } from '../common/pipes';
@@ -86,7 +85,11 @@ export class AuthController {
   }
 
   @Get('me')
-  getCurrentUser(@CurrentUser() user: User): UserResponse {
-    return toUserResponse(user);
+  getCurrentUser(
+    @CurrentUser() user: User,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<MeResponse> {
+    // Not @CurrentMembership(): that refuses diners and admins, who have none
+    return this.authService.getMe(user, request.membership ?? null);
   }
 }

@@ -71,17 +71,12 @@ function Breadcrumb({
       {branch && restaurant && (
         <>
           <span aria-hidden>/</span>
-          {/* An unclaimed listing has no restaurant page link, as designed */}
-          {restaurant.claimed ? (
-            <Link
-              href={`/restaurants/${restaurant.id}`}
-              className="font-semibold text-terracotta underline hover:text-terracotta-dark"
-            >
-              {restaurant.name}
-            </Link>
-          ) : (
-            <span>{restaurant.name}</span>
-          )}
+          <Link
+            href={`/restaurants/${restaurant.id}`}
+            className="font-semibold text-terracotta underline hover:text-terracotta-dark"
+          >
+            {restaurant.name}
+          </Link>
           <span aria-hidden>/</span>
           <span>{branch.area.name}</span>
         </>
@@ -223,30 +218,28 @@ function BranchDetail({
             <Contact branch={branch} price={claimed ? price : null} />
           </div>
 
-          {claimed && (
-            <Link
-              href={`/restaurants/${restaurant.id}`}
-              className="group flex items-center gap-3.5 overflow-hidden rounded-[20px] border border-line bg-white px-5 py-[18px] text-ink"
+          <Link
+            href={`/restaurants/${restaurant.id}`}
+            className="group flex items-center gap-3.5 overflow-hidden rounded-[20px] border border-line bg-white px-5 py-[18px] text-ink"
+          >
+            <span
+              aria-hidden
+              className="inline-flex size-12 flex-none items-center justify-center rounded-[14px] bg-terracotta font-display font-extrabold text-white"
             >
-              <span
-                aria-hidden
-                className="inline-flex size-12 flex-none items-center justify-center rounded-[14px] bg-terracotta font-display font-extrabold text-white"
-              >
-                {initials(restaurant.name)}
+              {initials(restaurant.name)}
+            </span>
+            <span className="flex flex-1 flex-col gap-0.5">
+              <span className="font-semibold group-hover:text-terracotta">
+                Part of {restaurant.name}
               </span>
-              <span className="flex flex-1 flex-col gap-0.5">
-                <span className="font-semibold group-hover:text-terracotta">
-                  Part of {restaurant.name}
-                </span>
-                <span className="text-sm text-ink-muted">
-                  {restaurant.branchCount > 1
-                    ? `See all ${restaurant.branchCount} locations`
-                    : 'See the restaurant'}
-                </span>
+              <span className="text-sm text-ink-muted">
+                {restaurant.branchCount > 1
+                  ? `See all ${restaurant.branchCount} locations`
+                  : 'See the restaurant'}
               </span>
-              <ArrowRightIcon size={18} />
-            </Link>
-          )}
+            </span>
+            <ArrowRightIcon size={18} />
+          </Link>
           {!claimed && <ClaimLink restaurantId={restaurant.id} />}
         </aside>
       </div>

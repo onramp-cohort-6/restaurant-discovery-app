@@ -11,7 +11,7 @@ import type {
   MagicLinkResponse,
   MagicLinkVerifyRequest,
   MagicLinkVerifyResponse,
-  UserResponse,
+  MeResponse,
 } from '@repo/contracts';
 
 interface UseUserOptions {
@@ -19,7 +19,8 @@ interface UseUserOptions {
 }
 
 interface UseUserReturn {
-  user: UserResponse | undefined;
+  /** The signed-in user, with their restaurant membership (null if none) */
+  user: MeResponse | undefined;
   isLoading: boolean;
   isAuthenticated: boolean;
   error: ApiError | undefined;
@@ -46,7 +47,7 @@ export function useUser(options: UseUserOptions = {}): UseUserReturn {
   const { mutate: mutateCache } = useSWRConfig();
   // Checked again whenever the tab gets focus: another tab may have signed
   // out or into another account, and every tab shares the session cookie
-  const { data, error, isLoading, mutate } = useSWR<UserResponse, ApiError>(
+  const { data, error, isLoading, mutate } = useSWR<MeResponse, ApiError>(
     '/auth/me',
     { revalidateOnFocus: true },
   );
