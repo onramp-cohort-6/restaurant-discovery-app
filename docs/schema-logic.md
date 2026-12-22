@@ -133,10 +133,13 @@ Why it's built this way:
 
 - **Every import is logged,** as the requirements ask, and the admin panel reads these tables.
 - **The owner's edits win:** once a restaurant is claimed, an import leaves it alone and logs `SKIPPED_CLAIMED`.
+- **A run's `status`** is RUNNING until it ends, then SUCCEEDED, PARTIAL (some items failed) or FAILED. `source` matches the `externalSource` the run writes on restaurants and branches.
+- **An item is written once and never changed.** It names the record by `entity` (RESTAURANT, BRANCH or REVIEW) and `externalId`; `changes` holds the fields an update changed, and `error` why an item failed.
+- **Logs outlive what they point to:** deleting a restaurant or the admin who started a run sets `ImportItem.restaurantId` or `ImportRun.triggeredById` to null, and deleting a run deletes its items. `triggeredById` is also null for a run started from the command line.
 
 ## How tenants stay apart
 
-1. **Prisma extension** (`PrismaService.forTenant()`): adds `where restaurantId = …` to owner-portal queries and tenant jobs in one central place, not in each handler, and for a manager narrows them to their branch. It sets `restaurantId` on new rows and refuses to change it. It refuses global tables: those without `restaurantId`, and `Claim`, which points to a restaurant but isn't its data (`ImportItem` will need the same when it's added). It also refuses what it can't scope: nested writes (a `connect` can move a row into another restaurant through a composite relation) and raw SQL. `ReviewReply` has no `branchId`, so a manager's replies are narrowed through their review (decided 16 Dec: the column would save one lookup when a manager replies, which isn't worth a migration and another unique index on `Review`).
+1. **Prisma extension** (`PrismaService.forTenant()`): adds `where restaurantId = …` to owner-portal queries and tenant jobs in one central place, not in each handler, and for a manager narrows them to their branch. It sets `restaurantId` on new rows and refuses to change it. It refuses global tables: those without `restaurantId`, and `Claim` and `ImportItem`, which point to a restaurant but aren't its data. It also refuses what it can't scope: nested writes (a `connect` can move a row into another restaurant through a composite relation) and raw SQL. `ReviewReply` has no `branchId`, so a manager's replies are narrowed through their review (decided 16 Dec: the column would save one lookup when a manager replies, which isn't worth a migration and another unique index on `Review`).
 
    Last, it refuses writes the staff may not make: deleting a branch (it's archived, because a delete would take its reviews with it) or the restaurant, changing a review (staff can only reply and report), and moving a reply to another review. A manager's client can read `Membership` but not change it, because managing the staff is the owner's job.
 
