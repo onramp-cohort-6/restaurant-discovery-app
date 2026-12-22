@@ -17,6 +17,7 @@ Run these from the repo root:
 npm run db:migrate -- --name <change>  # Create + apply a new migration, regenerate the client
 npm run db:deploy                      # Apply pending migrations only
 npm run db:seed                        # Run seeders (safe to re-run)
+npm run db:import                      # Load the real listings from data/ (safe to re-run)
 npm run db:reset                       # Drop, recreate, re-migrate, re-seed (destructive)
 npm run db:generate                    # Regenerate Prisma client
 ```

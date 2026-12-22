@@ -120,6 +120,7 @@ npm run db:migrate -- --name add_projects
 | `npm run db:migrate`  | Create + apply a migration from your schema changes, update the client |
 | `npm run db:deploy`   | Apply existing migrations, for example after pulling                   |
 | `npm run db:seed`     | Insert the sample data (safe to re-run)                                |
+| `npm run db:import`   | Load the real listings from `packages/database/data/` (safe to re-run) |
 | `npm run db:reset`    | Delete **all** local data, re-apply migrations and seed                |
 | `npm run db:generate` | Regenerate the Prisma client                                           |
 
