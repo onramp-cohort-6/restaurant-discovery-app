@@ -34,13 +34,34 @@ function isAuthRoute(pathname: string): boolean {
   );
 }
 
+// The account this tab last saw: a user ID, null when signed out, undefined
+// before the first answer. Shared by every useUser() in the tab.
+let lastUserId: string | null | undefined;
+
 export function useUser(options: UseUserOptions = {}): UseUserReturn {
   const { redirectOnUnauthenticated = true } = options;
   const router = useRouter();
   const pathname = usePathname();
+  const { mutate: mutateCache } = useSWRConfig();
+  // Checked again whenever the tab gets focus: another tab may have signed
+  // out or into another account, and every tab shares the session cookie
   const { data, error, isLoading, mutate } = useSWR<UserResponse, ApiError>(
     '/auth/me',
+    { revalidateOnFocus: true },
   );
+
+  // When the account changes or the session ends, drop everything cached for
+  // the previous one (claims are private) and reload what's on screen
+  const userId = error?.status === 401 ? null : data?.id;
+  useEffect(() => {
+    if (userId === undefined) return;
+    if (lastUserId !== undefined && lastUserId !== userId) {
+      void mutateCache((key) => key !== '/auth/me', undefined, {
+        revalidate: userId !== null,
+      });
+    }
+    lastUserId = userId;
+  }, [userId, mutateCache]);
 
   // Redirect to login if session is invalid (401 Unauthorized)
   // Skip redirect if already on an auth route

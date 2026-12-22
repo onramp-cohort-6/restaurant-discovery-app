@@ -72,10 +72,11 @@ export function ClaimsQueue() {
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const label = FILTERS.find((f) => f.value === filter)?.label.toLowerCase();
 
-  // A decision can empty the last page: move back to the new last one
+  // A decision can empty the last page: move back to the new last one. Only
+  // once this page has loaded: while it loads there's no total to go by
   useEffect(() => {
-    if (page > pages) setPage(pages);
-  }, [page, pages]);
+    if (data && page > pages) setPage(pages);
+  }, [data, page, pages]);
 
   return (
     <>
@@ -245,9 +246,11 @@ type Decision = 'approve' | 'reject' | 'request-info';
 
 function ClaimRow({ claim }: { claim: AdminClaimResponse }) {
   const [decision, setDecision] = useState<Decision | null>(null);
-  // The button that opened a dialog gets focus back when it closes; after a
-  // decision the row may be gone, so the queue's heading takes it instead
+  // A cancelled dialog gives focus back to the button that opened it. After a
+  // decision the queue reloads and can remove this row a moment later, so the
+  // queue's heading takes focus instead
   const opener = useRef<HTMLButtonElement | null>(null);
+  const decided = useRef(false);
   const open =
     (next: Decision) => (event: React.MouseEvent<HTMLButtonElement>) => {
       opener.current = event.currentTarget;
@@ -255,8 +258,12 @@ function ClaimRow({ claim }: { claim: AdminClaimResponse }) {
     };
   const returnFocus = (event: Event) => {
     event.preventDefault();
-    if (opener.current?.isConnected) opener.current.focus();
-    else document.getElementById(QUEUE_TITLE_ID)?.focus();
+    if (!decided.current && opener.current?.isConnected) {
+      opener.current.focus();
+    } else {
+      document.getElementById(QUEUE_TITLE_ID)?.focus();
+    }
+    decided.current = false;
   };
   const badge = STATUS_BADGES[claim.status];
   const isOpen = claim.status === 'PENDING' || claim.status === 'NEEDS_INFO';
@@ -341,6 +348,7 @@ function ClaimRow({ claim }: { claim: AdminClaimResponse }) {
           claim={claim}
           onClose={() => setDecision(null)}
           onCloseAutoFocus={returnFocus}
+          onDecided={() => (decided.current = true)}
         />
       )}
       {(decision === 'reject' || decision === 'request-info') && (
@@ -349,6 +357,7 @@ function ClaimRow({ claim }: { claim: AdminClaimResponse }) {
           decision={decision}
           onClose={() => setDecision(null)}
           onCloseAutoFocus={returnFocus}
+          onDecided={() => (decided.current = true)}
         />
       )}
     </article>
@@ -401,7 +410,11 @@ function DocumentLink({
   );
 }
 
-function useDecide(claim: AdminClaimResponse, onClose: () => void) {
+function useDecide(
+  claim: AdminClaimResponse,
+  onClose: () => void,
+  onDecided: () => void,
+) {
   const { mutate } = useSWRConfig();
   return async (decision: Decision, body?: ClaimDecisionRequest) => {
     try {
@@ -416,6 +429,7 @@ function useDecide(claim: AdminClaimResponse, onClose: () => void) {
             ? 'Claim rejected. The claimant can see your reason.'
             : 'Asked for more proof. The claim waits for their documents.',
       );
+      onDecided();
       onClose();
     } catch (error) {
       toast.error(
@@ -433,10 +447,16 @@ interface DialogProps {
   claim: AdminClaimResponse;
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
+  onDecided: () => void;
 }
 
-function ApproveDialog({ claim, onClose, onCloseAutoFocus }: DialogProps) {
-  const decide = useDecide(claim, onClose);
+function ApproveDialog({
+  claim,
+  onClose,
+  onCloseAutoFocus,
+  onDecided,
+}: DialogProps) {
+  const decide = useDecide(claim, onClose, onDecided);
   const [busy, setBusy] = useState(false);
   const others = claim.competingClaims;
 
@@ -487,8 +507,9 @@ function ReasonDialog({
   decision,
   onClose,
   onCloseAutoFocus,
+  onDecided,
 }: DialogProps & { decision: 'reject' | 'request-info' }) {
-  const decide = useDecide(claim, onClose);
+  const decide = useDecide(claim, onClose, onDecided);
   const {
     register,
     handleSubmit,
