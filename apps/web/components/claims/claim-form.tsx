@@ -168,8 +168,9 @@ export function ClaimForm({ restaurantId }: { restaurantId: string }) {
         </h1>
         <p className="max-w-[62ch] leading-normal text-[#3A2A1C]">
           Tell us who you are and send proof that you own it. A Tawla admin
-          checks every claim before you can manage the listing. One account can
-          own one restaurant.
+          checks every claim before you can manage the listing.
+          {/* A notice below would only repeat it, and "own" doesn't fit a manager */}
+          {!blocked && ' One account can own one restaurant.'}
         </p>
       </header>
       {blocked ?? <ClaimFormFields restaurantId={restaurantId} back={back} />}
