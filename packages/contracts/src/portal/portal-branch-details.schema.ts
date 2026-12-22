@@ -1,11 +1,14 @@
 import { z } from 'zod';
-import { portalLineSchema, portalOptionalTextSchema } from './portal-text.schema';
+import {
+  portalLineSchema,
+  portalOptionalTextSchema,
+} from './portal-text.schema';
 
 export const BRANCH_NAME_MAX = 120;
 export const MAX_PRICE_PER_PERSON = 1000;
 
-// A branch's details, as the owner portal edits them (shared by create and
-// update). An empty optional field is saved as null.
+// A branch's details, as the owner portal edits them. An empty optional
+// field is saved as null.
 export const portalBranchDetailsSchema = z.object({
   name: portalLineSchema(BRANCH_NAME_MAX),
   areaSlug: z.string().min(1, 'Pick an area').max(100),

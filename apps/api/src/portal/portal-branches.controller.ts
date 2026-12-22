@@ -7,18 +7,17 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import type { User } from '@repo/db';
 import {
-  portalBranchCreateRequestSchema,
-  portalBranchUpdateRequestSchema,
+  portalBranchSaveRequestSchema,
   portalPhotoOrderRequestSchema,
-  type PortalBranchCreateRequest,
   type PortalBranchListResponse,
   type PortalBranchResponse,
-  type PortalBranchUpdateRequest,
+  type PortalBranchSaveRequest,
   type PortalPhotoOrderRequest,
 } from '@repo/contracts';
 import {
@@ -53,8 +52,8 @@ export class PortalBranchesController {
   @Post()
   create(
     @CurrentMembership() membership: TenantMembership,
-    @Body(new ZodValidationPipe(portalBranchCreateRequestSchema))
-    body: PortalBranchCreateRequest,
+    @Body(new ZodValidationPipe(portalBranchSaveRequestSchema))
+    body: PortalBranchSaveRequest,
   ): Promise<PortalBranchResponse> {
     return this.branches.create(membership, body);
   }
@@ -69,12 +68,12 @@ export class PortalBranchesController {
   }
 
   @TenantRoles('OWNER', 'MANAGER')
-  @Patch(':id')
+  @Put(':id')
   update(
     @CurrentMembership() membership: TenantMembership,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body(new ZodValidationPipe(portalBranchUpdateRequestSchema))
-    body: PortalBranchUpdateRequest,
+    @Body(new ZodValidationPipe(portalBranchSaveRequestSchema))
+    body: PortalBranchSaveRequest,
   ): Promise<PortalBranchResponse> {
     return this.branches.update(membership, id, body);
   }

@@ -6,13 +6,16 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@repo/db';
 import type {
-  PortalBranchCreateRequest,
+  OpeningHours,
   PortalBranchListResponse,
   PortalBranchResponse,
-  PortalBranchUpdateRequest,
+  PortalBranchSaveRequest,
 } from '@repo/contracts';
 import type { TenantMembership } from '../auth/membership.service';
-import { PrismaService } from '../database/prisma.service';
+import {
+  PrismaService,
+  type TenantPrismaClient,
+} from '../database/prisma.service';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
 import { StorageService } from '../storage/storage.service';
 import { afterCommit } from './after-commit';
@@ -26,6 +29,10 @@ export const BRANCH_HAS_MANAGER =
   'This branch has a manager. Move or remove them before archiving it.';
 const TAGS_CHANGED =
   'This branch’s tags changed while you were editing. Reload and try again.';
+
+type TenantTransaction = Parameters<
+  Parameters<TenantPrismaClient['$transaction']>[0]
+>[0];
 
 const photoOrder: Prisma.BranchPhotoOrderByWithRelationInput[] = [
   { position: 'asc' },
@@ -140,94 +147,60 @@ export class PortalBranchesService {
     };
   }
 
-  /** Owner only (the tenant client refuses a manager's create) */
+  /**
+   * Owner only (the tenant client refuses a manager's create): a new branch
+   * with its details, hours and tags, in one transaction.
+   */
   async create(
     membership: TenantMembership,
-    input: PortalBranchCreateRequest,
+    input: PortalBranchSaveRequest,
   ): Promise<PortalBranchResponse> {
-    const { areaSlug, ...details } = input;
+    const { areaSlug, openingHours, tagSlugs, ...details } = input;
     const areaId = await this.catalogue.areaId(areaSlug);
-    const branch = await this.prisma.forTenant(membership).branch.create({
-      data: { ...details, areaId, restaurantId: membership.restaurantId },
-      select: { id: true },
-    });
-    await this.queueBranch(membership, branch.id);
-    return this.get(membership, branch.id);
+    const tagIds = await this.catalogue.tagIds(tagSlugs);
+
+    const branchId = await this.prisma
+      .forTenant(membership)
+      .$transaction(async (tx) => {
+        const branch = await tx.branch.create({
+          data: { ...details, areaId, restaurantId: membership.restaurantId },
+          select: { id: true },
+        });
+        await this.saveHoursAndTags(tx, membership, branch.id, {
+          openingHours,
+          tagIds,
+        });
+        return branch.id;
+      });
+
+    await this.queueBranch(membership, branchId);
+    return this.get(membership, branchId);
   }
 
   /**
    * The editor's Save: details, the whole week of hours and the set of tags,
-   * in one transaction. A removed tag is turned off (`active = false`) rather
-   * than deleted, so imports and AI can't bring it back; a tag the staff add
-   * has source OWNER.
+   * in one transaction that first locks the branch.
    */
   async update(
     membership: TenantMembership,
     branchId: string,
-    input: PortalBranchUpdateRequest,
+    input: PortalBranchSaveRequest,
   ): Promise<PortalBranchResponse> {
     const { areaSlug, openingHours, tagSlugs, ...details } = input;
-    const areaId =
-      areaSlug === undefined
-        ? undefined
-        : await this.catalogue.areaId(areaSlug);
-    const tagIds =
-      tagSlugs === undefined
-        ? undefined
-        : await this.catalogue.tagIds(tagSlugs);
+    const areaId = await this.catalogue.areaId(areaSlug);
+    const tagIds = await this.catalogue.tagIds(tagSlugs);
 
     try {
       await this.prisma.forTenant(membership).$transaction(async (tx) => {
         await lockEditableBranch(tx, branchId);
-        if (areaId !== undefined || Object.keys(details).length > 0) {
-          await tx.branch.update({
-            where: { id: branchId },
-            data: { ...details, areaId },
-          });
-        }
-
-        if (openingHours) {
-          await tx.openingHours.deleteMany({ where: { branchId } });
-          if (openingHours.length > 0) {
-            await tx.openingHours.createMany({
-              data: openingHours.map((period) => ({
-                ...period,
-                branchId,
-                restaurantId: membership.restaurantId,
-              })),
-            });
-          }
-        }
-
-        if (tagIds) {
-          const existing = await tx.branchTag.findMany({
-            where: { branchId },
-            select: { id: true, tagId: true, active: true },
-          });
-          const changes = planTagChanges(existing, tagIds);
-          if (changes.deactivate.length > 0) {
-            await tx.branchTag.updateMany({
-              where: { id: { in: changes.deactivate } },
-              data: { active: false },
-            });
-          }
-          if (changes.reactivate.length > 0) {
-            await tx.branchTag.updateMany({
-              where: { id: { in: changes.reactivate } },
-              data: { active: true, source: 'OWNER' },
-            });
-          }
-          if (changes.create.length > 0) {
-            await tx.branchTag.createMany({
-              data: changes.create.map((tagId) => ({
-                branchId,
-                restaurantId: membership.restaurantId,
-                tagId,
-                source: 'OWNER' as const,
-              })),
-            });
-          }
-        }
+        await tx.branch.update({
+          where: { id: branchId },
+          data: { ...details, areaId },
+        });
+        await this.saveHoursAndTags(tx, membership, branchId, {
+          openingHours,
+          tagIds,
+        });
       });
     } catch (error) {
       // BranchTag [branchId, tagId]: an import or AI job added the tag meanwhile
@@ -242,6 +215,62 @@ export class PortalBranchesService {
 
     await this.queueBranch(membership, branchId);
     return this.get(membership, branchId);
+  }
+
+  /**
+   * Replaces the week of hours, and makes the branch's active tags exactly
+   * `tagIds`. A removed tag is turned off (`active = false`) rather than
+   * deleted, so imports and AI can't bring it back; a tag the staff add has
+   * source OWNER.
+   */
+  private async saveHoursAndTags(
+    tx: TenantTransaction,
+    membership: TenantMembership,
+    branchId: string,
+    {
+      openingHours,
+      tagIds,
+    }: { openingHours: OpeningHours[]; tagIds: string[] },
+  ): Promise<void> {
+    const { restaurantId } = membership;
+    await tx.openingHours.deleteMany({ where: { branchId } });
+    if (openingHours.length > 0) {
+      await tx.openingHours.createMany({
+        data: openingHours.map((period) => ({
+          ...period,
+          branchId,
+          restaurantId,
+        })),
+      });
+    }
+
+    const existing = await tx.branchTag.findMany({
+      where: { branchId },
+      select: { id: true, tagId: true, active: true },
+    });
+    const changes = planTagChanges(existing, tagIds);
+    if (changes.deactivate.length > 0) {
+      await tx.branchTag.updateMany({
+        where: { id: { in: changes.deactivate } },
+        data: { active: false },
+      });
+    }
+    if (changes.reactivate.length > 0) {
+      await tx.branchTag.updateMany({
+        where: { id: { in: changes.reactivate } },
+        data: { active: true, source: 'OWNER' },
+      });
+    }
+    if (changes.create.length > 0) {
+      await tx.branchTag.createMany({
+        data: changes.create.map((tagId) => ({
+          branchId,
+          restaurantId,
+          tagId,
+          source: 'OWNER' as const,
+        })),
+      });
+    }
   }
 
   /**

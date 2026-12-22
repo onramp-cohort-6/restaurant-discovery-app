@@ -62,20 +62,32 @@ describe('Owner portal (e2e)', () => {
     http().get(path).set('Cookie', cookie);
   const patch = (path: string, cookie: string, body: object) =>
     http().patch(path).set('Cookie', cookie).send(body);
+  const put = (path: string, cookie: string, body: object) =>
+    http().put(path).set('Cookie', cookie).send(body);
   const post = (path: string, cookie: string, body?: object) =>
     http().post(path).set('Cookie', cookie).send(body);
   const upload = (path: string, cookie: string) =>
     http().post(path).set('Cookie', cookie).attach('file', PNG, 'photo.png');
 
+  // A whole branch form, as the portal sends it
+  const branchForm = (changes: object = {}) => ({
+    name: 'Cedar & Thyme Test',
+    areaSlug: 'badaro',
+    address: '',
+    phone: null,
+    mapUrl: null,
+    avgPricePerPerson: 25,
+    openingHours: [],
+    tagSlugs: [],
+    ...changes,
+  });
+
   const newBranch = async (name: string) => {
-    const response = await post('/portal/branches', ownerCedar, {
-      name,
-      areaSlug: 'badaro',
-      address: '',
-      phone: null,
-      mapUrl: null,
-      avgPricePerPerson: 25,
-    }).expect(201);
+    const response = await post(
+      '/portal/branches',
+      ownerCedar,
+      branchForm({ name }),
+    ).expect(201);
     const branch = response.body as PortalBranchResponse;
     createdBranchIds.push(branch.id);
     return branch;
@@ -165,14 +177,7 @@ describe('Owner portal (e2e)', () => {
         403,
       );
       await upload('/portal/restaurant/logo', managerCedar).expect(403);
-      await post('/portal/branches', managerCedar, {
-        name: 'Mine',
-        areaSlug: 'hamra',
-        address: null,
-        phone: null,
-        mapUrl: null,
-        avgPricePerPerson: null,
-      }).expect(403);
+      await post('/portal/branches', managerCedar, branchForm()).expect(403);
       await post(`/portal/branches/${hamra.id}/archive`, managerCedar).expect(
         403,
       );
@@ -193,9 +198,7 @@ describe('Owner portal (e2e)', () => {
     it("answers 404 to Cedar & Thyme's owner on Trattoria Sole's branches", async () => {
       const id = gemmayzeh.id;
       await get(`/portal/branches/${id}`, ownerCedar).expect(404);
-      await patch(`/portal/branches/${id}`, ownerCedar, {
-        phone: '01 000 000',
-      }).expect(404);
+      await put(`/portal/branches/${id}`, ownerCedar, branchForm()).expect(404);
       await upload(`/portal/branches/${id}/photos`, ownerCedar).expect(404);
       await patch(`/portal/branches/${id}/photos`, ownerCedar, {
         photoIds: [],
@@ -206,9 +209,11 @@ describe('Owner portal (e2e)', () => {
 
     it("answers 404 to Cedar & Thyme's manager on Trattoria Sole's branch", async () => {
       await get(`/portal/branches/${verdun.id}`, managerCedar).expect(404);
-      await patch(`/portal/branches/${verdun.id}`, managerCedar, {
-        phone: '01 000 000',
-      }).expect(404);
+      await put(
+        `/portal/branches/${verdun.id}`,
+        managerCedar,
+        branchForm(),
+      ).expect(404);
       await upload(`/portal/branches/${verdun.id}/photos`, managerCedar).expect(
         404,
       );
@@ -216,9 +221,11 @@ describe('Owner portal (e2e)', () => {
 
     it('answers 404 to a manager on another branch of their own restaurant', async () => {
       await get(`/portal/branches/${achrafieh.id}`, managerCedar).expect(404);
-      await patch(`/portal/branches/${achrafieh.id}`, managerCedar, {
-        phone: '01 000 000',
-      }).expect(404);
+      await put(
+        `/portal/branches/${achrafieh.id}`,
+        managerCedar,
+        branchForm(),
+      ).expect(404);
       await upload(
         `/portal/branches/${achrafieh.id}/photos`,
         managerCedar,
@@ -252,15 +259,24 @@ describe('Owner portal (e2e)', () => {
       );
     });
 
-    it('lets a manager edit their own branch', async () => {
-      const response = await patch(
-        `/portal/branches/${hamra.id}`,
-        managerCedar,
-        {
-          phone: hamra.phone,
-        },
-      ).expect(200);
-      expect((response.body as PortalBranchResponse).id).toBe(hamra.id);
+    it('lets a manager save their own branch (unchanged)', async () => {
+      const path = `/portal/branches/${hamra.id}`;
+      const current = (await get(path, managerCedar).expect(200))
+        .body as PortalBranchResponse;
+      const response = await put(path, managerCedar, {
+        name: current.name,
+        areaSlug: current.area.slug,
+        address: current.address,
+        phone: current.phone,
+        mapUrl: current.mapUrl,
+        avgPricePerPerson: current.avgPricePerPerson,
+        openingHours: current.openingHours,
+        tagSlugs: current.tags.map((tag) => tag.slug),
+      }).expect(200);
+      expect(response.body).toEqual({
+        ...current,
+        photos: expect.any(Array) as unknown,
+      });
     });
   });
 
@@ -286,17 +302,17 @@ describe('Owner portal (e2e)', () => {
 
     it('saves details, hours and tags together', async () => {
       const branch = await newBranch('Cedar & Thyme Editor');
-      const response = await patch(
+      const response = await put(
         `/portal/branches/${branch.id}`,
         ownerCedar,
-        {
+        branchForm({
           phone: '01 234 567',
           openingHours: [
             { dayOfWeek: 5, opensAt: 1200, closesAt: 1560 },
             { dayOfWeek: 1, opensAt: 720, closesAt: 900 },
           ],
           tagSlugs: ['quiet', 'romantic'],
-        },
+        }),
       ).expect(200);
       expect(embeddings.queueBranch).toHaveBeenCalledWith(branch.id, cedar.id);
       expect(response.body).toMatchObject({
@@ -312,9 +328,11 @@ describe('Owner portal (e2e)', () => {
       });
 
       // A removed tag is turned off, not deleted
-      await patch(`/portal/branches/${branch.id}`, ownerCedar, {
-        tagSlugs: ['romantic'],
-      }).expect(200);
+      await put(
+        `/portal/branches/${branch.id}`,
+        ownerCedar,
+        branchForm({ tagSlugs: ['romantic'] }),
+      ).expect(200);
       const quiet = await prisma.branchTag.findFirstOrThrow({
         where: { branchId: branch.id, tag: { slug: 'quiet' } },
         select: { active: true },
@@ -324,15 +342,28 @@ describe('Owner portal (e2e)', () => {
 
     it('refuses overlapping hours and unknown tags', async () => {
       const branch = await newBranch('Cedar & Thyme Rules');
-      await patch(`/portal/branches/${branch.id}`, ownerCedar, {
-        openingHours: [
-          { dayOfWeek: 1, opensAt: 720, closesAt: 960 },
-          { dayOfWeek: 1, opensAt: 900, closesAt: 1200 },
-        ],
-      }).expect(400);
-      await patch(`/portal/branches/${branch.id}`, ownerCedar, {
-        tagSlugs: ['no-such-tag'],
-      }).expect(400);
+      const path = `/portal/branches/${branch.id}`;
+      await put(
+        path,
+        ownerCedar,
+        branchForm({
+          openingHours: [
+            { dayOfWeek: 1, opensAt: 720, closesAt: 960 },
+            { dayOfWeek: 1, opensAt: 900, closesAt: 1200 },
+          ],
+        }),
+      ).expect(400);
+      await put(
+        path,
+        ownerCedar,
+        branchForm({ tagSlugs: ['no-such-tag'] }),
+      ).expect(400);
+      await put(path, ownerCedar, branchForm({ name: '  ' })).expect(400);
+      await put(
+        path,
+        ownerCedar,
+        branchForm({ mapUrl: 'javascript:alert(1)' }),
+      ).expect(400);
     });
 
     it('adds, orders and removes photos', async () => {
@@ -382,9 +413,11 @@ describe('Owner portal (e2e)', () => {
       ).expect(201);
       expect((archived.body as PortalBranchResponse).archived).toBe(true);
 
-      await patch(`/portal/branches/${branch.id}`, ownerCedar, {
-        phone: '1',
-      }).expect(409);
+      await put(
+        `/portal/branches/${branch.id}`,
+        ownerCedar,
+        branchForm(),
+      ).expect(409);
       // Diners no longer see it
       await http().get(`/branches/${branch.id}`).expect(404);
 

@@ -7,7 +7,6 @@ export * from './portal-areas.response';
 export * from './portal-branch-list.response';
 export * from './portal-branch.response';
 export * from './portal-branch-details.schema';
-export * from './portal-branch-create.request';
 export * from './portal-opening-hours.schema';
-export * from './portal-branch-update.request';
+export * from './portal-branch-save.request';
 export * from './portal-photo-order.request';

@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { portalLineSchema, portalOptionalTextSchema } from './portal-text.schema';
+import {
+  portalLineSchema,
+  portalOptionalTextSchema,
+} from './portal-text.schema';
 
 export const RESTAURANT_NAME_MAX = 120;
 export const RESTAURANT_DESCRIPTION_MAX = 2000;

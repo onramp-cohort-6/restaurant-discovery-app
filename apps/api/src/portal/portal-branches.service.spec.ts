@@ -157,23 +157,36 @@ describe('PortalBranchesService', () => {
     });
   });
 
+  // What the branch form sends
+  const save = {
+    name: 'Hamra',
+    areaSlug: 'hamra',
+    address: null,
+    phone: '01 234 567',
+    mapUrl: null,
+    avgPricePerPerson: 20,
+    openingHours: [] as {
+      dayOfWeek: number;
+      opensAt: number;
+      closesAt: number;
+    }[],
+    tagSlugs: [] as string[],
+  };
+
   describe('create', () => {
     it('creates the branch in the owner’s restaurant and queues it', async () => {
       db.branch.create.mockResolvedValue({ id: 'branch-9' });
-      await service.create(owner, {
-        name: 'Cedar & Thyme Jounieh',
-        areaSlug: 'jounieh',
-        address: null,
-        phone: null,
-        mapUrl: null,
-        avgPricePerPerson: null,
-      });
+      await service.create(owner, { ...save, name: 'Cedar & Thyme Jounieh' });
       expect(db.branch.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
+        data: {
           name: 'Cedar & Thyme Jounieh',
+          address: null,
+          phone: '01 234 567',
+          mapUrl: null,
+          avgPricePerPerson: 20,
           areaId: 'area-1',
           restaurantId: 'restaurant-1',
-        }),
+        },
         select: { id: true },
       });
       expect(embeddings.queueBranch).toHaveBeenCalledWith(
@@ -182,17 +195,42 @@ describe('PortalBranchesService', () => {
       );
     });
 
+    it('saves its hours and tags in the same transaction', async () => {
+      db.branch.create.mockResolvedValue({ id: 'branch-9' });
+      prisma.tag.findMany.mockResolvedValue([{ id: 'tag-quiet' }]);
+      await service.create(owner, {
+        ...save,
+        openingHours: [{ dayOfWeek: 1, opensAt: 720, closesAt: 1320 }],
+        tagSlugs: ['quiet'],
+      });
+      expect(db.$transaction).toHaveBeenCalledTimes(1);
+      expect(db.openingHours.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            dayOfWeek: 1,
+            opensAt: 720,
+            closesAt: 1320,
+            branchId: 'branch-9',
+            restaurantId: 'restaurant-1',
+          },
+        ],
+      });
+      expect(db.branchTag.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            branchId: 'branch-9',
+            restaurantId: 'restaurant-1',
+            tagId: 'tag-quiet',
+            source: 'OWNER',
+          },
+        ],
+      });
+    });
+
     it('answers 400 for an unknown area', async () => {
       prisma.area.findUnique.mockResolvedValue(null);
       await expect(
-        service.create(owner, {
-          name: 'New',
-          areaSlug: 'atlantis',
-          address: null,
-          phone: null,
-          mapUrl: null,
-          avgPricePerPerson: null,
-        }),
+        service.create(owner, { ...save, areaSlug: 'atlantis' }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(db.branch.create).not.toHaveBeenCalled();
     });
@@ -200,14 +238,21 @@ describe('PortalBranchesService', () => {
 
   describe('update', () => {
     it('locks the branch first, then saves the details', async () => {
-      await service.update(manager, 'branch-1', { phone: '01 234 567' });
+      await service.update(manager, 'branch-1', save);
       expect(db.branch.updateMany).toHaveBeenCalledWith({
         where: { id: 'branch-1', archivedAt: null },
         data: { updatedAt: expect.any(Date) },
       });
       expect(db.branch.update).toHaveBeenCalledWith({
         where: { id: 'branch-1' },
-        data: { phone: '01 234 567', areaId: undefined },
+        data: {
+          name: 'Hamra',
+          address: null,
+          phone: '01 234 567',
+          mapUrl: null,
+          avgPricePerPerson: 20,
+          areaId: 'area-1',
+        },
       });
       expect(db.branch.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
         db.branch.update.mock.invocationCallOrder[0]!,
@@ -215,7 +260,7 @@ describe('PortalBranchesService', () => {
     });
 
     it('queues the branch after the commit', async () => {
-      await service.update(manager, 'branch-1', { phone: '01 234 567' });
+      await service.update(manager, 'branch-1', save);
       expect(embeddings.queueBranch).toHaveBeenCalledWith(
         'branch-1',
         'restaurant-1',
@@ -228,7 +273,7 @@ describe('PortalBranchesService', () => {
     it('keeps the saved change when queuing fails', async () => {
       embeddings.queueBranch.mockRejectedValue(new Error('Redis down'));
       await expect(
-        service.update(manager, 'branch-1', { phone: '1' }),
+        service.update(manager, 'branch-1', save),
       ).resolves.toBeDefined();
     });
 
@@ -236,7 +281,7 @@ describe('PortalBranchesService', () => {
       db.branch.updateMany.mockResolvedValue({ count: 0 });
       db.branch.findUnique.mockResolvedValue({ id: 'branch-1' });
       await expect(
-        service.update(owner, 'branch-1', { phone: '1' }),
+        service.update(owner, 'branch-1', save),
       ).rejects.toBeInstanceOf(ConflictException);
       expect(db.branch.update).not.toHaveBeenCalled();
       expect(embeddings.queueBranch).not.toHaveBeenCalled();
@@ -246,7 +291,7 @@ describe('PortalBranchesService', () => {
       db.branch.updateMany.mockResolvedValue({ count: 0 });
       db.branch.findUnique.mockResolvedValue(null);
       await expect(
-        service.update(manager, 'branch-2', { phone: '1' }),
+        service.update(manager, 'branch-2', save),
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
@@ -255,7 +300,7 @@ describe('PortalBranchesService', () => {
         { dayOfWeek: 5, opensAt: 1200, closesAt: 1560 },
         { dayOfWeek: 6, opensAt: 720, closesAt: 1380 },
       ];
-      await service.update(owner, 'branch-1', { openingHours });
+      await service.update(owner, 'branch-1', { ...save, openingHours });
       expect(db.openingHours.deleteMany).toHaveBeenCalledWith({
         where: { branchId: 'branch-1' },
       });
@@ -266,19 +311,12 @@ describe('PortalBranchesService', () => {
           restaurantId: 'restaurant-1',
         })),
       });
-      // Hours alone leave the branch's columns as they are
-      expect(db.branch.update).not.toHaveBeenCalled();
     });
 
     it('closes every day for an empty week', async () => {
-      await service.update(owner, 'branch-1', { openingHours: [] });
+      await service.update(owner, 'branch-1', save);
       expect(db.openingHours.deleteMany).toHaveBeenCalled();
       expect(db.openingHours.createMany).not.toHaveBeenCalled();
-    });
-
-    it('leaves the hours alone when they aren’t sent', async () => {
-      await service.update(owner, 'branch-1', { name: 'Hamra' });
-      expect(db.openingHours.deleteMany).not.toHaveBeenCalled();
     });
 
     it('turns removed tags off, back on, and adds new ones as OWNER', async () => {
@@ -291,6 +329,7 @@ describe('PortalBranchesService', () => {
         { id: 'row-quiet', tagId: 'tag-quiet', active: false },
       ]);
       await service.update(owner, 'branch-1', {
+        ...save,
         tagSlugs: ['quiet', 'terrace'],
       });
       expect(db.branchTag.updateMany).toHaveBeenCalledWith({
@@ -316,7 +355,10 @@ describe('PortalBranchesService', () => {
     it('answers 400 for an unknown tag', async () => {
       prisma.tag.findMany.mockResolvedValue([{ id: 'tag-quiet' }]);
       await expect(
-        service.update(owner, 'branch-1', { tagSlugs: ['quiet', 'moon'] }),
+        service.update(owner, 'branch-1', {
+          ...save,
+          tagSlugs: ['quiet', 'moon'],
+        }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(db.$transaction).not.toHaveBeenCalled();
     });
@@ -330,7 +372,7 @@ describe('PortalBranchesService', () => {
         }),
       );
       await expect(
-        service.update(owner, 'branch-1', { tagSlugs: ['quiet'] }),
+        service.update(owner, 'branch-1', { ...save, tagSlugs: ['quiet'] }),
       ).rejects.toBeInstanceOf(ConflictException);
     });
   });
