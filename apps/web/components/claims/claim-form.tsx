@@ -31,8 +31,10 @@ export function ClaimForm({ restaurantId }: { restaurantId: string }) {
   const session = useUser();
   const { user } = session;
   const isAdmin = user?.role === 'SUPER_ADMIN';
+  // Owners and managers can't claim, so neither they nor admins need their claims
+  const canClaim = !!user && !isAdmin && !user.membership;
   const restaurant = useRestaurant(restaurantId);
-  const claims = useMyClaims(!!user && !isAdmin);
+  const claims = useMyClaims(canClaim);
 
   if (restaurant.error && !restaurant.data) {
     return (
@@ -62,7 +64,7 @@ export function ClaimForm({ restaurantId }: { restaurantId: string }) {
     );
   }
 
-  if (!restaurant.data || !user || (!isAdmin && !claims.data)) {
+  if (!restaurant.data || !user || (canClaim && !claims.data)) {
     return (
       <main aria-busy className={`${WRAP} flex flex-col gap-5 pt-8 pb-20`}>
         <Skeleton className="h-5 w-40 bg-sand" />
@@ -75,12 +77,11 @@ export function ClaimForm({ restaurantId }: { restaurantId: string }) {
   const { name } = restaurant.data;
   const back = `/restaurants/${restaurantId}`;
   // The API allows one open claim per account, whatever the restaurant, and
-  // none once the account owns a restaurant
-  const items = claims.data?.items ?? [];
-  const open = items.find(
+  // none once the account belongs to a restaurant (owner or manager)
+  const { membership } = user;
+  const open = claims.data?.items.find(
     (claim) => claim.status === 'PENDING' || claim.status === 'NEEDS_INFO',
   );
-  const owned = items.find((claim) => claim.status === 'APPROVED');
 
   let blocked: React.ReactNode = null;
   if (isAdmin) {
@@ -93,11 +94,17 @@ export function ClaimForm({ restaurantId }: { restaurantId: string }) {
         .
       </ClaimNotice>
     );
-  } else if (owned) {
+  } else if (membership) {
     blocked = (
-      <ClaimNotice title={`You already own ${owned.restaurant.name}`}>
-        One account can own one restaurant. To claim another, use a separate
-        account.
+      <ClaimNotice
+        title={
+          membership.role === 'OWNER'
+            ? `You already own ${membership.restaurantName}`
+            : `You already manage a branch of ${membership.restaurantName}`
+        }
+      >
+        An account can belong to one restaurant only. To claim another, use a
+        separate account.
       </ClaimNotice>
     );
   } else if (open) {

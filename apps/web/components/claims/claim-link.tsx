@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useUser } from '@/hooks/use-auth';
 
 // "Is this your business?" on an unclaimed listing, as in design Option A
-// ("Unclaimed listing" state). Admins decide claims, so they can't send one.
+// ("Unclaimed listing" state). Admins decide claims and an owner's or manager's
+// account already belongs to a restaurant, so none of them can send one.
 export function ClaimLink({
   restaurantId,
   className,
@@ -13,7 +14,7 @@ export function ClaimLink({
   className?: string;
 }) {
   const { user } = useUser({ redirectOnUnauthenticated: false });
-  if (user?.role === 'SUPER_ADMIN') return null;
+  if (user?.role === 'SUPER_ADMIN' || user?.membership) return null;
 
   return (
     <p className={className ?? 'px-1 text-sm leading-normal text-ink-muted'}>

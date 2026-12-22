@@ -11,7 +11,9 @@ import { PrismaService } from '../database/prisma.service';
 import { SessionService } from './session.service';
 import { MAIL_QUEUE, MAIL_JOBS } from '../mail/mail.constants';
 import { toUserResponse } from './to-user-response';
-import type { UserResponse } from '@repo/contracts';
+import type { TenantMembership } from './membership.service';
+import type { MeResponse, UserResponse } from '@repo/contracts';
+import type { User } from '@repo/db';
 
 const MAGIC_LINK_EXPIRY_MINUTES = 15;
 
@@ -147,6 +149,30 @@ export class AuthService {
     return {
       sessionId,
       user: toUserResponse(user),
+    };
+  }
+
+  /**
+   * The signed-in user for /auth/me, with the restaurant they work for (the
+   * membership the AuthGuard loaded), so the web app can tell staff apart
+   */
+  async getMe(
+    user: User,
+    membership: TenantMembership | null,
+  ): Promise<MeResponse> {
+    if (!membership) return { ...toUserResponse(user), membership: null };
+
+    const restaurant = await this.prisma.restaurant.findUniqueOrThrow({
+      where: { id: membership.restaurantId },
+      select: { name: true },
+    });
+    return {
+      ...toUserResponse(user),
+      membership: {
+        restaurantId: membership.restaurantId,
+        restaurantName: restaurant.name,
+        role: membership.role,
+      },
     };
   }
 
