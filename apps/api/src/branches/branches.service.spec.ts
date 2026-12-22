@@ -36,6 +36,7 @@ describe('BranchesService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    tx.$queryRaw.mockResolvedValue([]);
     prisma.$transaction.mockImplementation((run: (t: typeof tx) => unknown) =>
       run(tx),
     );
@@ -50,15 +51,23 @@ describe('BranchesService', () => {
   });
 
   it('returns the cards in the order of the SQL query', async () => {
-    tx.$queryRaw.mockResolvedValueOnce([{ total: 2 }]).mockResolvedValueOnce([
-      { id: 'b2', openUntil: 930 },
-      { id: 'b1', openUntil: null },
-    ]);
+    tx.$queryRaw
+      .mockResolvedValueOnce([{ total: 2 }])
+      .mockResolvedValueOnce([
+        { id: 'b2', openUntil: 930 },
+        { id: 'b1', openUntil: null },
+      ])
+      .mockResolvedValueOnce([{ slug: 'gemmayzeh', total: 2 }]);
     prisma.branch.findMany.mockResolvedValue([branch('b1'), branch('b2')]);
 
     const result = await service.search(branchSearchQuerySchema.parse({}));
 
-    expect(result).toMatchObject({ total: 2, page: 1, pageSize: 20 });
+    expect(result).toMatchObject({
+      total: 2,
+      page: 1,
+      pageSize: 20,
+      areaCounts: { gemmayzeh: 2 },
+    });
     expect(result.items.map((item) => item.id)).toEqual(['b2', 'b1']);
     expect(result.items[0]).toMatchObject({
       openUntil: 930,
@@ -103,11 +112,11 @@ describe('BranchesService', () => {
     tx.$queryRaw.mockResolvedValue([{ total: 0 }]);
 
     await service.search(branchSearchQuerySchema.parse({}));
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
 
     tx.$queryRaw.mockClear();
     await service.search(branchSearchQuerySchema.parse({ q: 'pizza' }));
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(3);
     const [firstQuery] = tx.$queryRaw.mock.calls[0] ?? [];
     expect((firstQuery as TemplateStringsArray).join('')).toContain(
       'pg_trgm.word_similarity_threshold',
@@ -115,12 +124,18 @@ describe('BranchesService', () => {
   });
 
   it('skips the page query and the card lookup when nothing matches', async () => {
-    tx.$queryRaw.mockResolvedValueOnce([{ total: 0 }]);
+    tx.$queryRaw
+      .mockResolvedValueOnce([{ total: 0 }])
+      .mockResolvedValueOnce([{ slug: 'hamra', total: 3 }]);
 
     const result = await service.search(branchSearchQuerySchema.parse({}));
 
-    expect(result).toMatchObject({ total: 0, items: [] });
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({
+      total: 0,
+      items: [],
+      areaCounts: { hamra: 3 },
+    });
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
     expect(prisma.branch.findMany).not.toHaveBeenCalled();
   });
 

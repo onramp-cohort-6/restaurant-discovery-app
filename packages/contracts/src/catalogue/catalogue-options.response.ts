@@ -5,9 +5,9 @@ const optionSchema = z.object({
   name: z.string(),
 });
 
-// GET /catalogue/options: the fixed lists behind the browse filters (and the
-// sign-up cuisine picker). Cuisines by name with "Other" last; cities with
-// Beirut first, then by name; each city's areas by name.
+// GET /catalogue/options: the lists behind the browse filters (and the sign-up
+// cuisine picker). Cuisines by name with "Other" last; cities with Beirut
+// first, then by name; each city's areas by name, only those with a branch.
 export const catalogueOptionsResponseSchema = z.object({
   cuisines: z.array(optionSchema),
   cities: z.array(

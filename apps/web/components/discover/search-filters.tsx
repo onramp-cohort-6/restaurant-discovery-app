@@ -4,21 +4,14 @@ import { useState, type FormEvent } from 'react';
 import { Search } from 'lucide-react';
 import type {
   BranchSearchQuery,
+  BranchSearchResponse,
   CatalogueOption,
   CatalogueOptionsResponse,
 } from '@repo/contracts';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { PickMenu, type PickMenuOption } from './pick-menu';
 
 export const PRICE_LIMITS = [15, 30, 50];
 const SHORT_LIST = 6;
@@ -29,6 +22,7 @@ const CHECKBOX_CLASS =
 interface SearchFiltersProps {
   filters: BranchSearchQuery;
   options: CatalogueOptionsResponse | undefined;
+  areaCounts: BranchSearchResponse['areaCounts'] | undefined;
   onChange: (patch: Partial<BranchSearchQuery>) => void;
   onClear: () => void;
 }
@@ -40,6 +34,47 @@ function areaValue(filters: BranchSearchQuery): string {
   return ANY;
 }
 
+// Whole cities, then every area from A to Z, each with its branch count.
+// Leaves out places the other filters empty, unless it's the one picked.
+function areaOptions(
+  options: CatalogueOptionsResponse | undefined,
+  areaCounts: BranchSearchResponse['areaCounts'] | undefined,
+  selected: string,
+): PickMenuOption[] {
+  const cities = options?.cities ?? [];
+  const places = [
+    ...cities
+      .filter((city) => city.areas.length > 1)
+      .map((city) => ({
+        value: `city:${city.name}`,
+        name: `All of ${city.name}`,
+        areas: city.areas,
+      })),
+    ...cities
+      .flatMap((city) => city.areas)
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((area) => ({
+        value: `area:${area.slug}`,
+        name: area.name,
+        areas: [area],
+      })),
+  ];
+
+  return [
+    { value: ANY, label: 'Anywhere in Lebanon' },
+    ...places.flatMap(({ value, name, areas }) => {
+      if (!areaCounts) return [{ value, label: name }];
+      const count = areas.reduce(
+        (sum, area) => sum + (areaCounts[area.slug] ?? 0),
+        0,
+      );
+      return count || value === selected
+        ? [{ value, label: `${name} (${count})` }]
+        : [];
+    }),
+  ];
+}
+
 function toggle(list: string[] | undefined, slug: string, on: boolean) {
   const next = (list ?? []).filter((item) => item !== slug);
   return on ? [...next, slug] : next;
@@ -48,6 +83,7 @@ function toggle(list: string[] | undefined, slug: string, on: boolean) {
 export function SearchFilters({
   filters,
   options,
+  areaCounts,
   onChange,
   onClear,
 }: SearchFiltersProps) {
@@ -109,27 +145,22 @@ export function SearchFilters({
       />
 
       <div>
-        <label htmlFor="price" className="mb-2 block text-sm font-semibold">
-          Price per person
-        </label>
-        <Select
+        <p className="mb-2 text-sm font-semibold">Price per person</p>
+        <PickMenu
+          label="Price per person"
           value={filters.maxPrice ? String(filters.maxPrice) : ANY}
-          onValueChange={(value) =>
+          options={[
+            { value: ANY, label: 'Any price' },
+            ...prices.map((limit) => ({
+              value: String(limit),
+              label: `Up to $${limit}`,
+            })),
+          ]}
+          onChange={(value) =>
             onChange({ maxPrice: value === ANY ? undefined : Number(value) })
           }
-        >
-          <SelectTrigger id="price" className="h-12 w-full rounded-xl bg-white">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ANY}>Any price</SelectItem>
-            {prices.map((limit) => (
-              <SelectItem key={limit} value={String(limit)}>
-                Up to ${limit}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          className="h-12 w-full"
+        />
       </div>
 
       <CheckboxGroup
@@ -142,49 +173,20 @@ export function SearchFilters({
       />
 
       <div>
-        <label htmlFor="area" className="mb-2 block text-sm font-semibold">
-          Area
-        </label>
-        <Select
+        <p className="mb-2 text-sm font-semibold">Area</p>
+        <PickMenu
+          label="Area"
           value={areaValue(filters)}
-          onValueChange={(value) => {
+          options={areaOptions(options, areaCounts, areaValue(filters))}
+          onChange={(value) => {
             const [kind, key] = value.split(':') as [string, string];
             onChange({
               area: kind === 'area' ? [key] : undefined,
               city: kind === 'city' ? key : undefined,
             });
           }}
-        >
-          <SelectTrigger id="area" className="h-12 w-full rounded-xl bg-white">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ANY}>Anywhere in Lebanon</SelectItem>
-            {options?.cities.map((city) =>
-              city.areas.length === 1 && city.areas[0] ? (
-                // A town is one area and its own city
-                <SelectItem
-                  key={city.name}
-                  value={`area:${city.areas[0].slug}`}
-                >
-                  {city.areas[0].name}
-                </SelectItem>
-              ) : (
-                <SelectGroup key={city.name}>
-                  <SelectLabel>{city.name}</SelectLabel>
-                  <SelectItem value={`city:${city.name}`}>
-                    All of {city.name}
-                  </SelectItem>
-                  {city.areas.map((area) => (
-                    <SelectItem key={area.slug} value={`area:${area.slug}`}>
-                      {area.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              ),
-            )}
-          </SelectContent>
-        </Select>
+          className="h-12 w-full"
+        />
       </div>
 
       <label className="flex items-center gap-2.5 text-[15px] font-semibold">

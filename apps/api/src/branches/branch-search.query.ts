@@ -13,8 +13,14 @@ export interface BranchSearchRow {
   openUntil: number | null;
 }
 
+export interface AreaCountRow {
+  slug: string;
+  total: number;
+}
+
 export interface BranchSearchSql {
   count: Prisma.Sql;
+  areaCounts: Prisma.Sql;
   page: Prisma.Sql;
 }
 
@@ -44,12 +50,6 @@ export function buildBranchSearchSql(
 
   if (query.cuisine?.length) {
     conditions.push(Prisma.sql`c.slug = ANY(${query.cuisine}::text[])`);
-  }
-  if (query.area?.length) {
-    conditions.push(Prisma.sql`a.slug = ANY(${query.area}::text[])`);
-  }
-  if (query.city) {
-    conditions.push(Prisma.sql`a.city = ${query.city}`);
   }
   if (query.maxPrice !== undefined) {
     // A branch with no price never matches a price limit
@@ -97,7 +97,7 @@ export function buildBranchSearchSql(
   // Today's rows open now, plus yesterday's rows that run past midnight
   // (Saturday 18:00-02:00 is open on Sunday at 01:00). closesAt comes back on
   // today's scale: yesterday's 1560 (02:00) becomes 120.
-  const fromWhere = Prisma.sql`
+  const from = Prisma.sql`
     FROM "Branch" b
     JOIN "Restaurant" r ON r.id = b."restaurantId"
     JOIN "Cuisine" c ON c.id = r."cuisineId"
@@ -113,8 +113,18 @@ export function buildBranchSearchSql(
           (oh."dayOfWeek" = ${today} AND oh."opensAt" <= ${minute} AND oh."closesAt" > ${minute})
           OR (oh."dayOfWeek" = ${yesterday} AND oh."closesAt" > ${minute + 1440})
         )
-    ) open_now ON true
-    WHERE ${Prisma.join(conditions, ' AND ')}`;
+    ) open_now ON true`;
+
+  // Kept apart from the other filters: the area counts leave them out, so the
+  // menu shows what switching to another area would return
+  const place: Prisma.Sql[] = [];
+  if (query.area?.length) {
+    place.push(Prisma.sql`a.slug = ANY(${query.area}::text[])`);
+  }
+  if (query.city) {
+    place.push(Prisma.sql`a.city = ${query.city}`);
+  }
+  const fromWhere = Prisma.sql`${from} WHERE ${Prisma.join([...conditions, ...place], ' AND ')}`;
 
   const orderBy = {
     relevance: Prisma.sql`${relevance} DESC, b."ratingAvg" DESC NULLS LAST`,
@@ -125,6 +135,10 @@ export function buildBranchSearchSql(
 
   return {
     count: Prisma.sql`SELECT count(*)::int AS total ${fromWhere}`,
+    areaCounts: Prisma.sql`
+      SELECT a.slug, count(*)::int AS total
+      ${from} WHERE ${Prisma.join(conditions, ' AND ')}
+      GROUP BY a.slug`,
     page: Prisma.sql`
       SELECT b.id, (open_now."closesAt" % 1440)::int AS "openUntil"
       ${fromWhere}
