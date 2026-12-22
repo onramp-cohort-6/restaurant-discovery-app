@@ -241,7 +241,7 @@ describe('PortalBranchesService', () => {
       await service.update(manager, 'branch-1', save);
       expect(db.branch.updateMany).toHaveBeenCalledWith({
         where: { id: 'branch-1', archivedAt: null },
-        data: { updatedAt: expect.any(Date) },
+        data: { updatedAt: expect.any(Date) as Date },
       });
       expect(db.branch.update).toHaveBeenCalledWith({
         where: { id: 'branch-1' },
@@ -397,7 +397,7 @@ describe('PortalBranchesService', () => {
       );
       expect(prisma.branch.updateMany).toHaveBeenCalledWith({
         where: { id: 'branch-1', restaurantId: 'restaurant-1' },
-        data: { archivedAt: expect.any(Date) },
+        data: { archivedAt: expect.any(Date) as Date },
       });
       expect(embeddings.queueBranch).toHaveBeenCalledWith(
         'branch-1',

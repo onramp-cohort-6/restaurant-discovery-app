@@ -34,7 +34,10 @@ describe('opening hours rules', () => {
   it('refuses overlapping periods on one day', () => {
     expect(
       openingHoursProblem([period(2, 720, 960), period(2, 900, 1200)]),
-    ).toEqual({ index: 1, message: expect.stringMatching(/Tuesday overlaps/) });
+    ).toEqual({
+      index: 1,
+      message: expect.stringMatching(/Tuesday overlaps/) as string,
+    });
   });
 
   it('refuses a late night that runs into the next day’s opening', () => {

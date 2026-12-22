@@ -438,7 +438,7 @@ describe('Owner portal (e2e)', () => {
       expect(response.body).toMatchObject({
         id: cedar.id,
         name: cedar.name,
-        cuisine: { slug: expect.any(String) },
+        cuisine: { slug: expect.any(String) as string },
       });
     });
 
@@ -461,7 +461,9 @@ describe('Owner portal (e2e)', () => {
         '/portal/restaurant/logo',
         ownerCedar,
       ).expect(201);
-      expect(uploaded.body).toMatchObject({ logoUrl: expect.any(String) });
+      expect(uploaded.body).toMatchObject({
+        logoUrl: expect.any(String) as string,
+      });
       const saved = await prisma.restaurant.findUniqueOrThrow({
         where: { id: cedar.id },
         select: { logoPath: true },
