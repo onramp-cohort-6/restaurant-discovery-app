@@ -12,10 +12,12 @@ import {
 import type { User } from '@repo/db';
 import {
   adminClaimListQuerySchema,
+  claimApproveRequestSchema,
   claimDecisionRequestSchema,
   type AdminClaimListQuery,
   type AdminClaimListResponse,
   type AdminClaimResponse,
+  type ClaimApproveRequest,
   type ClaimDecisionRequest,
   type ClaimDocumentUrlResponse,
 } from '@repo/contracts';
@@ -54,8 +56,10 @@ export class AdminClaimsController {
   approve(
     @CurrentUser() admin: User,
     @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(claimApproveRequestSchema))
+    body: ClaimApproveRequest,
   ): Promise<AdminClaimResponse> {
-    return this.adminClaimsService.approve(admin.id, id);
+    return this.adminClaimsService.approve(admin.id, id, body);
   }
 
   @Post(':id/reject')
@@ -66,7 +70,7 @@ export class AdminClaimsController {
     @Body(new ZodValidationPipe(claimDecisionRequestSchema))
     body: ClaimDecisionRequest,
   ): Promise<AdminClaimResponse> {
-    return this.adminClaimsService.reject(admin.id, id, body.reason);
+    return this.adminClaimsService.reject(admin.id, id, body);
   }
 
   @Post(':id/request-info')
@@ -77,6 +81,6 @@ export class AdminClaimsController {
     @Body(new ZodValidationPipe(claimDecisionRequestSchema))
     body: ClaimDecisionRequest,
   ): Promise<AdminClaimResponse> {
-    return this.adminClaimsService.requestInfo(admin.id, id, body.reason);
+    return this.adminClaimsService.requestInfo(admin.id, id, body);
   }
 }

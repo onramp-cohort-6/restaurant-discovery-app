@@ -10,12 +10,13 @@ import {
 import { Prisma } from '@repo/db';
 import type {
   ClaimCreateRequest,
+  ClaimDocumentsRequest,
   ClaimListResponse,
   ClaimResponse,
 } from '@repo/contracts';
 import { PrismaService } from '../database/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { OPEN_CLAIM_STATUSES } from './claims.constants';
+import { CLAIM_CHANGED, OPEN_CLAIM_STATUSES } from './claims.constants';
 import { claimSelect } from './claims.mapper';
 import { lockClaimant } from './lock-claimant';
 
@@ -112,17 +113,21 @@ export class ClaimsService {
   }
 
   /**
-   * Answers "we need more proof" and puts the claim back in the admin queue
+   * Answers "we need more proof" and puts the claim back in the admin queue.
+   * The files answer the request the claimant saw (`seen.updatedAt`): if the
+   * admin has asked for something else since, or decided, it answers 409.
    */
   async addDocuments(
     claimantId: string,
     claimId: string,
+    seen: ClaimDocumentsRequest,
     files: UploadedDocument[],
   ): Promise<ClaimResponse> {
     this.requireFiles(files);
+    const seenAt = new Date(seen.updatedAt);
     const claim = await this.prisma.claim.findFirst({
       where: { id: claimId, claimantId },
-      select: { status: true, reviewedAt: true },
+      select: { status: true, updatedAt: true },
     });
     if (!claim) throw new NotFoundException('Claim not found.');
 
@@ -130,21 +135,31 @@ export class ClaimsService {
       'This claim is not waiting for more documents.',
     );
     if (claim.status !== 'NEEDS_INFO') throw notWaiting;
+    // Checked before uploading anything, and again in the transaction
+    if (claim.updatedAt.getTime() !== seenAt.getTime()) {
+      throw new ConflictException(CLAIM_CHANGED);
+    }
 
     return this.withUploads(claimId, files, (documents) =>
       this.prisma.$transaction(async (tx) => {
         const { count } = await tx.claim.updateMany({
-          // reviewedAt: if the admin asked for something else during the
-          // upload, these files don't answer it
           where: {
             id: claimId,
             claimantId,
             status: 'NEEDS_INFO',
-            reviewedAt: claim.reviewedAt,
+            updatedAt: seenAt,
           },
           data: { status: 'PENDING' },
         });
-        if (count === 0) throw notWaiting;
+        if (count === 0) {
+          const now = await tx.claim.findFirst({
+            where: { id: claimId, claimantId },
+            select: { status: true },
+          });
+          throw now?.status === 'NEEDS_INFO'
+            ? new ConflictException(CLAIM_CHANGED)
+            : notWaiting;
+        }
 
         return tx.claim.update({
           where: { id: claimId },

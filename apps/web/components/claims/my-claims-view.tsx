@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { FileText, Loader2, Upload } from 'lucide-react';
-import type { ClaimResponse } from '@repo/contracts';
+import type { ClaimDocumentsRequest, ClaimResponse } from '@repo/contracts';
 import { useUser } from '@/hooks/use-auth';
 import { useMyClaims } from '@/hooks/use-my-claims';
 import { ApiError, apiPostForm } from '@/lib/api';
@@ -61,6 +61,8 @@ export function MyClaimsView() {
       <ClaimCard
         key={claim.id}
         claim={claim}
+        // After a refused upload, load the claim as it is now
+        onStale={() => mutate()}
         // The API answers with the updated claim, so the page shows it without
         // waiting on another request that could fail
         onChange={(updated) =>
@@ -88,13 +90,15 @@ export function MyClaimsView() {
   );
 }
 
+interface ClaimChanges {
+  onChange: (updated: ClaimResponse) => void;
+  onStale: () => void;
+}
+
 function ClaimCard({
   claim,
-  onChange,
-}: {
-  claim: ClaimResponse;
-  onChange: (updated: ClaimResponse) => void;
-}) {
+  ...changes
+}: { claim: ClaimResponse } & ClaimChanges) {
   return (
     <article
       aria-labelledby={`claim-${claim.id}`}
@@ -116,7 +120,7 @@ function ClaimCard({
           </Link>
         </h2>
       </div>
-      <StatusBanner claim={claim} onChange={onChange} />
+      <StatusBanner claim={claim} {...changes} />
       <Timeline claim={claim} />
       <SentDocuments claim={claim} />
     </article>
@@ -126,10 +130,8 @@ function ClaimCard({
 function StatusBanner({
   claim,
   onChange,
-}: {
-  claim: ClaimResponse;
-  onChange: (updated: ClaimResponse) => void;
-}) {
+  onStale,
+}: { claim: ClaimResponse } & ClaimChanges) {
   switch (claim.status) {
     case 'PENDING':
       return (
@@ -142,7 +144,7 @@ function StatusBanner({
       return (
         <Banner tone="warning" label="More proof needed">
           <Message reason={claim.decisionReason} />
-          <MoreDocuments claimId={claim.id} onSent={onChange} />
+          <MoreDocuments claim={claim} onSent={onChange} onStale={onStale} />
         </Banner>
       );
     case 'APPROVED':
@@ -223,23 +225,33 @@ function Message({ reason }: { reason: string | null }) {
   );
 }
 
-// Answering "more proof needed": the API reopens the claim when files arrive
+// Answering "more proof needed": the API reopens the claim when files arrive.
+// They answer the request on screen: if the admin has asked for something else
+// since, the API refuses them and the page reloads the claim.
 function MoreDocuments({
-  claimId,
+  claim,
   onSent,
+  onStale,
 }: {
-  claimId: string;
+  claim: ClaimResponse;
   onSent: (updated: ClaimResponse) => void;
+  onStale: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
+  // The claim as it was when the form opened: the files answer that request,
+  // even if the page refreshes the claim while the form is open
+  const [seen, setSeen] = useState<ClaimDocumentsRequest | null>(null);
 
-  if (!open) {
+  if (!open || !seen) {
     return (
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setSeen({ updatedAt: new Date(claim.updatedAt).toISOString() });
+          setOpen(true);
+        }}
         className="inline-flex min-h-10 items-center gap-2 self-start rounded-full bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-dark"
       >
         <Upload className="size-4" aria-hidden />
@@ -251,9 +263,11 @@ function MoreDocuments({
   const send = async () => {
     setSending(true);
     try {
+      const form = new FormData();
+      form.append('updatedAt', seen.updatedAt);
       const updated = await apiPostForm<ClaimResponse>(
-        `/claims/${claimId}/documents`,
-        appendDocuments(new FormData(), files),
+        `/claims/${claim.id}/documents`,
+        appendDocuments(form, files),
       );
       toast.success('Documents sent. Your claim is back in the queue.');
       onSent(updated);
@@ -263,6 +277,11 @@ function MoreDocuments({
           ? error.message
           : 'Something went wrong. Please try again.',
       );
+      if (error instanceof ApiError && error.status === 409) {
+        setOpen(false);
+        setFiles([]);
+        onStale();
+      }
     } finally {
       setSending(false);
     }

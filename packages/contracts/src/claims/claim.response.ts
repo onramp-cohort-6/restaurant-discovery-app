@@ -24,6 +24,8 @@ export const claimResponseSchema = z.object({
   decisionReason: z.string().nullable(), // Why it was rejected, or what proof is missing
   reviewedAt: dateSchema.nullable(),
   createdAt: dateSchema,
+  // Changes with every decision and upload: send it back with the next one
+  updatedAt: dateSchema,
   documents: z.array(claimDocumentSchema),
 });
 export type ClaimResponse = z.infer<typeof claimResponseSchema>;

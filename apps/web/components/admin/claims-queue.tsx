@@ -10,6 +10,7 @@ import { FileText, Loader2 } from 'lucide-react';
 import {
   claimDecisionRequestSchema,
   type AdminClaimResponse,
+  type ClaimApproveRequest,
   type ClaimDecisionRequest,
   type ClaimDocumentUrlResponse,
   type ClaimStatus,
@@ -55,6 +56,10 @@ const STATUS_BADGES: Record<ClaimStatus, { label: string; className: string }> =
   };
 
 const QUEUE_TITLE_ID = 'claims-queue-title';
+
+// The reason dialog's form: the claim's version is added when it is sent
+const reasonFormSchema = claimDecisionRequestSchema.omit({ updatedAt: true });
+type ReasonForm = Omit<ClaimDecisionRequest, 'updatedAt'>;
 
 // Every admin claims key: the queue's pages and the sidebar's count
 const isClaimsKey = (key: unknown) =>
@@ -416,8 +421,17 @@ function useDecide(
   onDecided: () => void,
 ) {
   const { mutate } = useSWRConfig();
-  return async (decision: Decision, body?: ClaimDecisionRequest) => {
+  // The claim as it was when the dialog opened, which is what the admin
+  // reviewed. A refresh while the dialog stays open (after a failed attempt)
+  // updates `claim`, but a retry still sends this version, so the API refuses
+  // it if the claimant has changed the claim since.
+  const [reviewed] = useState(() => new Date(claim.updatedAt).toISOString());
+  return async (decision: Decision, form?: ReasonForm) => {
     try {
+      const body: ClaimApproveRequest | ClaimDecisionRequest = {
+        ...form,
+        updatedAt: reviewed,
+      };
       await apiPost<AdminClaimResponse>(
         `/admin/claims/${claim.id}/${decision}`,
         body,
@@ -437,8 +451,11 @@ function useDecide(
           ? error.message
           : 'Something went wrong. Please try again.',
       );
+      // Someone else decided, or the claimant sent new documents: close, so
+      // the admin checks the refreshed claim before deciding again
+      if (error instanceof ApiError && error.status === 409) onClose();
     }
-    // Refresh either way: a 409 means someone else already decided
+    // Refresh either way: a 409 means the claim changed
     await mutate(isClaimsKey);
   };
 }
@@ -514,8 +531,8 @@ function ReasonDialog({
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<ClaimDecisionRequest>({
-    resolver: zodResolver(claimDecisionRequestSchema),
+  } = useForm<ReasonForm>({
+    resolver: zodResolver(reasonFormSchema),
     defaultValues: { reason: '' },
   });
   const rejecting = decision === 'reject';

@@ -207,33 +207,64 @@ describe('ClaimsService', () => {
   });
 
   describe('addDocuments', () => {
+    // The claim as the claimant saw it, asking for more proof
+    const updatedAt = new Date('2026-12-20T10:00:00.000Z');
+    const seen = { updatedAt: updatedAt.toISOString() };
+    const changed =
+      'This claim changed since you opened it. Refresh and check again.';
+
     it('puts a claim that needed proof back in the queue', async () => {
-      const reviewedAt = new Date();
       prisma.claim.findFirst.mockResolvedValue({
         status: 'NEEDS_INFO',
-        reviewedAt,
+        updatedAt,
       });
       prisma.claim.updateMany.mockResolvedValue({ count: 1 });
 
-      await service.addDocuments('user-1', 'claim-1', [file]);
+      await service.addDocuments('user-1', 'claim-1', seen, [file]);
 
       expect(prisma.claim.updateMany).toHaveBeenCalledWith({
         where: {
           id: 'claim-1',
           claimantId: 'user-1',
           status: 'NEEDS_INFO',
-          reviewedAt, // Still the request these files answer
+          updatedAt, // Still the request these files answer
         },
         data: { status: 'PENDING' },
       });
       expect(prisma.claim.update).toHaveBeenCalledTimes(1);
     });
 
+    it('refuses files for a request the claimant has not seen, without uploading', async () => {
+      // The admin asked again after the page loaded
+      prisma.claim.findFirst.mockResolvedValue({
+        status: 'NEEDS_INFO',
+        updatedAt: new Date('2026-12-21T09:00:00.000Z'),
+      });
+
+      await expect(
+        service.addDocuments('user-1', 'claim-1', seen, [file]),
+      ).rejects.toThrow(changed);
+      expect(storage.upload).not.toHaveBeenCalled();
+    });
+
+    it('refuses the files when the admin asks again during the upload', async () => {
+      prisma.claim.findFirst
+        .mockResolvedValueOnce({ status: 'NEEDS_INFO', updatedAt })
+        .mockResolvedValueOnce({ status: 'NEEDS_INFO' });
+      prisma.claim.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.addDocuments('user-1', 'claim-1', seen, [file]),
+      ).rejects.toThrow(changed);
+      expect(prisma.claim.update).not.toHaveBeenCalled();
+      expect(storage.deleteObject).toHaveBeenCalledWith('claims/key');
+    });
+
     it("answers 404 for someone else's claim, without uploading", async () => {
       prisma.claim.findFirst.mockResolvedValue(null);
 
       await expect(
-        service.addDocuments('user-2', 'claim-1', [file]),
+        service.addDocuments('user-2', 'claim-1', seen, [file]),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(prisma.claim.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -248,18 +279,20 @@ describe('ClaimsService', () => {
       async (status) => {
         prisma.claim.findFirst.mockResolvedValue({ status });
         await expect(
-          service.addDocuments('user-1', 'claim-1', [file]),
+          service.addDocuments('user-1', 'claim-1', seen, [file]),
         ).rejects.toBeInstanceOf(ConflictException);
         expect(storage.upload).not.toHaveBeenCalled();
       },
     );
 
-    it('deletes the files when the admin decides or asks again meanwhile', async () => {
-      prisma.claim.findFirst.mockResolvedValue({ status: 'NEEDS_INFO' });
+    it('deletes the files when the admin decides meanwhile', async () => {
+      prisma.claim.findFirst
+        .mockResolvedValueOnce({ status: 'NEEDS_INFO', updatedAt })
+        .mockResolvedValueOnce({ status: 'REJECTED' });
       prisma.claim.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(
-        service.addDocuments('user-1', 'claim-1', [file]),
+        service.addDocuments('user-1', 'claim-1', seen, [file]),
       ).rejects.toBeInstanceOf(ConflictException);
       expect(storage.deleteObject).toHaveBeenCalledWith('claims/key');
     });

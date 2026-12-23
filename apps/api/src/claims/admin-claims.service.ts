@@ -6,17 +6,20 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { Queue } from 'bullmq';
-import { Prisma } from '@repo/db';
+import { Prisma, type ClaimStatus } from '@repo/db';
 import {
   ADMIN_CLAIMS_PAGE_SIZE,
   type AdminClaimListQuery,
   type AdminClaimListResponse,
   type AdminClaimResponse,
+  type ClaimDecisionRequest,
   type ClaimDocumentUrlResponse,
+  type ClaimVersion,
 } from '@repo/contracts';
 import { PrismaService } from '../database/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import {
+  CLAIM_CHANGED,
   CLAIMS_JOBS,
   CLAIMS_QUEUE,
   OPEN_CLAIM_STATUSES,
@@ -92,10 +95,16 @@ export class AdminClaimsService {
 
   /**
    * Makes the claimant the owner, and rejects the other open claims on the
-   * restaurant, in one transaction
+   * restaurant, in one transaction. Every decision applies only to the claim
+   * as the admin saw it (`seen.updatedAt`): if the claimant added documents
+   * meanwhile, it answers 409 instead.
    */
-  async approve(adminId: string, id: string): Promise<AdminClaimResponse> {
-    const restaurantId = await this.runApproval(adminId, id);
+  async approve(
+    adminId: string,
+    id: string,
+    seen: ClaimVersion,
+  ): Promise<AdminClaimResponse> {
+    const restaurantId = await this.runApproval(adminId, id, seen);
 
     // After the commit: Redis can't join the transaction. Not awaited, because
     // adding a job retries for minutes while Redis is down.
@@ -104,29 +113,36 @@ export class AdminClaimsService {
     return this.findOne(id);
   }
 
+  // One conditional update: Postgres checks the status and updatedAt again
+  // after waiting for any write in progress on the row
   async reject(
     adminId: string,
     id: string,
-    reason: string,
+    { reason, updatedAt }: ClaimDecisionRequest,
   ): Promise<AdminClaimResponse> {
     const { count } = await this.prisma.claim.updateMany({
-      where: { id, status: { in: OPEN_CLAIM_STATUSES } },
+      where: {
+        id,
+        status: { in: OPEN_CLAIM_STATUSES },
+        updatedAt: new Date(updatedAt),
+      },
       data: decision('REJECTED', adminId, reason),
     });
-    if (count === 0) await this.throwNotOpen(id);
+    if (count === 0)
+      await this.throwRefusal(this.prisma, id, OPEN_CLAIM_STATUSES);
     return this.findOne(id);
   }
 
   async requestInfo(
     adminId: string,
     id: string,
-    reason: string,
+    { reason, updatedAt }: ClaimDecisionRequest,
   ): Promise<AdminClaimResponse> {
     const { count } = await this.prisma.claim.updateMany({
-      where: { id, status: 'PENDING' },
+      where: { id, status: 'PENDING', updatedAt: new Date(updatedAt) },
       data: decision('NEEDS_INFO', adminId, reason),
     });
-    if (count === 0) await this.throwNotOpen(id);
+    if (count === 0) await this.throwRefusal(this.prisma, id, ['PENDING']);
     return this.findOne(id);
   }
 
@@ -146,7 +162,11 @@ export class AdminClaimsService {
     }
   }
 
-  private async runApproval(adminId: string, id: string): Promise<string> {
+  private async runApproval(
+    adminId: string,
+    id: string,
+    seen: ClaimVersion,
+  ): Promise<string> {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const claim = await tx.claim.findUnique({
@@ -170,12 +190,18 @@ export class AdminClaimsService {
 
         const claimant = await lockClaimant(tx, claimantId);
 
+        // After both locks: a claim that changed since the admin opened it
+        // rolls the whole approval back
         const approved = await tx.claim.updateMany({
-          where: { id, status: { in: OPEN_CLAIM_STATUSES } },
+          where: {
+            id,
+            status: { in: OPEN_CLAIM_STATUSES },
+            updatedAt: new Date(seen.updatedAt),
+          },
           data: decision('APPROVED', adminId, null),
         });
         if (approved.count === 0) {
-          throw new ConflictException('This claim was already decided.');
+          await this.throwRefusal(tx, id, OPEN_CLAIM_STATUSES);
         }
 
         // The claimant's account may have changed since they sent the claim
@@ -222,12 +248,23 @@ export class AdminClaimsService {
     }
   }
 
-  private async throwNotOpen(id: string): Promise<never> {
-    const claim = await this.prisma.claim.findUnique({
+  /**
+   * Explains why a decision matched no claim: gone, decided (or already
+   * waiting for proof), or still open but changed since the admin saw it
+   */
+  private async throwRefusal(
+    db: Prisma.TransactionClient,
+    id: string,
+    decidable: ClaimStatus[],
+  ): Promise<never> {
+    const claim = await db.claim.findUnique({
       where: { id },
       select: { status: true },
     });
     if (!claim) throw new NotFoundException('Claim not found.');
+    if (decidable.includes(claim.status)) {
+      throw new ConflictException(CLAIM_CHANGED);
+    }
     throw new ConflictException(
       claim.status === 'NEEDS_INFO'
         ? 'This claim is already waiting for more proof.'

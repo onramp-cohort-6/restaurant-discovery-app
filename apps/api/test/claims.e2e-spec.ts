@@ -58,16 +58,35 @@ describe('Claims (e2e)', () => {
       .field('contactPhone', '+961 1 234 567')
       .attach('documents', body, 'registration.pdf');
 
+  // A claim as its caller last saw it
+  type Seen = Pick<ClaimResponse, 'id' | 'updatedAt'>;
+  const version = (claim: Seen) => String(claim.updatedAt);
+
   const decide = (
     cookie: string,
-    claimId: string,
+    claim: Seen,
     action: 'approve' | 'reject' | 'request-info',
     reason = 'Send the certificate',
   ) =>
     request(app.getHttpServer())
-      .post(`/admin/claims/${claimId}/${action}`)
+      .post(`/admin/claims/${claim.id}/${action}`)
       .set('Cookie', cookie)
-      .send(action === 'approve' ? undefined : { reason });
+      .send({
+        updatedAt: version(claim),
+        ...(action === 'approve' ? {} : { reason }),
+      });
+
+  const addDocuments = (cookie: string, claim: Seen, name = 'more.pdf') =>
+    request(app.getHttpServer())
+      .post(`/claims/${claim.id}/documents`)
+      .set('Cookie', cookie)
+      .field('updatedAt', version(claim))
+      .attach('documents', pdf, name);
+
+  const CHANGED =
+    'This claim changed since you opened it. Refresh and check again.';
+  const messageOf = (response: request.Response) =>
+    (response.body as { message: string }).message;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -117,22 +136,14 @@ describe('Claims (e2e)', () => {
       .body as ClaimResponse;
 
     const asked = (
-      await decide(admin.cookie, created.id, 'request-info').expect(200)
+      await decide(admin.cookie, created, 'request-info').expect(200)
     ).body as AdminClaimResponse;
     expect(asked).toMatchObject({ status: 'NEEDS_INFO', competingClaims: 1 });
 
     // Nobody else can add to the claim
-    await request(app.getHttpServer())
-      .post(`/claims/${created.id}/documents`)
-      .set('Cookie', rival.cookie)
-      .attach('documents', pdf, 'other.pdf')
-      .expect(404);
+    await addDocuments(rival.cookie, asked, 'other.pdf').expect(404);
     const answered = (
-      await request(app.getHttpServer())
-        .post(`/claims/${created.id}/documents`)
-        .set('Cookie', diner.cookie)
-        .attach('documents', pdf, 'شهادة.pdf')
-        .expect(201)
+      await addDocuments(diner.cookie, asked, 'شهادة.pdf').expect(201)
     ).body as ClaimResponse;
     expect(answered.status).toBe('PENDING');
     expect(answered.documents.map((d) => d.originalName)).toEqual([
@@ -151,7 +162,7 @@ describe('Claims (e2e)', () => {
     const download = await fetch(url);
     expect(Buffer.from(await download.arrayBuffer()).equals(pdf)).toBe(true);
 
-    await decide(admin.cookie, created.id, 'approve').expect(200);
+    await decide(admin.cookie, answered, 'approve').expect(200);
     expect(
       await prisma.membership.findMany({
         where: { restaurantId: restaurant.id },
@@ -195,7 +206,7 @@ describe('Claims (e2e)', () => {
     );
 
     const results = await Promise.all(
-      claims.map((claim) => decide(admin.cookie, claim.id, 'approve')),
+      claims.map((claim) => decide(admin.cookie, claim, 'approve')),
     );
 
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
@@ -225,7 +236,7 @@ describe('Claims (e2e)', () => {
       .body as ClaimResponse;
 
     const [approval, late] = await Promise.all([
-      decide(admin.cookie, claim.id, 'approve'),
+      decide(admin.cookie, claim, 'approve'),
       submit(b.cookie, restaurant.id),
     ]);
 
@@ -272,7 +283,7 @@ describe('Claims (e2e)', () => {
       .mockImplementationOnce(async (...args) => {
         const claim = (await submit(diner.cookie, first.id).expect(201))
           .body as ClaimResponse;
-        await decide(admin.cookie, claim.id, 'approve').expect(200);
+        await decide(admin.cookie, claim, 'approve').expect(200);
         return storage.upload(...args); // The real one again
       });
 
@@ -297,7 +308,7 @@ describe('Claims (e2e)', () => {
       .body as ClaimResponse;
 
     const [approval, late] = await Promise.all([
-      decide(admin.cookie, claim.id, 'approve'),
+      decide(admin.cookie, claim, 'approve'),
       submit(diner.cookie, second.id),
     ]);
 
@@ -313,10 +324,8 @@ describe('Claims (e2e)', () => {
     ]);
     const claim = (await submit(diner.cookie, restaurant.id).expect(201))
       .body as ClaimResponse;
-    await decide(admin.cookie, claim.id, 'reject', 'Wrong business').expect(
-      200,
-    );
-    await decide(admin.cookie, claim.id, 'approve').expect(409);
+    await decide(admin.cookie, claim, 'reject', 'Wrong business').expect(200);
+    await decide(admin.cookie, claim, 'approve').expect(409);
     expect(
       await prisma.restaurant.findUnique({ where: { id: restaurant.id } }),
     ).toMatchObject({ claimedAt: null });
@@ -331,6 +340,120 @@ describe('Claims (e2e)', () => {
     expect(mine.items).toMatchObject([
       { status: 'PENDING' },
       { status: 'REJECTED', decisionReason: 'Wrong business' },
+    ]);
+  });
+
+  it('refuses a decision made on a claim that changed since the admin opened it', async () => {
+    const [diner, admin, restaurant] = await Promise.all([
+      signIn(),
+      signIn('SUPER_ADMIN'),
+      createRestaurant(),
+    ]);
+    const created = (await submit(diner.cookie, restaurant.id).expect(201))
+      .body as ClaimResponse;
+    const asked = (
+      await decide(admin.cookie, created, 'request-info').expect(200)
+    ).body as AdminClaimResponse;
+
+    // The admin's page still shows `asked` when the claimant answers
+    const answered = (await addDocuments(diner.cookie, asked).expect(201))
+      .body as ClaimResponse;
+    for (const action of ['approve', 'reject', 'request-info'] as const) {
+      const stale = await decide(admin.cookie, asked, action).expect(409);
+      expect(messageOf(stale)).toBe(CHANGED);
+    }
+    expect(
+      await prisma.claim.findUnique({ where: { id: created.id } }),
+    ).toMatchObject({
+      status: 'PENDING',
+      decisionReason: asked.decisionReason,
+    });
+    expect(
+      await prisma.membership.count({ where: { restaurantId: restaurant.id } }),
+    ).toBe(0);
+
+    // A decision needs the version; after a refresh it goes through
+    await request(app.getHttpServer())
+      .post(`/admin/claims/${created.id}/approve`)
+      .set('Cookie', admin.cookie)
+      .expect(400);
+    await decide(admin.cookie, answered, 'approve').expect(200);
+  });
+
+  it('refuses documents that answer a request the claimant has not seen', async () => {
+    const [diner, admin, restaurant] = await Promise.all([
+      signIn(),
+      signIn('SUPER_ADMIN'),
+      createRestaurant(),
+    ]);
+    const created = (await submit(diner.cookie, restaurant.id).expect(201))
+      .body as ClaimResponse;
+    // An old tab still shows the first request for proof
+    const firstAsk = (
+      await decide(admin.cookie, created, 'request-info').expect(200)
+    ).body as AdminClaimResponse;
+    const answered = (await addDocuments(diner.cookie, firstAsk).expect(201))
+      .body as ClaimResponse;
+    await decide(
+      admin.cookie,
+      answered,
+      'request-info',
+      'Now the lease',
+    ).expect(200);
+
+    const stale = await addDocuments(diner.cookie, firstAsk).expect(409);
+    expect(messageOf(stale)).toBe(CHANGED);
+    expect(
+      await prisma.claimDocument.count({ where: { claimId: created.id } }),
+    ).toBe(2);
+    await addDocuments(diner.cookie, created).expect(409);
+  });
+
+  it('refuses documents when the admin asks for something else during the upload', async () => {
+    const [diner, admin, restaurant] = await Promise.all([
+      signIn(),
+      signIn('SUPER_ADMIN'),
+      createRestaurant(),
+    ]);
+    const created = (await submit(diner.cookie, restaurant.id).expect(201))
+      .body as ClaimResponse;
+    const firstAsk = (
+      await decide(admin.cookie, created, 'request-info').expect(200)
+    ).body as AdminClaimResponse;
+
+    // While one tab uploads, another answers and the admin asks again
+    const storage = app.get(StorageService);
+    const spy = jest
+      .spyOn(storage, 'upload')
+      .mockImplementationOnce(async (...args) => {
+        const answered = (
+          await addDocuments(diner.cookie, firstAsk, 'other-tab.pdf').expect(
+            201,
+          )
+        ).body as ClaimResponse;
+        await decide(
+          admin.cookie,
+          answered,
+          'request-info',
+          'Now the lease',
+        ).expect(200);
+        return storage.upload(...args); // The real one again
+      });
+
+    try {
+      const late = await addDocuments(diner.cookie, firstAsk).expect(409);
+      expect(messageOf(late)).toBe(CHANGED);
+    } finally {
+      spy.mockRestore();
+    }
+    const claim = await prisma.claim.findUniqueOrThrow({
+      where: { id: created.id },
+      select: { status: true, documents: { select: { originalName: true } } },
+    });
+    expect(claim.status).toBe('NEEDS_INFO');
+    expect(claim.documents.map((d) => d.originalName).sort()).toEqual([
+      'other-tab.pdf',
+      'registration.pdf',
     ]);
   });
 
@@ -362,9 +485,6 @@ describe('Claims (e2e)', () => {
       signIn(),
       createRestaurant(),
     ]);
-    const messageOf = (response: request.Response) =>
-      (response.body as { message: string }).message;
-
     const extraField = await submit(diner.cookie, restaurant.id)
       .field('extra', 'x')
       .expect(400);
@@ -379,11 +499,8 @@ describe('Claims (e2e)', () => {
 
     const claim = (await submit(diner.cookie, restaurant.id).expect(201))
       .body as ClaimResponse;
-    const textWithProof = await request(app.getHttpServer())
-      .post(`/claims/${claim.id}/documents`)
-      .set('Cookie', diner.cookie)
+    const textWithProof = await addDocuments(diner.cookie, claim)
       .field('extra', 'x')
-      .attach('documents', pdf, 'more.pdf')
       .expect(400);
     expect(messageOf(textWithProof)).toContain('Too many fields');
   });
