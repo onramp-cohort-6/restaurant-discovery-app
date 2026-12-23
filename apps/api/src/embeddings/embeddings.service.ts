@@ -48,16 +48,16 @@ export class EmbeddingsService {
   }
 
   /**
-   * Deletes the vectors of archived branches (a branch archived without a job
-   * would otherwise keep one), then queues every live branch. Unchanged ones
-   * cost nothing.
+   * Queues every live branch, and every archived branch that still has a
+   * vector (one archived without a job would otherwise keep it): its job
+   * deletes the vector under the branch lock, unless the branch was restored
+   * meanwhile. Unchanged branches cost nothing.
    */
   async queueAllBranches(): Promise<number> {
     if (!this.ai.isEnabled) return 0;
-    await this.prisma.branchEmbedding.deleteMany({
-      where: { branch: { archivedAt: { not: null } } },
+    return this.queueBranches({
+      OR: [{ archivedAt: null }, { embedding: { isNot: null } }],
     });
-    return this.queueLiveBranches({});
   }
 
   /**
@@ -67,14 +67,12 @@ export class EmbeddingsService {
    */
   async queueRestaurant(restaurantId: string): Promise<number> {
     if (!this.ai.isEnabled) return 0;
-    return this.queueLiveBranches({ restaurantId });
+    return this.queueBranches({ restaurantId, archivedAt: null });
   }
 
-  private async queueLiveBranches(
-    where: Prisma.BranchWhereInput,
-  ): Promise<number> {
+  private async queueBranches(where: Prisma.BranchWhereInput): Promise<number> {
     const branches = await this.prisma.branch.findMany({
-      where: { ...where, archivedAt: null },
+      where,
       select: { id: true, restaurantId: true },
     });
     if (branches.length === 0) return 0;
@@ -110,10 +108,7 @@ export class EmbeddingsService {
     });
 
     if (!branch || branch.archivedAt) {
-      await this.prisma.branchEmbedding.deleteMany({
-        where: { branchId, restaurantId },
-      });
-      return 'removed';
+      return this.removeEmbedding(branchId, restaurantId);
     }
 
     const document = buildBranchDocument(branch);
@@ -171,5 +166,43 @@ export class EmbeddingsService {
 
     this.logger.log(`Embedded branch ${branchId}`);
     return 'embedded';
+  }
+
+  /**
+   * Deletes the vector of a branch read as archived or deleted. Locks the
+   * branch row and reads it again first: if the owner restored it meanwhile,
+   * the restore's own job may already have kept the vector, so it stays and
+   * the branch is queued again.
+   */
+  private async removeEmbedding(
+    branchId: string,
+    restaurantId: string,
+  ): Promise<EmbedBranchResult> {
+    const removed = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT "id" FROM "Branch"
+        WHERE "id" = ${branchId} AND "restaurantId" = ${restaurantId}
+        FOR UPDATE`;
+      const current = await tx.branch.findFirst({
+        where: { id: branchId, restaurantId },
+        select: { archivedAt: true },
+      });
+      if (current && !current.archivedAt) return false;
+
+      await tx.branchEmbedding.deleteMany({
+        where: { branchId, restaurantId },
+      });
+      return true;
+    });
+
+    if (!removed) {
+      this.logger.log(
+        `Branch ${branchId} restored before removal; queued again`,
+      );
+      await this.queueBranch(branchId, restaurantId);
+      return 'stale';
+    }
+
+    return 'removed';
   }
 }
