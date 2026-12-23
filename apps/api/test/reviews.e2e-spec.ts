@@ -411,6 +411,11 @@ describe('Reviews (e2e)', () => {
       start.setUTCMonth(start.getUTCMonth() + offset);
       return start;
     };
+    const untouched = {
+      summaries: 1,
+      vectors: 1,
+      insightMonths: [month(0), month(-1)],
+    };
 
     async function addBranchOutput({ id: branchId, restaurantId }: TestBranch) {
       await prisma.reviewSummary.create({
@@ -503,11 +508,22 @@ describe('Reviews (e2e)', () => {
     it('leaves it alone for a new review, which nothing quotes yet', async () => {
       const { branch } = await setUp();
       await post(await signIn(), branch.id);
-      expect(await branchOutput(branch)).toEqual({
-        summaries: 1,
-        vectors: 1,
-        insightMonths: [month(0), month(-1)],
-      });
+      expect(await branchOutput(branch)).toEqual(untouched);
+      expect(embeddings.queueBranch).not.toHaveBeenCalled();
+    });
+
+    it('leaves it alone when an edit changes nothing', async () => {
+      const { author, branch, review } = await setUp();
+      const same = await edit(author, review.id, {
+        rating: review.rating,
+        foodRating: review.foodRating,
+        body: ` ${review.body} `, // Trimmed, so still the same text
+      }).expect(200);
+
+      // Not marked as edited either
+      expect(myReviewSchema.parse(same.body)).toEqual(review);
+      expect(await branchOutput(branch)).toEqual(untouched);
+      expect(await reviewOutput(review.id)).toEqual([1, 1]);
       expect(embeddings.queueBranch).not.toHaveBeenCalled();
     });
 
@@ -527,11 +543,7 @@ describe('Reviews (e2e)', () => {
           vectors: 0,
           insightMonths: [month(-1)], // Another month can't quote it
         });
-        expect(await branchOutput(sibling)).toEqual({
-          summaries: 1,
-          vectors: 1,
-          insightMonths: [month(0), month(-1)],
-        });
+        expect(await branchOutput(sibling)).toEqual(untouched);
         // A deleted review's rows stay: readers join VisibleReview
         expect(await reviewOutput(review.id)).toEqual(
           change === 'edited' ? [0, 0] : [1, 1],
