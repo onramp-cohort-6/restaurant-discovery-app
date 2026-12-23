@@ -240,12 +240,18 @@ function MoreDocuments({
   const [open, setOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
+  // The claim as it was when the form opened: the files answer that request,
+  // even if the page refreshes the claim while the form is open
+  const [seen, setSeen] = useState<ClaimDocumentsRequest | null>(null);
 
-  if (!open) {
+  if (!open || !seen) {
     return (
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setSeen({ updatedAt: new Date(claim.updatedAt).toISOString() });
+          setOpen(true);
+        }}
         className="inline-flex min-h-10 items-center gap-2 self-start rounded-full bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-dark"
       >
         <Upload className="size-4" aria-hidden />
@@ -257,9 +263,6 @@ function MoreDocuments({
   const send = async () => {
     setSending(true);
     try {
-      const seen: ClaimDocumentsRequest = {
-        updatedAt: new Date(claim.updatedAt).toISOString(),
-      };
       const form = new FormData();
       form.append('updatedAt', seen.updatedAt);
       const updated = await apiPostForm<ClaimResponse>(

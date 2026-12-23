@@ -421,13 +421,16 @@ function useDecide(
   onDecided: () => void,
 ) {
   const { mutate } = useSWRConfig();
+  // The claim as it was when the dialog opened, which is what the admin
+  // reviewed. A refresh while the dialog stays open (after a failed attempt)
+  // updates `claim`, but a retry still sends this version, so the API refuses
+  // it if the claimant has changed the claim since.
+  const [reviewed] = useState(() => new Date(claim.updatedAt).toISOString());
   return async (decision: Decision, form?: ReasonForm) => {
     try {
-      // The claim as the admin sees it: the API refuses the decision if the
-      // claimant has changed it since
       const body: ClaimApproveRequest | ClaimDecisionRequest = {
         ...form,
-        updatedAt: new Date(claim.updatedAt).toISOString(),
+        updatedAt: reviewed,
       };
       await apiPost<AdminClaimResponse>(
         `/admin/claims/${claim.id}/${decision}`,
