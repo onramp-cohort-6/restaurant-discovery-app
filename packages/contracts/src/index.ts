@@ -8,3 +8,4 @@ export * from './restaurants';
 export * from './reviews';
 export * from './claims';
 export * from './embeddings';
+export * from './portal';

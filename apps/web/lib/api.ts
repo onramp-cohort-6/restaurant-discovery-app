@@ -78,6 +78,42 @@ export async function apiPatch<T>(
   return res.json();
 }
 
+export async function apiPut<T>(endpoint: string, data: unknown): Promise<T> {
+  const res = await fetch(`${API_URL}${endpoint}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify(data),
+  });
+
+  if (!res.ok) {
+    const error = await res
+      .json()
+      .catch(() => ({ message: 'An error occurred' }));
+    throw new ApiError(res.status, error.message || 'An error occurred');
+  }
+
+  return res.json();
+}
+
+export async function apiDelete<T>(endpoint: string): Promise<T> {
+  const res = await fetch(`${API_URL}${endpoint}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+
+  if (!res.ok) {
+    const error = await res
+      .json()
+      .catch(() => ({ message: 'An error occurred' }));
+    throw new ApiError(res.status, error.message || 'An error occurred');
+  }
+
+  return res.json();
+}
+
 // POST multipart/form-data, e.g. a file upload. No Content-Type header: the
 // browser sets it, including the boundary that separates the parts.
 export async function apiPostForm<T>(

@@ -103,11 +103,24 @@ export function SiteHeader() {
                     Claims queue
                   </Link>
                 </DropdownMenuItem>
+              ) : user.membership ? (
+                // Staff can't claim, so the portal takes the claims' place
+                <DropdownMenuItem asChild>
+                  <Link
+                    href="/portal/branches"
+                    className="flex items-center gap-2"
+                  >
+                    <Store className="size-4" />
+                    {user.membership.role === 'OWNER'
+                      ? 'Owner portal'
+                      : 'Your branch'}
+                  </Link>
+                </DropdownMenuItem>
               ) : (
                 <DropdownMenuItem asChild>
                   <Link href="/claims" className="flex items-center gap-2">
                     <Store className="size-4" />
-                    Your claims
+                    My claims
                   </Link>
                 </DropdownMenuItem>
               )}
