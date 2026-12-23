@@ -120,14 +120,36 @@ describe('EmbeddingsService', () => {
     it.each([
       ['an archived branch', { ...branch, archivedAt: new Date() }],
       ['a deleted branch', null],
-    ])('removes the vector of %s', async (_name, row) => {
-      prisma.branch.findFirst.mockResolvedValue(row);
+    ])(
+      'removes the vector of %s once it is still so under the branch lock',
+      async (_name, row) => {
+        prisma.branch.findFirst.mockResolvedValue(row);
 
-      await expect(service.embedBranch(ids)).resolves.toBe('removed');
-      expect(prisma.branchEmbedding.deleteMany).toHaveBeenCalledWith({
-        where: ids,
-      });
+        await expect(service.embedBranch(ids)).resolves.toBe('removed');
+        expect(prisma.$queryRaw).toHaveBeenCalledTimes(1); // the branch lock
+        expect(prisma.branch.findFirst).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            where: { id: 'branch-1', restaurantId: 'restaurant-1' },
+          }),
+        );
+        expect(prisma.branchEmbedding.deleteMany).toHaveBeenCalledWith({
+          where: ids,
+        });
+        expect(ai.embed).not.toHaveBeenCalled();
+        expect(queue.add).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps the vector and queues the branch again when the owner restored it before the delete', async () => {
+      prisma.branch.findFirst
+        .mockResolvedValueOnce({ ...branch, archivedAt: new Date() })
+        .mockResolvedValueOnce({ archivedAt: null });
+
+      await expect(service.embedBranch(ids)).resolves.toBe('stale');
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1); // the branch lock
+      expect(prisma.branchEmbedding.deleteMany).not.toHaveBeenCalled();
       expect(ai.embed).not.toHaveBeenCalled();
+      expect(queue.add).toHaveBeenCalledWith('embed-branch', ids);
     });
   });
 
