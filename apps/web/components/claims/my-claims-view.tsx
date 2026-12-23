@@ -83,7 +83,7 @@ export function MyClaimsView() {
   return (
     <main className={`${WRAP} flex flex-col gap-8 pt-8 pb-20`}>
       <h1 className="font-display text-[clamp(32px,5vw,48px)] leading-none font-bold tracking-[-0.02em]">
-        Your claims
+        My claims
       </h1>
       {content}
     </main>

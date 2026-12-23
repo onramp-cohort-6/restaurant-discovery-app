@@ -78,6 +78,26 @@ export async function apiPatch<T>(
   return res.json();
 }
 
+export async function apiPut<T>(endpoint: string, data: unknown): Promise<T> {
+  const res = await fetch(`${API_URL}${endpoint}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify(data),
+  });
+
+  if (!res.ok) {
+    const error = await res
+      .json()
+      .catch(() => ({ message: 'An error occurred' }));
+    throw new ApiError(res.status, error.message || 'An error occurred');
+  }
+
+  return res.json();
+}
+
 // Pass a type when the endpoint answers with a body; a 204 answers nothing
 export async function apiDelete<T = void>(endpoint: string): Promise<T> {
   const res = await fetch(`${API_URL}${endpoint}`, {

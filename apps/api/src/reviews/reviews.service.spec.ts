@@ -44,6 +44,7 @@ describe('ReviewsService', () => {
   const embeddings = { queueBranch: jest.fn() };
 
   const input = { rating: 4, quietRating: 2, body: 'Great carbonara.' };
+  const changes = { ...input, body: 'It went downhill.' };
   const row = {
     id: 'review-1',
     branch: { id: 'branch-1', name: 'Bella Roma Downtown', archivedAt: null },
@@ -58,13 +59,7 @@ describe('ReviewsService', () => {
     editedAt: null,
   };
   // The review as lockOwnReview() reads it under the lock
-  const own = {
-    id: 'review-1',
-    branchId: 'branch-1',
-    restaurantId: 'restaurant-1',
-    createdAt: row.createdAt,
-    hiddenAt: null as Date | null,
-  };
+  const own = { ...row, branchId: 'branch-1', restaurantId: 'restaurant-1' };
 
   const firstCall = (mock: jest.Mock) =>
     mock.mock.invocationCallOrder[0] ?? NaN;
@@ -249,8 +244,32 @@ describe('ReviewsService', () => {
       );
     });
 
+    it.each([
+      ['the review as it is', false, input],
+      ['an empty score left empty', false, { foodRating: null }],
+      ['a new score', true, { foodRating: 4 }],
+      ['a cleared score', true, { quietRating: null }],
+      ['a new text', true, changes],
+    ])('sent %s: saves is %s', async (_name, saves, sent) => {
+      const review = await service.update('user-1', 'review-1', sent, NOW);
+
+      expect(review).toMatchObject({ id: 'review-1', editedAt: null });
+      for (const step of [
+        prisma.review.update,
+        prisma.reviewSummary.deleteMany,
+        prisma.branchEmbedding.deleteMany,
+        prisma.branchInsight.deleteMany,
+        prisma.reviewMention.deleteMany,
+        prisma.reviewEmbedding.deleteMany,
+        prisma.$executeRaw,
+        embeddings.queueBranch,
+      ]) {
+        expect(step).toHaveBeenCalledTimes(saves ? 1 : 0);
+      }
+    });
+
     it('deletes the stored AI output that could quote the old text', async () => {
-      await service.update('user-1', 'review-1', input, NOW);
+      await service.update('user-1', 'review-1', changes, NOW);
 
       const branch = { branchId: 'branch-1', restaurantId: 'restaurant-1' };
       const review = { reviewId: 'review-1', restaurantId: 'restaurant-1' };
@@ -311,7 +330,7 @@ describe('ReviewsService', () => {
 
   // What editing and deleting have in common
   describe.each([
-    ['update', () => service.update('user-1', 'review-1', input, NOW)],
+    ['update', () => service.update('user-1', 'review-1', changes, NOW)],
     ['remove', () => service.remove('user-1', 'review-1', NOW)],
   ])('%s', (_name, run) => {
     beforeEach(() => prisma.review.findFirst.mockResolvedValue(own));

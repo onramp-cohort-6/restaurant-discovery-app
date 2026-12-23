@@ -35,6 +35,14 @@ const OWN_RESTAURANT = "Owners and managers can't review their own restaurant.";
 const TOO_SOON = 'You can review the same place once every 7 days.';
 const HIDDEN = "A moderator hid this review, so it can't be edited.";
 
+// What a write needs, and the review itself, to see whether an edit changes it
+const ownReviewSelect = {
+  ...myReviewSelect,
+  branchId: true,
+  restaurantId: true,
+} satisfies Prisma.ReviewSelect;
+type OwnReview = Prisma.ReviewGetPayload<{ select: typeof ownReviewSelect }>;
+
 /**
  * A diner's own reviews: writing, editing, deleting and listing them. The
  * reviews on a branch page are read by BranchesService.
@@ -96,6 +104,11 @@ export class ReviewsService {
       if (review.hiddenAt) {
         throw new ConflictException(HIDDEN);
       }
+      // The same review sent again would delete the AI output, and pay to embed
+      // the branch again, for nothing
+      if (!isChanged(review, changes)) {
+        return { review, updated: null };
+      }
 
       const updated = await tx.review.update({
         where: { id, restaurantId: review.restaurantId },
@@ -107,6 +120,7 @@ export class ReviewsService {
       await recalculateRating(tx, branchOf(review));
       return { review, updated };
     });
+    if (!updated) return toMyReview(review);
 
     void this.queueBranch(review);
     return toMyReview(updated);
@@ -204,7 +218,7 @@ export class ReviewsService {
     tx: Prisma.TransactionClient,
     userId: string,
     id: string,
-  ): Promise<ChangedReview & { hiddenAt: Date | null }> {
+  ): Promise<OwnReview> {
     const found = await tx.review.findFirst({
       where: { id, userId },
       select: { branchId: true }, // Never changes, so safe to read unlocked
@@ -216,13 +230,7 @@ export class ReviewsService {
 
     const review = await tx.review.findFirst({
       where: { id, userId, deletedAt: null },
-      select: {
-        id: true,
-        branchId: true,
-        restaurantId: true,
-        createdAt: true,
-        hiddenAt: true,
-      },
+      select: ownReviewSelect,
     });
     if (!review) {
       throw new NotFoundException(REVIEW_NOT_FOUND);
@@ -288,6 +296,14 @@ export class ReviewsService {
     }
   }
 }
+
+// A field left out stays as it is; the others are numbers, text or null
+const isChanged = (review: OwnReview, changes: ReviewUpdateRequest) =>
+  Object.entries(changes).some(
+    ([field, value]) =>
+      value !== undefined &&
+      value !== review[field as keyof ReviewUpdateRequest],
+  );
 
 const branchOf = ({ branchId, restaurantId }: ChangedReview) => ({
   id: branchId,
