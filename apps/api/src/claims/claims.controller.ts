@@ -15,7 +15,9 @@ import {
   MAX_CLAIM_DOCUMENTS_PER_REQUEST,
   UPLOAD_LIMITS,
   claimCreateRequestSchema,
+  claimDocumentsRequestSchema,
   type ClaimCreateRequest,
+  type ClaimDocumentsRequest,
   type ClaimListResponse,
   type ClaimResponse,
 } from '@repo/contracts';
@@ -23,7 +25,8 @@ import { CurrentUser, Roles } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/pipes';
 import { ClaimsService } from './claims.service';
 
-const CLAIM_FIELD_COUNT = Object.keys(claimCreateRequestSchema.shape).length;
+const fieldCount = (schema: { shape: object }) =>
+  Object.keys(schema.shape).length;
 // Well above the longest field: 200 characters of up to 4 bytes each
 const MAX_FIELD_BYTES = 2 * 1024;
 
@@ -54,7 +57,7 @@ export class ClaimsController {
   }
 
   @Post()
-  @UseInterceptors(documentsInterceptor(CLAIM_FIELD_COUNT))
+  @UseInterceptors(documentsInterceptor(fieldCount(claimCreateRequestSchema)))
   create(
     @CurrentUser() user: User,
     @Body(new ZodValidationPipe(claimCreateRequestSchema))
@@ -65,12 +68,16 @@ export class ClaimsController {
   }
 
   @Post(':id/documents')
-  @UseInterceptors(documentsInterceptor(0))
+  @UseInterceptors(
+    documentsInterceptor(fieldCount(claimDocumentsRequestSchema)),
+  )
   addDocuments(
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(claimDocumentsRequestSchema))
+    body: ClaimDocumentsRequest,
     @UploadedFiles() files: Express.Multer.File[] | undefined,
   ): Promise<ClaimResponse> {
-    return this.claimsService.addDocuments(user.id, id, files ?? []);
+    return this.claimsService.addDocuments(user.id, id, body, files ?? []);
   }
 }

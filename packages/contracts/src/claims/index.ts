@@ -1,5 +1,6 @@
 export * from './claim-status.schema';
 export * from './claim-create.request';
+export * from './claim-version.request';
 export * from './claim-decision.request';
 export * from './claim.response';
 export * from './claim-list.response';

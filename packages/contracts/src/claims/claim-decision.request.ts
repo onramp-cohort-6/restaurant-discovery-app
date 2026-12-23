@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { claimVersionSchema } from './claim-version.request';
 
 // POST /admin/claims/:id/reject and /request-info: the claimant sees the reason
-export const claimDecisionRequestSchema = z.object({
+export const claimDecisionRequestSchema = claimVersionSchema.extend({
   reason: z
     .string()
     .trim()

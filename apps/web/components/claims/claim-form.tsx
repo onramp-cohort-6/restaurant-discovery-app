@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -35,6 +35,15 @@ export function ClaimForm({ restaurantId }: { restaurantId: string }) {
   const canClaim = !!user && !isAdmin && !user.membership;
   const restaurant = useRestaurant(restaurantId);
   const claims = useMyClaims(canClaim);
+  // An approval creates the membership, so a claim approved since /auth/me
+  // last answered means the session is stale: reload it
+  const approved = claims.data?.items.find(
+    (claim) => claim.status === 'APPROVED',
+  );
+  const { mutate: reloadUser } = session;
+  useEffect(() => {
+    if (approved) reloadUser();
+  }, [approved, reloadUser]);
 
   if (restaurant.error && !restaurant.data) {
     return (
@@ -107,6 +116,14 @@ export function ClaimForm({ restaurantId }: { restaurantId: string }) {
         separate account.
       </ClaimNotice>
     );
+  } else if (approved) {
+    // Until /auth/me catches up with the approval
+    blocked = (
+      <ClaimNotice title={`You already own ${approved.restaurant.name}`}>
+        An account can belong to one restaurant only. To claim another, use a
+        separate account.
+      </ClaimNotice>
+    );
   } else if (open) {
     blocked = (
       <ClaimNotice
@@ -151,8 +168,9 @@ export function ClaimForm({ restaurantId }: { restaurantId: string }) {
         </h1>
         <p className="max-w-[62ch] leading-normal text-[#3A2A1C]">
           Tell us who you are and send proof that you own it. A Tawla admin
-          checks every claim before you can manage the listing. One account can
-          own one restaurant.
+          checks every claim before you can manage the listing.
+          {/* A notice below would only repeat it, and "own" doesn't fit a manager */}
+          {!blocked && ' One account can own one restaurant.'}
         </p>
       </header>
       {blocked ?? <ClaimFormFields restaurantId={restaurantId} back={back} />}

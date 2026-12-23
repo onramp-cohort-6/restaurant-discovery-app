@@ -8,6 +8,7 @@ import {
   Param,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { MeResponse } from '@repo/contracts';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
@@ -223,6 +224,26 @@ describe('Tenant isolation (e2e)', () => {
 
     it('refuses a diner on a route that needs a membership', () => {
       return get('/tenant-probe/membership', diner).expect(403);
+    });
+
+    it("gives /auth/me the caller's membership, and null for a diner", async () => {
+      const [owner, manager, member] = await Promise.all([
+        get('/auth/me', ownerCedar).expect(200),
+        get('/auth/me', managerCedar).expect(200),
+        get('/auth/me', diner).expect(200),
+      ]);
+      const cedarAs = (role: string) => ({
+        restaurantId: cedar.id,
+        restaurantName: 'Cedar & Thyme',
+        role,
+      });
+
+      // toEqual, not toMatchObject: no branchId or other field leaks out
+      expect((owner.body as MeResponse).membership).toEqual(cedarAs('OWNER'));
+      expect((manager.body as MeResponse).membership).toEqual(
+        cedarAs('MANAGER'),
+      );
+      expect((member.body as MeResponse).membership).toBeNull();
     });
 
     it('refuses a suspended account and ends its session', async () => {
