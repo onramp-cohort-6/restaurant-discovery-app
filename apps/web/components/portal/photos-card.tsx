@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
-import { toast } from 'sonner';
+import { toast } from './portal-toast';
 import { ChevronLeft, ChevronRight, Upload, X } from 'lucide-react';
 import {
   FILE_UPLOAD_FIELD,
