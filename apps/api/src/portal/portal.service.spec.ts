@@ -190,7 +190,7 @@ describe('PortalService', () => {
         string,
       ];
       expect(sql.join('?')).toMatch(
-        /FROM "Restaurant" WHERE "id" = \? FOR UPDATE/,
+        /FROM "Restaurant" WHERE "id" = \? FOR NO KEY UPDATE/,
       );
       expect(restaurantId).toBe('restaurant-1');
       const [locked] = lockTx.$queryRaw.mock.invocationCallOrder;

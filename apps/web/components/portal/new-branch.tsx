@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSWRConfig } from 'swr';
@@ -22,6 +23,7 @@ import { PortalNotice, errorMessage } from './portal-ui';
 // editor it opens next.
 export function NewBranch() {
   const router = useRouter();
+  const [added, setAdded] = useState(false);
   const { mutate } = useSWRConfig();
   const portal = usePortalContext();
   const areas = usePortalAreas();
@@ -48,6 +50,7 @@ export function NewBranch() {
   }
 
   const create = async (form: PortalBranchSaveRequest) => {
+    if (added) return;
     try {
       const branch = await apiPost<PortalBranchResponse>(
         PORTAL_BRANCHES_KEY,
@@ -57,6 +60,9 @@ export function NewBranch() {
       void mutate(PORTAL_BRANCHES_KEY);
       void mutate('/portal');
       toast.success(`${branch.name} added. Now add its photos.`);
+      // Stays locked until the editor opens: a second click would add the
+      // branch twice, and branches can't be deleted
+      setAdded(true);
       router.push(`/portal/branches/${branch.id}`);
     } catch (error) {
       toast.error(errorMessage(error));
@@ -68,6 +74,7 @@ export function NewBranch() {
       areas={areas.data}
       tags={catalogue.data.tags}
       submitLabel="Add branch"
+      busy={added}
       onSubmit={create}
       header={
         <div className="flex flex-col gap-2">

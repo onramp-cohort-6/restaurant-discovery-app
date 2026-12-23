@@ -10,6 +10,7 @@ import type {
   PortalBranchListResponse,
   PortalBranchResponse,
   PortalBranchSaveRequest,
+  PortalBranchUpdateRequest,
 } from '@repo/contracts';
 import type { TenantMembership } from '../auth/membership.service';
 import {
@@ -19,6 +20,7 @@ import {
 import { EmbeddingsService } from '../embeddings/embeddings.service';
 import { StorageService } from '../storage/storage.service';
 import { afterCommit } from './after-commit';
+import { branchVersion, branchVersionSelect } from './branch-version';
 import { BRANCH_NOT_FOUND, lockEditableBranch } from './editable-branch';
 import { PortalCatalogueService } from './portal-catalogue.service';
 import { planTagChanges } from './tag-changes';
@@ -29,6 +31,8 @@ export const BRANCH_HAS_MANAGER =
   'This branch has a manager. Move or remove them before archiving it.';
 const TAGS_CHANGED =
   'This branch’s tags changed while you were editing. Reload and try again.';
+export const BRANCH_CHANGED =
+  'This branch changed since you opened it. It now shows the latest version: make your change again.';
 
 type TenantTransaction = Parameters<
   Parameters<TenantPrismaClient['$transaction']>[0]
@@ -39,16 +43,15 @@ const photoOrder: Prisma.BranchPhotoOrderByWithRelationInput[] = [
   { createdAt: 'asc' },
 ];
 
+// What the editor shows: branchVersionSelect (what it saves), plus the rest
 const editorSelect = {
   id: true,
-  name: true,
-  address: true,
-  phone: true,
-  mapUrl: true,
-  avgPricePerPerson: true,
   ratingAvg: true,
   ratingCount: true,
   archivedAt: true,
+  photos: { select: { id: true, path: true }, orderBy: photoOrder },
+  ...branchVersionSelect,
+  // The area, hours and tags again, with what the editor also shows of them
   area: { select: { slug: true, name: true, city: true } },
   openingHours: {
     select: { dayOfWeek: true, opensAt: true, closesAt: true },
@@ -59,7 +62,6 @@ const editorSelect = {
     select: { source: true, tag: { select: { slug: true, name: true } } },
     orderBy: { createdAt: 'asc' },
   },
-  photos: { select: { id: true, path: true }, orderBy: photoOrder },
 } satisfies Prisma.BranchSelect;
 
 /**
@@ -134,6 +136,7 @@ export class PortalBranchesService {
     return {
       ...rest,
       archived: archivedAt !== null,
+      version: branchVersion(branch),
       tags: tags.map(({ source, tag }) => ({ ...tag, source })),
       photos: await Promise.all(
         photos.map(async (photo, index) => ({
@@ -179,20 +182,29 @@ export class PortalBranchesService {
 
   /**
    * The editor's Save: details, the whole week of hours and the set of tags,
-   * in one transaction that first locks the branch.
+   * in one transaction that first locks the branch. Refused with a 409 if
+   * any of them changed since the editor loaded `version`: the form holds
+   * them all, so saving it would undo that change.
    */
   async update(
     membership: TenantMembership,
     branchId: string,
-    input: PortalBranchSaveRequest,
+    input: PortalBranchUpdateRequest,
   ): Promise<PortalBranchResponse> {
-    const { areaSlug, openingHours, tagSlugs, ...details } = input;
+    const { areaSlug, openingHours, tagSlugs, version, ...details } = input;
     const areaId = await this.catalogue.areaId(areaSlug);
     const tagIds = await this.catalogue.tagIds(tagSlugs);
 
     try {
       await this.prisma.forTenant(membership).$transaction(async (tx) => {
         await lockEditableBranch(tx, branchId);
+        const current = await tx.branch.findUnique({
+          where: { id: branchId },
+          select: branchVersionSelect,
+        });
+        if (!current || branchVersion(current) !== version) {
+          throw new ConflictException(BRANCH_CHANGED);
+        }
         await tx.branch.update({
           where: { id: branchId },
           data: { ...details, areaId },
@@ -288,8 +300,11 @@ export class PortalBranchesService {
   ): Promise<PortalBranchResponse> {
     const { restaurantId } = membership;
     await this.prisma.$transaction(async (tx) => {
-      // Two archives at once could otherwise each see the other branch open
-      await tx.$queryRaw`SELECT "id" FROM "Restaurant" WHERE "id" = ${restaurantId} FOR UPDATE`;
+      // Two archives at once could otherwise each see the other branch open.
+      // NO KEY UPDATE, not UPDATE: a branch save's foreign-key check takes
+      // KEY SHARE on this row while holding the branch, and UPDATE would make
+      // the two wait on each other (a deadlock). Archives still queue.
+      await tx.$queryRaw`SELECT "id" FROM "Restaurant" WHERE "id" = ${restaurantId} FOR NO KEY UPDATE`;
       const branch = await tx.branch.findFirst({
         where: { id: branchId, restaurantId },
         select: {

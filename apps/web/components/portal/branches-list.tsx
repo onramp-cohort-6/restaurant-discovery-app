@@ -52,7 +52,8 @@ export function BranchesList() {
         )}
       </PortalHeader>
 
-      <div className="overflow-x-auto rounded-[20px] border border-line bg-white">
+      {/* relative: keeps the headers' sr-only labels inside the scroll area */}
+      <div className="relative overflow-x-auto rounded-[20px] border border-line bg-white">
         <table className="w-full min-w-[600px] text-left text-sm">
           <thead>
             <tr className="border-b border-line text-xs font-semibold tracking-[0.06em] text-ink-muted uppercase">
