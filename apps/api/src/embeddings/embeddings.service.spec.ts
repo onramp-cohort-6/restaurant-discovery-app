@@ -159,20 +159,28 @@ describe('EmbeddingsService', () => {
       expect(queue.add).toHaveBeenCalledWith('embed-branch', ids);
     });
 
-    it('deletes the vectors of archived branches, then queues every live branch', async () => {
+    it('queues every live branch and every archived branch with a vector, deleting nothing itself', async () => {
       prisma.branch.findMany.mockResolvedValue([
         { id: 'branch-1', restaurantId: 'restaurant-1' },
+        { id: 'branch-archived', restaurantId: 'restaurant-1' },
       ]);
 
-      await expect(service.queueAllBranches()).resolves.toBe(1);
-      expect(prisma.branchEmbedding.deleteMany).toHaveBeenCalledWith({
-        where: { branch: { archivedAt: { not: null } } },
-      });
+      await expect(service.queueAllBranches()).resolves.toBe(2);
+      // An archived branch's vector goes through its job's locked recheck
+      expect(prisma.branchEmbedding.deleteMany).not.toHaveBeenCalled();
       expect(prisma.branch.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { archivedAt: null } }),
+        expect.objectContaining({
+          where: {
+            OR: [{ archivedAt: null }, { embedding: { isNot: null } }],
+          },
+        }),
       );
       expect(queue.addBulk).toHaveBeenCalledWith([
         { name: 'embed-branch', data: ids },
+        {
+          name: 'embed-branch',
+          data: { branchId: 'branch-archived', restaurantId: 'restaurant-1' },
+        },
       ]);
     });
 
