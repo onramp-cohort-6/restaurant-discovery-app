@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSWRConfig } from 'swr';
-import { toast } from 'sonner';
+import { toast } from './portal-toast';
 import type {
   PortalBranchResponse,
   PortalBranchSaveRequest,
