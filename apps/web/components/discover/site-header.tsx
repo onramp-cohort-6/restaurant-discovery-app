@@ -107,7 +107,7 @@ export function SiteHeader() {
                 <DropdownMenuItem asChild>
                   <Link href="/claims" className="flex items-center gap-2">
                     <Store className="size-4" />
-                    Your claims
+                    My claims
                   </Link>
                 </DropdownMenuItem>
               )}
