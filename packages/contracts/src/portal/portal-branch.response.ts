@@ -4,7 +4,9 @@ import { tagSourceSchema } from './tag-source.schema';
 
 // GET /portal/branches/:id: everything the branch editor shows. Tags are the
 // branch's active ones; photos are in their order (the first is the cover),
-// each with a presigned link that expires after a few minutes.
+// each with a presigned link that expires after a few minutes. `version`
+// stands for what the editor saves (details, hours, active tags): Save sends
+// it back, and gets a 409 if it no longer matches.
 export const portalBranchResponseSchema = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -22,5 +24,6 @@ export const portalBranchResponseSchema = z.object({
     z.object({ slug: z.string(), name: z.string(), source: tagSourceSchema }),
   ),
   photos: z.array(z.object({ id: z.uuid(), url: z.string() })),
+  version: z.string(),
 });
 export type PortalBranchResponse = z.infer<typeof portalBranchResponseSchema>;

@@ -20,7 +20,7 @@ interface HoursEditorProps {
 }
 
 const TIME_INPUT =
-  'min-h-11 w-full rounded-xl border border-line-strong bg-white px-3.5 text-[15px] outline-none focus-visible:border-ink aria-invalid:border-terracotta disabled:bg-sand';
+  'min-h-11 w-full min-w-0 flex-1 rounded-xl border border-line-strong bg-white px-2.5 text-[15px] sm:px-3.5 outline-none focus-visible:border-ink aria-invalid:border-terracotta disabled:bg-sand';
 
 // "Opening hours", design Option A: a row per day, Monday first, with its
 // opening periods and a Closed box. A closing time at or before the opening
@@ -52,9 +52,11 @@ export function HoursEditor({
             key={dayOfWeek}
             role="group"
             aria-labelledby={dayId}
-            className="grid grid-cols-[48px_1fr_auto] items-start gap-3"
+            // On a phone the day goes above its times; below a wide screen
+            // the + and Closed controls go under them
+            className="grid grid-cols-1 items-start gap-x-3 gap-y-1 sm:grid-cols-[48px_minmax(0,1fr)] lg:grid-cols-[48px_minmax(0,1fr)_auto] lg:gap-y-3"
           >
-            <span id={dayId} className="pt-3 text-sm font-semibold">
+            <span id={dayId} className="text-sm font-semibold sm:pt-3">
               {label}
             </span>
             <div className="flex flex-col gap-2">
@@ -116,7 +118,7 @@ export function HoursEditor({
                 );
               })}
             </div>
-            <div className="flex min-h-11 items-center gap-3">
+            <div className="flex min-h-11 items-center gap-3 sm:col-start-2 lg:col-start-auto">
               {!closed && periods.length < MAX_PERIODS_PER_DAY && (
                 <button
                   type="button"

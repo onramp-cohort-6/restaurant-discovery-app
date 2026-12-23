@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -41,9 +42,14 @@ interface BranchFormProps {
   areas: PortalAreasResponse;
   tags: { slug: string; name: string }[];
   disabled?: boolean;
+  // Locks the form without hiding Save, e.g. while leaving after a save
+  busy?: boolean;
   submitLabel: string;
+  // `version` is the one the form's values were loaded from. The branch
+  // returned, saved or reloaded, becomes the form's new starting point.
   onSubmit: (
     data: PortalBranchSaveRequest,
+    version: string | undefined,
   ) => Promise<PortalBranchResponse | void>;
   // Above the cards: the title and links; the Save button is added to it
   header: React.ReactNode;
@@ -58,6 +64,7 @@ export function BranchForm({
   areas,
   tags,
   disabled,
+  busy,
   submitLabel,
   onSubmit,
   header,
@@ -73,6 +80,9 @@ export function BranchForm({
     resolver: zodResolver(portalBranchSaveRequestSchema),
     defaultValues: toFormValues(branch),
   });
+  // Not the latest fetch: the editor reads the branch again on focus, and
+  // saving these values with a newer version would undo that change
+  const loadedVersion = useRef(branch?.version);
 
   const sources: Record<string, TagSource> = Object.fromEntries(
     branch?.tags.map((tag) => [tag.slug, tag.source]) ?? [],
@@ -83,12 +93,14 @@ export function BranchForm({
       label: area.name === city.name ? area.name : `${area.name}, ${city.name}`,
     })),
   );
-  const locked = disabled || isSubmitting;
+  const locked = disabled || busy || isSubmitting;
 
   const submit = handleSubmit(async (data) => {
-    const saved = await onSubmit(data);
-    // The saved values become the new starting point
-    if (saved) reset(toFormValues(saved));
+    const next = await onSubmit(data, loadedVersion.current);
+    if (next) {
+      loadedVersion.current = next.version;
+      reset(toFormValues(next));
+    }
   });
 
   return (
@@ -97,7 +109,7 @@ export function BranchForm({
         {header}
         {!disabled && (
           <button type="submit" disabled={locked} className={PRIMARY_BUTTON}>
-            <Spinner show={isSubmitting} />
+            <Spinner show={isSubmitting || !!busy} />
             {submitLabel}
           </button>
         )}
@@ -267,7 +279,7 @@ export function BranchForm({
       {!disabled && (
         <div className="flex justify-end gap-3">
           <button type="submit" disabled={locked} className={PRIMARY_BUTTON}>
-            <Spinner show={isSubmitting} />
+            <Spinner show={isSubmitting || !!busy} />
             {submitLabel}
           </button>
         </div>

@@ -14,10 +14,12 @@ import {
 import type { User } from '@repo/db';
 import {
   portalBranchSaveRequestSchema,
+  portalBranchUpdateRequestSchema,
   portalPhotoOrderRequestSchema,
   type PortalBranchListResponse,
   type PortalBranchResponse,
   type PortalBranchSaveRequest,
+  type PortalBranchUpdateRequest,
   type PortalPhotoOrderRequest,
 } from '@repo/contracts';
 import {
@@ -72,8 +74,8 @@ export class PortalBranchesController {
   update(
     @CurrentMembership() membership: TenantMembership,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body(new ZodValidationPipe(portalBranchSaveRequestSchema))
-    body: PortalBranchSaveRequest,
+    @Body(new ZodValidationPipe(portalBranchUpdateRequestSchema))
+    body: PortalBranchUpdateRequest,
   ): Promise<PortalBranchResponse> {
     return this.branches.update(membership, id, body);
   }

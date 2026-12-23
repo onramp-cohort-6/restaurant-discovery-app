@@ -8,12 +8,13 @@ import { Archive, ExternalLink, RotateCcw } from 'lucide-react';
 import type {
   PortalBranchResponse,
   PortalBranchSaveRequest,
+  PortalBranchUpdateRequest,
 } from '@repo/contracts';
 import { useCatalogueOptions } from '@/hooks/use-catalogue-options';
 import { usePortalAreas, usePortalContext } from '@/hooks/use-portal';
 import { portalBranchKey, usePortalBranch } from '@/hooks/use-portal-branch';
 import { PORTAL_BRANCHES_KEY } from '@/hooks/use-portal-branches';
-import { apiPost, apiPut } from '@/lib/api';
+import { ApiError, apiPost, apiPut } from '@/lib/api';
 import {
   Dialog,
   DialogContent,
@@ -73,17 +74,25 @@ export function BranchEditor({ id }: { id: string }) {
     void mutate('/portal');
   };
 
-  const save = async (form: PortalBranchSaveRequest) => {
+  const save = async (
+    form: PortalBranchSaveRequest,
+    version: string | undefined,
+  ) => {
     try {
-      const next = await apiPut<PortalBranchResponse>(
-        portalBranchKey(id),
-        form,
-      );
+      const next = await apiPut<PortalBranchResponse>(portalBranchKey(id), {
+        ...form,
+        version: version ?? '',
+      } satisfies PortalBranchUpdateRequest);
       await saved(next);
       toast.success('Branch saved.');
       return next;
     } catch (error) {
       toast.error(errorMessage(error));
+      // Changed by someone else, or archived, since the form was loaded:
+      // show the latest version, so the change can be made on top of it
+      if (error instanceof ApiError && error.status === 409) {
+        return branch.mutate();
+      }
     }
   };
 

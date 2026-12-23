@@ -62,8 +62,20 @@ describe('Owner portal (e2e)', () => {
     http().get(path).set('Cookie', cookie);
   const patch = (path: string, cookie: string, body: object) =>
     http().patch(path).set('Cookie', cookie).send(body);
-  const put = (path: string, cookie: string, body: object) =>
-    http().put(path).set('Cookie', cookie).send(body);
+  // The editor's Save: sends the branch's current version, as an editor that
+  // just loaded it would, unless the body brings its own
+  const put = (path: string, cookie: string, body: object) => ({
+    expect: async (status: number) => {
+      const current = await http().get(path).set('Cookie', cookie);
+      const loaded = (current.body as { version?: string }).version;
+      const version = (body as { version?: string }).version ?? loaded;
+      return http()
+        .put(path)
+        .set('Cookie', cookie)
+        .send({ ...body, version: version ?? 'none' })
+        .expect(status);
+    },
+  });
   const post = (path: string, cookie: string, body?: object) =>
     http().post(path).set('Cookie', cookie).send(body);
   const upload = (path: string, cookie: string) =>
@@ -371,6 +383,43 @@ describe('Owner portal (e2e)', () => {
       await put(path, ownerCedar, branchForm({ tagSlugs: ['bad\0'] })).expect(
         400,
       );
+    });
+
+    it('refuses a save made against an older version, so it undoes nothing', async () => {
+      const branch = await newBranch('Cedar & Thyme Versions');
+      const path = `/portal/branches/${branch.id}`;
+      const opened = branch.version;
+
+      // Another tab closes Mondays
+      const monday = [{ dayOfWeek: 1, opensAt: 720, closesAt: 1320 }];
+      await put(path, ownerCedar, branchForm({ openingHours: monday })).expect(
+        200,
+      );
+
+      // The first tab, still on the old version, changes only the phone
+      const refused = await put(
+        path,
+        ownerCedar,
+        branchForm({ phone: '01 999 999', version: opened }),
+      ).expect(409);
+      expect((refused.body as { message: string }).message).toMatch(
+        /changed since you opened it/,
+      );
+      const now = (await get(path, ownerCedar).expect(200))
+        .body as PortalBranchResponse;
+      expect(now.openingHours).toEqual(monday);
+      expect(now.phone).toBeNull();
+    });
+
+    it('keeps the version when only a photo changes', async () => {
+      const branch = await newBranch('Cedar & Thyme Photo Version');
+      const path = `/portal/branches/${branch.id}`;
+      await upload(`${path}/photos`, ownerCedar).expect(201);
+      await put(
+        path,
+        ownerCedar,
+        branchForm({ phone: '01 111 111', version: branch.version }),
+      ).expect(200);
     });
 
     it('adds, orders and removes photos', async () => {

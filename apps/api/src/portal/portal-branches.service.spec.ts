@@ -14,7 +14,9 @@ import {
   BRANCH_HAS_MANAGER,
   LAST_BRANCH,
   PortalBranchesService,
+  BRANCH_CHANGED,
 } from './portal-branches.service';
+import { branchVersion } from './branch-version';
 
 describe('PortalBranchesService', () => {
   let service: PortalBranchesService;
@@ -237,8 +239,27 @@ describe('PortalBranchesService', () => {
   });
 
   describe('update', () => {
+    // The form, with the version of the branch as the editor loaded it
+    const edit = { ...save, version: branchVersion(editorRow) };
+
+    it('refuses a save made against an older version, before changing anything', async () => {
+      await expect(
+        service.update(owner, 'branch-1', { ...edit, version: 'older' }),
+      ).rejects.toThrow(BRANCH_CHANGED);
+      expect(db.branch.update).not.toHaveBeenCalled();
+      expect(db.openingHours.deleteMany).not.toHaveBeenCalled();
+      expect(embeddings.queueBranch).not.toHaveBeenCalled();
+    });
+
+    it('reads the version after locking the branch', async () => {
+      await service.update(owner, 'branch-1', edit);
+      expect(db.branch.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+        db.branch.findUnique.mock.invocationCallOrder[0]!,
+      );
+    });
+
     it('locks the branch first, then saves the details', async () => {
-      await service.update(manager, 'branch-1', save);
+      await service.update(manager, 'branch-1', edit);
       expect(db.branch.updateMany).toHaveBeenCalledWith({
         where: { id: 'branch-1', archivedAt: null },
         data: { updatedAt: expect.any(Date) as Date },
@@ -260,7 +281,7 @@ describe('PortalBranchesService', () => {
     });
 
     it('queues the branch after the commit', async () => {
-      await service.update(manager, 'branch-1', save);
+      await service.update(manager, 'branch-1', edit);
       expect(embeddings.queueBranch).toHaveBeenCalledWith(
         'branch-1',
         'restaurant-1',
@@ -273,7 +294,7 @@ describe('PortalBranchesService', () => {
     it('keeps the saved change when queuing fails', async () => {
       embeddings.queueBranch.mockRejectedValue(new Error('Redis down'));
       await expect(
-        service.update(manager, 'branch-1', save),
+        service.update(manager, 'branch-1', edit),
       ).resolves.toBeDefined();
     });
 
@@ -281,7 +302,7 @@ describe('PortalBranchesService', () => {
       db.branch.updateMany.mockResolvedValue({ count: 0 });
       db.branch.findUnique.mockResolvedValue({ id: 'branch-1' });
       await expect(
-        service.update(owner, 'branch-1', save),
+        service.update(owner, 'branch-1', edit),
       ).rejects.toBeInstanceOf(ConflictException);
       expect(db.branch.update).not.toHaveBeenCalled();
       expect(embeddings.queueBranch).not.toHaveBeenCalled();
@@ -291,7 +312,7 @@ describe('PortalBranchesService', () => {
       db.branch.updateMany.mockResolvedValue({ count: 0 });
       db.branch.findUnique.mockResolvedValue(null);
       await expect(
-        service.update(manager, 'branch-2', save),
+        service.update(manager, 'branch-2', edit),
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
@@ -300,7 +321,7 @@ describe('PortalBranchesService', () => {
         { dayOfWeek: 5, opensAt: 1200, closesAt: 1560 },
         { dayOfWeek: 6, opensAt: 720, closesAt: 1380 },
       ];
-      await service.update(owner, 'branch-1', { ...save, openingHours });
+      await service.update(owner, 'branch-1', { ...edit, openingHours });
       expect(db.openingHours.deleteMany).toHaveBeenCalledWith({
         where: { branchId: 'branch-1' },
       });
@@ -314,7 +335,7 @@ describe('PortalBranchesService', () => {
     });
 
     it('closes every day for an empty week', async () => {
-      await service.update(owner, 'branch-1', save);
+      await service.update(owner, 'branch-1', edit);
       expect(db.openingHours.deleteMany).toHaveBeenCalled();
       expect(db.openingHours.createMany).not.toHaveBeenCalled();
     });
@@ -329,7 +350,7 @@ describe('PortalBranchesService', () => {
         { id: 'row-quiet', tagId: 'tag-quiet', active: false },
       ]);
       await service.update(owner, 'branch-1', {
-        ...save,
+        ...edit,
         tagSlugs: ['quiet', 'terrace'],
       });
       expect(db.branchTag.updateMany).toHaveBeenCalledWith({
@@ -356,7 +377,7 @@ describe('PortalBranchesService', () => {
       prisma.tag.findMany.mockResolvedValue([{ id: 'tag-quiet' }]);
       await expect(
         service.update(owner, 'branch-1', {
-          ...save,
+          ...edit,
           tagSlugs: ['quiet', 'moon'],
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
@@ -372,7 +393,7 @@ describe('PortalBranchesService', () => {
         }),
       );
       await expect(
-        service.update(owner, 'branch-1', { ...save, tagSlugs: ['quiet'] }),
+        service.update(owner, 'branch-1', { ...edit, tagSlugs: ['quiet'] }),
       ).rejects.toBeInstanceOf(ConflictException);
     });
   });
@@ -389,7 +410,15 @@ describe('PortalBranchesService', () => {
 
     it('locks the restaurant, archives within it and queues the branch', async () => {
       await service.archive(owner, 'branch-1');
-      expect(prisma.$queryRaw).toHaveBeenCalled();
+      // NO KEY UPDATE, so a branch save's foreign-key check can't deadlock it
+      const [sql, restaurantId] = prisma.$queryRaw.mock.calls[0] as [
+        TemplateStringsArray,
+        string,
+      ];
+      expect(sql.join('?')).toMatch(
+        /FROM "Restaurant" WHERE "id" = \? FOR NO KEY UPDATE/,
+      );
+      expect(restaurantId).toBe('restaurant-1');
       expect(prisma.branch.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'branch-1', restaurantId: 'restaurant-1' },

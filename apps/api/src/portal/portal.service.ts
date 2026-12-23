@@ -164,8 +164,9 @@ export class PortalService {
 
   /**
    * Sets `logoPath` and returns the one it replaced. The restaurant row is
-   * locked first, so two changes at once each get the path they replaced and
-   * no file is left in the bucket unused. The lock takes raw SQL, so this
+   * locked first (NO KEY UPDATE, as archiving does, so a branch save's
+   * foreign-key check isn't blocked), so two changes at once each get the path
+   * they replaced and no file is left in the bucket unused. The lock takes raw SQL, so this
    * runs on PrismaService with restaurantId in every where clause.
    */
   private replaceLogoPath(
@@ -175,7 +176,7 @@ export class PortalService {
     const { restaurantId } = membership;
     return this.prisma.$transaction(async (tx) => {
       const [current] = await tx.$queryRaw<{ logoPath: string | null }[]>`
-        SELECT "logoPath" FROM "Restaurant" WHERE "id" = ${restaurantId} FOR UPDATE`;
+        SELECT "logoPath" FROM "Restaurant" WHERE "id" = ${restaurantId} FOR NO KEY UPDATE`;
       if (!current) throw new NotFoundException(RESTAURANT_NOT_FOUND);
       await tx.restaurant.update({
         where: { id: restaurantId },
