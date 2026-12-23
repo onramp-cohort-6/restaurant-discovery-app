@@ -96,8 +96,8 @@ Why it's built this way:
 | `Favourite`    | A diner's saved branches. One flat list                                                                                        |
 
 - **Overall `rating` is required;** Food, Service, Value and Quiet are optional. Imported reviews may carry the breakdown too (decided 21 Dec: the import's generated reviews have one, so the scores card isn't empty on imported branches).
-- **No "one review per branch" unique key:** a diner may review the same branch again after 7 days. That's a service check, not a database rule.
-- **Soft deletes:** the author deletes (`deletedAt`), an admin hides (`hiddenAt`, with who and why) and can unhide. Owners can only reply and report, never hide.
+- **No "one review per branch" unique key:** a diner may review the same branch again after 7 days. That's a service check, not a database rule. Hidden and deleted reviews count towards the 7 days: otherwise deleting a review and posting it again would get round the limit, and round the admin who hid it. The check runs under the branch row lock, so two requests at once can't both pass.
+- **Soft deletes:** the author deletes (`deletedAt`), an admin hides (`hiddenAt`, with who and why) and can unhide. Owners can only reply and report, never hide. Authors still see their own hidden review, so they know why it left the page. They can delete it but not edit it, because an edit would change what the admin judged.
 - **One view, `VisibleReview`** (not deleted, not hidden), is what every reader uses: pages, averages, summaries, search, embeddings. Jobs read it, so a hidden review never goes into new AI output; output already stored is handled by the moderation rule under AI.
 - **Replies are public tenant data:** diners read them, and only the restaurant's staff write them. A composite foreign key keeps a reply in the same restaurant as its review.
 - **"New reviews" on the owner dashboard** = reviews with no reply yet. No extra column.

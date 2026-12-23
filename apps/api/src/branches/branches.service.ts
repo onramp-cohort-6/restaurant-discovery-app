@@ -25,6 +25,11 @@ import {
   type ReviewRow,
   type StarCountRow,
 } from './branch-reviews.query';
+import {
+  branchScoresSql,
+  toBranchScores,
+  type BranchScoresRow,
+} from './branch-scores.query';
 import { openUntil } from './open-until';
 
 const AREA_SELECT = { slug: true, name: true, city: true } as const;
@@ -113,9 +118,14 @@ export class BranchesService {
       throw new NotFoundException('Branch not found');
     }
 
+    const [scores] = await this.prisma.$queryRaw<[BranchScoresRow]>(
+      branchScoresSql(id),
+    );
+
     const { restaurant, tags, openingHours, ...details } = branch;
     return {
       ...details,
+      scores: toBranchScores(scores),
       restaurant: {
         id: restaurant.id,
         name: restaurant.name,

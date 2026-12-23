@@ -27,3 +27,20 @@ export function beirutClock(date: Date): BeirutClock {
     minute: Number(parts.hour) * 60 + Number(parts.minute),
   };
 }
+
+const monthFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: RESTAURANT_TIME_ZONE,
+  year: 'numeric',
+  month: 'numeric',
+});
+
+/**
+ * The first day of the date's month in Beirut, as a `@db.Date` column such as
+ * `BranchInsight.periodStart` holds it: midnight UTC.
+ */
+export function beirutMonthStart(date: Date): Date {
+  const parts = Object.fromEntries(
+    monthFormatter.formatToParts(date).map((part) => [part.type, part.value]),
+  );
+  return new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, 1));
+}

@@ -1,4 +1,4 @@
-import { beirutClock } from './beirut-clock';
+import { beirutClock, beirutMonthStart } from './beirut-clock';
 
 describe('beirutClock', () => {
   it('uses winter time (UTC+2) in December', () => {
@@ -31,5 +31,27 @@ describe('beirutClock', () => {
       dayOfWeek: 1,
       minute: 0,
     });
+  });
+});
+
+describe('beirutMonthStart', () => {
+  it.each([
+    ['mid-month', '2026-12-19T12:00:00Z', '2026-12-01'],
+    // 30 Nov, 22:30 UTC = 1 Dec, 00:30 in Beirut (winter, UTC+2)
+    [
+      'just into the next month in Beirut',
+      '2026-11-30T22:30:00Z',
+      '2026-12-01',
+    ],
+    [
+      'still the last evening of the month',
+      '2026-11-30T21:30:00Z',
+      '2026-11-01',
+    ],
+    // 30 Jun, 21:30 UTC = 1 Jul, 00:30 in Beirut (summer, UTC+3)
+    ['the same in summer time', '2026-06-30T21:30:00Z', '2026-07-01'],
+    ['new year in Beirut', '2026-12-31T22:30:00Z', '2027-01-01'],
+  ])('%s', (_name, date, start) => {
+    expect(beirutMonthStart(new Date(date))).toEqual(new Date(start));
   });
 });
