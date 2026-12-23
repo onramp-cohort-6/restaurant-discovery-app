@@ -324,6 +324,37 @@ describe('Owner portal staff (e2e)', () => {
     await remove(ownerCedar, cedarOwnerId).expect(403);
   });
 
+  it('waits for a review of the branch by the same person, without a deadlock', async () => {
+    const person = await newUser('Reviewer');
+    const { adding } = await prisma.$transaction(async (tx) => {
+      // What a review write does: it locks the branch, then its foreign keys
+      // take KEY SHARE on the restaurant and the author
+      const [{ pid }] = await tx.$queryRaw<
+        [{ pid: number }]
+      >`SELECT pg_backend_pid() AS pid FROM "Branch" WHERE "id" = ${hamra} FOR UPDATE`;
+      const adding = add(ownerCedar, {
+        email: person.email,
+        branchId: hamra,
+      }).then((response) => response);
+
+      // Until adding them holds its own locks and waits for the branch
+      let waiting = false;
+      for (let tries = 0; !waiting && tries < 60; tries++) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        const [{ count }] = await prisma.$queryRaw<
+          [{ count: number }]
+        >`SELECT count(*)::int AS count FROM pg_stat_activity WHERE ${pid}::int = ANY(pg_blocking_pids(pid))`;
+        waiting = count > 0;
+      }
+      expect(waiting).toBe(true);
+      await tx.$queryRaw`SELECT "id" FROM "Restaurant" WHERE "id" = ${cedarId} FOR KEY SHARE`;
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${person.id} FOR KEY SHARE`;
+      // In an object: returned as it is, it would be awaited before the commit
+      return { adding };
+    });
+    expect((await adding).status).toBe(201);
+  });
+
   it('lets a branch be archived once its manager is moved', async () => {
     const person = await newUser('Mover');
     await prisma.branch.updateMany({

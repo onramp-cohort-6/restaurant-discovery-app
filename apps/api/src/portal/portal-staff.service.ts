@@ -156,12 +156,15 @@ export class PortalStaffService {
     return this.list(membership);
   }
 
-  // Archiving checks for a manager under this lock, so neither can miss the other
+  // Archiving checks for a manager under this lock, so neither can miss the
+  // other. NO KEY UPDATE, not UPDATE: a review write holds the branch and then
+  // needs KEY SHARE on this row, while a new manager needs KEY SHARE on the
+  // branch, so UPDATE would make the two wait on each other (a deadlock).
   private async lockRestaurant(
     tx: Prisma.TransactionClient,
     restaurantId: string,
   ): Promise<void> {
-    await tx.$queryRaw`SELECT "id" FROM "Restaurant" WHERE "id" = ${restaurantId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "Restaurant" WHERE "id" = ${restaurantId} FOR NO KEY UPDATE`;
   }
 
   private async assertOpenBranch(

@@ -66,6 +66,8 @@ describe('PortalStaffService', () => {
       (run: (tx: typeof prisma) => unknown) => run(prisma),
     );
     prisma.$queryRaw.mockImplementation((sql: TemplateStringsArray) => {
+      // FOR UPDATE would deadlock with a review write's foreign-key checks
+      expect(sql.join('?')).toMatch(/ FOR NO KEY UPDATE$/);
       const table = sql.join('').includes('"Restaurant"')
         ? 'restaurant'
         : 'user';
