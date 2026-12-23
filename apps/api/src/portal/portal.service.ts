@@ -131,8 +131,7 @@ export class PortalService {
 
   /**
    * Stores a new logo under `restaurants/<id>/logo/<uuid>` and deletes the
-   * old file once the row points at the new one. (Two uploads at the same
-   * moment can leave one unused file in the bucket, never a broken logo.)
+   * old file once the row points at the new one.
    */
   async uploadLogo(
     membership: TenantMembership,
@@ -163,19 +162,23 @@ export class PortalService {
     return this.getRestaurant(membership);
   }
 
-  /** Sets `logoPath` and returns the one it replaced */
+  /**
+   * Sets `logoPath` and returns the one it replaced. The restaurant row is
+   * locked first, so two changes at once each get the path they replaced and
+   * no file is left in the bucket unused. The lock takes raw SQL, so this
+   * runs on PrismaService with restaurantId in every where clause.
+   */
   private replaceLogoPath(
     membership: TenantMembership,
     logoPath: string | null,
   ): Promise<string | null> {
-    return this.prisma.forTenant(membership).$transaction(async (tx) => {
-      const current = await tx.restaurant.findUnique({
-        where: { id: membership.restaurantId },
-        select: { logoPath: true },
-      });
+    const { restaurantId } = membership;
+    return this.prisma.$transaction(async (tx) => {
+      const [current] = await tx.$queryRaw<{ logoPath: string | null }[]>`
+        SELECT "logoPath" FROM "Restaurant" WHERE "id" = ${restaurantId} FOR UPDATE`;
       if (!current) throw new NotFoundException(RESTAURANT_NOT_FOUND);
       await tx.restaurant.update({
-        where: { id: membership.restaurantId },
+        where: { id: restaurantId },
         data: { logoPath },
       });
       return current.logoPath;

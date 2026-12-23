@@ -364,6 +364,13 @@ describe('Owner portal (e2e)', () => {
         ownerCedar,
         branchForm({ mapUrl: 'javascript:alert(1)' }),
       ).expect(400);
+      // A null byte would reach Postgres and fail with a 500
+      await put(path, ownerCedar, branchForm({ areaSlug: 'bad\0' })).expect(
+        400,
+      );
+      await put(path, ownerCedar, branchForm({ tagSlugs: ['bad\0'] })).expect(
+        400,
+      );
     });
 
     it('adds, orders and removes photos', async () => {
@@ -479,9 +486,28 @@ describe('Owner portal (e2e)', () => {
       expect(removed.body).toMatchObject({ logoUrl: null });
     });
 
+    // If the test above fails halfway, put the seed's empty logo back
+    afterAll(async () => {
+      const { logoPath } = await prisma.restaurant.findUniqueOrThrow({
+        where: { id: cedar.id },
+        select: { logoPath: true },
+      });
+      if (!logoPath) return;
+      await prisma.restaurant.update({
+        where: { id: cedar.id },
+        data: { logoPath: null },
+      });
+      await storage.deleteObject(logoPath);
+    });
+
     it('refuses an unknown cuisine', () =>
       patch('/portal/restaurant', ownerCedar, {
         cuisineSlug: 'martian',
+      }).expect(400));
+
+    it('refuses a cuisine with a null byte', () =>
+      patch('/portal/restaurant', ownerCedar, {
+        cuisineSlug: 'bad\0',
       }).expect(400));
   });
 });

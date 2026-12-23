@@ -63,9 +63,12 @@ export function BranchEditor({ id }: { id: string }) {
 
   const data = branch.data;
 
-  // Every place that shows the branch: the editor, the list, the shell's count
+  // Every place that shows the branch: the editor, the list, the shell's
+  // count. The response is shown at once, then the branch is read again: a
+  // slower response to an earlier change (a save that started before a photo
+  // was removed or the branch archived) mustn't be the one that stays.
   const saved = async (next: PortalBranchResponse) => {
-    await mutate(portalBranchKey(id), next, { revalidate: false });
+    await mutate(portalBranchKey(id), next);
     void mutate(PORTAL_BRANCHES_KEY);
     void mutate('/portal');
   };

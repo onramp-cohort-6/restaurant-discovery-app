@@ -13,6 +13,10 @@ export const portalLineSchema = (max: number) =>
     .max(max, `At most ${max} characters`)
     .refine(noNullByte, NO_NULL_BYTE);
 
+// A slug picked from a list (an area, a cuisine, a tag)
+export const portalSlugSchema = (message = 'Required') =>
+  z.string().min(1, message).max(100).refine(noNullByte, NO_NULL_BYTE);
+
 // An optional line of text: trimmed, and an empty one is saved as null
 export const portalOptionalTextSchema = (max: number) =>
   z

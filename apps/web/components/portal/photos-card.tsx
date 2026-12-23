@@ -45,7 +45,8 @@ export function PhotosCard({
     setBusy(true);
     try {
       const next = await work();
-      await mutate(portalBranchKey(branch.id), next, { revalidate: false });
+      // Shown at once, then read again, as the editor's own saves are
+      await mutate(portalBranchKey(branch.id), next);
       // The list shows the cover
       void mutate(PORTAL_BRANCHES_KEY);
     } catch (error) {

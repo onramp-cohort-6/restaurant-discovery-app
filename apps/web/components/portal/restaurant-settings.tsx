@@ -115,9 +115,11 @@ function SettingsForm({
     defaultValues: toValues(restaurant),
   });
 
-  // The shell shows the name and logo too
+  // The shell shows the name and logo too. The response is shown at once,
+  // then read again: a slower response to an earlier change (a save that
+  // started before the logo was removed) mustn't be the one that stays.
   const saved = async (next: PortalRestaurantResponse) => {
-    await mutate(PORTAL_RESTAURANT_KEY, next, { revalidate: false });
+    await mutate(PORTAL_RESTAURANT_KEY, next);
     void mutate('/portal');
   };
 
@@ -138,56 +140,59 @@ function SettingsForm({
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
       <PortalCard>
-        <FieldRow
-          id="name"
-          label="Restaurant name"
-          error={errors.name?.message}
-        >
-          <input
+        {/* Locked while saving, so nothing typed meanwhile is overwritten */}
+        <fieldset disabled={isSubmitting} className="contents">
+          <FieldRow
             id="name"
-            aria-invalid={!!errors.name}
-            aria-describedby={describedBy('name', errors.name)}
-            {...register('name')}
-          />
-        </FieldRow>
+            label="Restaurant name"
+            error={errors.name?.message}
+          >
+            <input
+              id="name"
+              aria-invalid={!!errors.name}
+              aria-describedby={describedBy('name', errors.name)}
+              {...register('name')}
+            />
+          </FieldRow>
 
-        <LogoField restaurant={restaurant} onSaved={saved} />
+          <LogoField restaurant={restaurant} onSaved={saved} />
 
-        <FieldRow
-          id="description"
-          label="Description"
-          error={errors.description?.message}
-        >
-          <textarea
+          <FieldRow
             id="description"
-            rows={4}
-            aria-invalid={!!errors.description}
-            aria-describedby={describedBy('description', errors.description)}
-            {...register('description')}
-          />
-        </FieldRow>
+            label="Description"
+            error={errors.description?.message}
+          >
+            <textarea
+              id="description"
+              rows={4}
+              aria-invalid={!!errors.description}
+              aria-describedby={describedBy('description', errors.description)}
+              {...register('description')}
+            />
+          </FieldRow>
 
-        <div className="flex flex-col gap-1.5">
-          <span id="cuisine-label" className="text-sm font-semibold">
-            Cuisine
-          </span>
-          <Controller
-            control={control}
-            name="cuisineSlug"
-            render={({ field }) => (
-              <PickMenu
-                label="Cuisine"
-                value={field.value ?? ''}
-                options={cuisines.map((c) => ({
-                  value: c.slug,
-                  label: c.name,
-                }))}
-                onChange={field.onChange}
-                className="min-h-11 w-full"
-              />
-            )}
-          />
-        </div>
+          <div className="flex flex-col gap-1.5">
+            <span id="cuisine-label" className="text-sm font-semibold">
+              Cuisine
+            </span>
+            <Controller
+              control={control}
+              name="cuisineSlug"
+              render={({ field }) => (
+                <PickMenu
+                  label="Cuisine"
+                  value={field.value ?? ''}
+                  options={cuisines.map((c) => ({
+                    value: c.slug,
+                    label: c.name,
+                  }))}
+                  onChange={field.onChange}
+                  className="min-h-11 w-full"
+                />
+              )}
+            />
+          </div>
+        </fieldset>
 
         <div className="flex justify-end gap-3">
           <button

@@ -2,19 +2,24 @@ import { z } from 'zod';
 import {
   portalLineSchema,
   portalOptionalTextSchema,
+  portalSlugSchema,
 } from './portal-text.schema';
 
-export const BRANCH_NAME_MAX = 120;
-export const MAX_PRICE_PER_PERSON = 1000;
+// The import's limits (packages/database/prisma/import/import-file.ts), so
+// an imported branch can be saved without shortening anything
+export const BRANCH_NAME_MAX = 200;
+export const BRANCH_PHONE_MAX = 50;
+export const BRANCH_MAP_URL_MAX = 2000;
+export const MAX_PRICE_PER_PERSON = 10_000;
 
 // A branch's details, as the owner portal edits them. An empty optional
 // field is saved as null.
 export const portalBranchDetailsSchema = z.object({
   name: portalLineSchema(BRANCH_NAME_MAX),
-  areaSlug: z.string().min(1, 'Pick an area').max(100),
+  areaSlug: portalSlugSchema('Pick an area'),
   address: portalOptionalTextSchema(200),
-  phone: portalOptionalTextSchema(40),
-  mapUrl: portalOptionalTextSchema(500).refine(
+  phone: portalOptionalTextSchema(BRANCH_PHONE_MAX),
+  mapUrl: portalOptionalTextSchema(BRANCH_MAP_URL_MAX).refine(
     (value) => value === null || /^https?:\/\/\S+$/i.test(value),
     'Enter a link that starts with https://',
   ),

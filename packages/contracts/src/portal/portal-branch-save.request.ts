@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { portalBranchDetailsSchema } from './portal-branch-details.schema';
 import { portalOpeningHoursSchema } from './portal-opening-hours.schema';
+import { portalSlugSchema } from './portal-text.schema';
 
 export const MAX_BRANCH_TAGS = 20;
 
@@ -11,7 +12,7 @@ export const MAX_BRANCH_TAGS = 20;
 export const portalBranchSaveRequestSchema = portalBranchDetailsSchema.extend({
   openingHours: portalOpeningHoursSchema,
   tagSlugs: z
-    .array(z.string().min(1).max(100))
+    .array(portalSlugSchema())
     .max(MAX_BRANCH_TAGS, `At most ${MAX_BRANCH_TAGS} tags`),
 });
 export type PortalBranchSaveRequest = z.infer<

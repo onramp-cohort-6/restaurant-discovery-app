@@ -19,8 +19,11 @@ describe('PortalService', () => {
     restaurant: { findUnique: jest.fn(), update: jest.fn() },
     branch: { count: jest.fn(), findUnique: jest.fn() },
   };
+  // The logo transaction locks the row on PrismaService, not the tenant client
+  const lockTx = { $queryRaw: jest.fn(), restaurant: db.restaurant };
   const prisma = {
     forTenant: jest.fn(() => db),
+    $transaction: jest.fn(),
     cuisine: { findUnique: jest.fn() },
   };
   const storage = {
@@ -46,6 +49,10 @@ describe('PortalService', () => {
     db.$transaction.mockImplementation((run: (tx: typeof db) => unknown) =>
       run(db),
     );
+    prisma.$transaction.mockImplementation(
+      (run: (tx: typeof lockTx) => unknown) => run(lockTx),
+    );
+    lockTx.$queryRaw.mockResolvedValue([{ logoPath: current.logoPath }]);
     db.restaurant.findUnique.mockResolvedValue(current);
     db.branch.count.mockResolvedValue(2);
     storage.getDownloadUrl.mockResolvedValue('https://files/logo');
@@ -174,6 +181,21 @@ describe('PortalService', () => {
       expect(storage.deleteObject).toHaveBeenCalledWith(
         'restaurants/restaurant-1/logo/new',
       );
+    });
+
+    it('locks the restaurant row before reading the old logo', async () => {
+      await service.uploadLogo(owner, Buffer.from('png'));
+      const [sql, restaurantId] = lockTx.$queryRaw.mock.calls[0] as [
+        TemplateStringsArray,
+        string,
+      ];
+      expect(sql.join('?')).toMatch(
+        /FROM "Restaurant" WHERE "id" = \? FOR UPDATE/,
+      );
+      expect(restaurantId).toBe('restaurant-1');
+      const [locked] = lockTx.$queryRaw.mock.invocationCallOrder;
+      const [updated] = db.restaurant.update.mock.invocationCallOrder;
+      expect(locked).toBeLessThan(updated ?? 0);
     });
 
     it('removes the logo and its file', async () => {
