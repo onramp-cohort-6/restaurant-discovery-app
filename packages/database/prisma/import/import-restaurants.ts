@@ -167,9 +167,11 @@ async function importRestaurant(tx: Tx, ctx: Context, r: ImportRestaurant) {
   let restaurantId: string;
   if (found) {
     // Lock the restaurant first, as claim approval does, so it can't be claimed
-    // while this transaction changes it
+    // while this transaction changes it. NO KEY UPDATE, not UPDATE: a new
+    // review's foreign-key check takes KEY SHARE on this row while holding its
+    // branch, and UPDATE would make the two wait on each other (a deadlock).
     const [locked] = await tx.$queryRaw<{ claimedAt: Date | null }[]>`
-      SELECT "claimedAt" FROM "Restaurant" WHERE "id" = ${found.id} FOR UPDATE`;
+      SELECT "claimedAt" FROM "Restaurant" WHERE "id" = ${found.id} FOR NO KEY UPDATE`;
     if (locked?.claimedAt) {
       return [
         {
