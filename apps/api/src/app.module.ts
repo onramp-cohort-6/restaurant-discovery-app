@@ -14,6 +14,7 @@ import { EmbeddingsModule } from './embeddings/embeddings.module';
 import { CatalogueModule } from './catalogue/catalogue.module';
 import { BranchesModule } from './branches/branches.module';
 import { RestaurantsModule } from './restaurants/restaurants.module';
+import { PortalModule } from './portal/portal.module';
 import { RateLimitModule } from './rate-limit';
 import { validateEnv } from './config/env';
 import { NoNullBytePipe } from './common/pipes';
@@ -39,6 +40,7 @@ import { NoNullBytePipe } from './common/pipes';
     BranchesModule,
     RestaurantsModule,
     ClaimsModule,
+    PortalModule,
   ],
   controllers: [AppController],
   providers: [

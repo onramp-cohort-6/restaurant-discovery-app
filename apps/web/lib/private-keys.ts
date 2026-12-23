@@ -2,7 +2,7 @@
 // account signing in, clears these; public data (browse, branch and
 // restaurant pages) stays cached and on screen. A new signed-in resource adds
 // its path here.
-const PRIVATE_PATHS = ['/claims', '/admin'];
+const PRIVATE_PATHS = ['/claims', '/admin', '/portal'];
 
 export function isPrivateKey(key: unknown): boolean {
   return (
