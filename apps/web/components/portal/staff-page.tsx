@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import type { PortalStaffMember, PortalStaffResponse } from '@repo/contracts';
 import { usePortalContext } from '@/hooks/use-portal';
@@ -27,6 +27,9 @@ export function StaffPage() {
   const branches = usePortalBranches();
   const [moving, setMoving] = useState<PortalStaffMember | null>(null);
   const [removing, setRemoving] = useState<PortalStaffMember | null>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  // The Move or Remove button that opened the dialog
+  const opener = useRef<HTMLElement>(null);
 
   if (portal.data && !isOwner) {
     return <PortalNotice title="Only the owner can manage staff" />;
@@ -54,11 +57,18 @@ export function StaffPage() {
     await mutate(PORTAL_STAFF_KEY, next);
     void mutate(PORTAL_BRANCHES_KEY);
   };
+  // The dialogs have no trigger of their own, so closing one would drop the
+  // keyboard focus. A removed manager's button is gone: the title gets it.
+  const returnFocus = (event: Event) => {
+    event.preventDefault();
+    if (opener.current?.isConnected) opener.current.focus();
+    else title.current?.focus();
+  };
   const openBranches = branches.data.items.filter((item) => !item.archived);
 
   return (
     <div className="flex flex-col gap-6">
-      <PortalHeader eyebrow="Owner only" title="Staff" />
+      <PortalHeader eyebrow="Owner only" title="Staff" titleRef={title} />
       <p className="max-w-[70ch] text-[15px] leading-normal text-[#3A2A1C]">
         Branch managers edit their branch’s hours, photos, details and tags.
         They can’t see restaurant settings or staff. A manager works for one
@@ -87,8 +97,14 @@ export function StaffPage() {
                 key={member.id}
                 member={member}
                 canMove={openBranches.length > 1}
-                onMove={() => setMoving(member)}
-                onRemove={() => setRemoving(member)}
+                onMove={(button) => {
+                  opener.current = button;
+                  setMoving(member);
+                }}
+                onRemove={(button) => {
+                  opener.current = button;
+                  setRemoving(member);
+                }}
               />
             ))}
           </tbody>
@@ -103,6 +119,7 @@ export function StaffPage() {
           branches={openBranches}
           onSaved={saved}
           onClose={() => setMoving(null)}
+          onCloseAutoFocus={returnFocus}
         />
       )}
       {removing && (
@@ -110,6 +127,7 @@ export function StaffPage() {
           member={removing}
           onSaved={saved}
           onClose={() => setRemoving(null)}
+          onCloseAutoFocus={returnFocus}
         />
       )}
     </div>
@@ -124,8 +142,8 @@ function StaffRow({
 }: {
   member: PortalStaffMember;
   canMove: boolean;
-  onMove: () => void;
-  onRemove: () => void;
+  onMove: (button: HTMLElement) => void;
+  onRemove: (button: HTMLElement) => void;
 }) {
   return (
     <tr className="border-b border-line last:border-0">
@@ -152,7 +170,7 @@ function StaffRow({
             {canMove && (
               <button
                 type="button"
-                onClick={onMove}
+                onClick={(event) => onMove(event.currentTarget)}
                 aria-label={`Move ${member.name}`}
                 className={`${SECONDARY_BUTTON} min-h-9 text-sm`}
               >
@@ -161,7 +179,7 @@ function StaffRow({
             )}
             <button
               type="button"
-              onClick={onRemove}
+              onClick={(event) => onRemove(event.currentTarget)}
               aria-label={`Remove ${member.name}`}
               className="min-h-9 text-sm font-semibold text-terracotta-dark hover:underline"
             >

@@ -31,6 +31,7 @@ interface ManagerDialogProps {
   member: PortalStaffMember;
   onSaved: (next: PortalStaffResponse) => Promise<void>;
   onClose: () => void;
+  onCloseAutoFocus: (event: Event) => void;
 }
 
 export function MoveManagerDialog({
@@ -38,6 +39,7 @@ export function MoveManagerDialog({
   branches,
   onSaved,
   onClose,
+  onCloseAutoFocus,
 }: ManagerDialogProps & { branches: PortalBranchListItem[] }) {
   const [branchId, setBranchId] = useState(member.branch?.id ?? '');
   const target = branches.find((branch) => branch.id === branchId);
@@ -59,6 +61,7 @@ export function MoveManagerDialog({
         toast.success(`${member.name} now manages ${target?.name}.`);
       }}
       onClose={onClose}
+      onCloseAutoFocus={onCloseAutoFocus}
     >
       <PickMenu
         label="Branch"
@@ -75,6 +78,7 @@ export function RemoveManagerDialog({
   member,
   onSaved,
   onClose,
+  onCloseAutoFocus,
 }: ManagerDialogProps) {
   return (
     <ManagerDialog
@@ -90,6 +94,7 @@ export function RemoveManagerDialog({
         toast.success(`${member.name} is no longer on your staff.`);
       }}
       onClose={onClose}
+      onCloseAutoFocus={onCloseAutoFocus}
     />
   );
 }
@@ -101,6 +106,7 @@ function ManagerDialog({
   disabled = false,
   run,
   onClose,
+  onCloseAutoFocus,
   children,
 }: {
   title: string;
@@ -109,6 +115,7 @@ function ManagerDialog({
   disabled?: boolean;
   run: () => Promise<void>;
   onClose: () => void;
+  onCloseAutoFocus: (event: Event) => void;
   children?: React.ReactNode;
 }) {
   const [busy, setBusy] = useState(false);
@@ -126,7 +133,7 @@ function ManagerDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

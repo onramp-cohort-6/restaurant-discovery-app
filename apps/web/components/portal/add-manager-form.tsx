@@ -64,6 +64,7 @@ export function AddManagerForm({
               id="email"
               type="email"
               autoComplete="off"
+              aria-required
               placeholder="name@example.com"
               aria-invalid={!!errors.email}
               aria-describedby={describedBy('email', errors.email)}
@@ -87,6 +88,8 @@ export function AddManagerForm({
                   ]}
                   onChange={field.onChange}
                   className="min-h-11 w-full"
+                  aria-invalid={!!errors.branchId}
+                  aria-describedby={describedBy('branch', errors.branchId)}
                 />
               )}
             />
