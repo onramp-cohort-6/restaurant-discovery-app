@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NO_NULL_BYTE, noNullByte } from '../common/no-null-byte';
 import { slugSchema } from '../common/slug.schema';
 
 export const BRANCH_SEARCH_PAGE_SIZE = 20;
@@ -17,10 +18,6 @@ const slugListSchema = z.preprocess(
   (value) => (value === undefined || Array.isArray(value) ? value : [value]),
   z.array(slugSchema).max(30).optional(),
 );
-
-// Postgres text can't hold a null byte: the query would fail with a 500
-const noNullByte = (value: string) => !value.includes('\0');
-const NO_NULL_BYTE = 'Must not contain a null byte';
 
 // GET /branches: browse and filter, for visitors and diners
 export const branchSearchQuerySchema = z.object({

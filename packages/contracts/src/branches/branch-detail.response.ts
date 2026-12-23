@@ -12,6 +12,20 @@ export const openingHoursSchema = z.object({
 });
 export type OpeningHours = z.infer<typeof openingHoursSchema>;
 
+// The average of one optional rating, with how many there are. Null below 5: an
+// average of two or three says little about the place.
+const scoreSchema = z
+  .object({ average: z.number(), count: z.number().int() })
+  .nullable();
+
+export const branchScoresSchema = z.object({
+  food: scoreSchema,
+  service: scoreSchema,
+  value: scoreSchema,
+  quiet: scoreSchema,
+});
+export type BranchScores = z.infer<typeof branchScoresSchema>;
+
 // GET /branches/:id: the public branch page. Its reviews come from
 // GET /branches/:id/reviews.
 export const branchDetailResponseSchema = z.object({
@@ -31,6 +45,7 @@ export const branchDetailResponseSchema = z.object({
   avgPricePerPerson: z.number().int().nullable(), // USD
   ratingAvg: z.number().nullable(),
   ratingCount: z.number().int(),
+  scores: branchScoresSchema,
   tags: z.array(optionSchema),
   // Sorted by day, then by opening time
   openingHours: z.array(openingHoursSchema),
