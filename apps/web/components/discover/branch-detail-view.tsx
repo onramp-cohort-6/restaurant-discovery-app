@@ -13,6 +13,8 @@ import {
 } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { ClaimLink } from '@/components/claims/claim-link';
+import { WhatDinersSay } from '@/components/reviews/what-diners-say';
+import { WriteReviewLink } from '@/components/reviews/write-review-link';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   ArrowRightIcon,
@@ -141,7 +143,8 @@ function BranchDetail({
             {hasHours && <OpenStatus isOpen={branch.openUntil !== null} />}
           </p>
         </div>
-        {/* Save (Favourites, M3) and "Write a review" (Dev 2) go here */}
+        {/* Save (Favourites, M3) goes beside it */}
+        <WriteReviewLink branchId={branch.id} restaurantId={restaurant.id} />
       </div>
 
       <div className="flex flex-wrap items-start gap-8">
@@ -175,7 +178,7 @@ function BranchDetail({
             </ul>
           )}
 
-          {/* "What diners say" (review summary and scores, Dev 2) goes here */}
+          <WhatDinersSay scores={branch.scores} />
 
           <ReviewList branchId={branch.id} ratingAvg={branch.ratingAvg} />
         </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSWRConfig } from 'swr';
@@ -7,6 +8,7 @@ import { isPrivateKey } from '@/lib/private-keys';
 import {
   ChevronDown,
   LogOut,
+  MessageSquareText,
   Settings,
   ShieldCheck,
   Store,
@@ -33,12 +35,12 @@ function initials(name: string): string {
 
 // Header of the diner site, for visitors and signed-in users alike
 export function SiteHeader() {
-  const pathname = usePathname();
   // Visitors are welcome here: a 401 from /auth/me just means signed out
   const { user, isLoading, isAuthenticated } = useUser({
     redirectOnUnauthenticated: false,
   });
   const { mutate } = useSWRConfig();
+  const canReview = user?.role === 'MEMBER'; // Admins don't write reviews
 
   const signOut = async () => {
     await apiPost<LogoutResponse>('/auth/logout');
@@ -64,16 +66,8 @@ export function SiteHeader() {
         </Link>
 
         <nav aria-label="Main" className="hidden items-center gap-1 sm:flex">
-          <Link
-            href="/search"
-            aria-current={pathname === '/search' ? 'page' : undefined}
-            className={cn(
-              'inline-flex min-h-11 items-center rounded-full px-3.5 text-[15px] font-semibold text-ink-muted hover:bg-sand hover:text-ink',
-              'aria-[current=page]:bg-sand aria-[current=page]:text-ink',
-            )}
-          >
-            Discover
-          </Link>
+          <NavLink href="/search">Discover</NavLink>
+          {canReview && <NavLink href="/my-reviews">My reviews</NavLink>}
         </nav>
 
         <div className="flex-1" />
@@ -93,6 +87,15 @@ export function SiteHeader() {
               <ChevronDown className="size-4 text-ink-muted" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
+              {canReview && (
+                // The links above are hidden on a phone
+                <DropdownMenuItem asChild className="sm:hidden">
+                  <Link href="/my-reviews" className="flex items-center gap-2">
+                    <MessageSquareText className="size-4" />
+                    My reviews
+                  </Link>
+                </DropdownMenuItem>
+              )}
               {user.role === 'SUPER_ADMIN' ? (
                 <DropdownMenuItem asChild>
                   <Link
@@ -138,5 +141,21 @@ export function SiteHeader() {
         )}
       </div>
     </header>
+  );
+}
+
+function NavLink({ href, children }: { href: string; children: ReactNode }) {
+  const pathname = usePathname();
+  return (
+    <Link
+      href={href}
+      aria-current={pathname === href ? 'page' : undefined}
+      className={cn(
+        'inline-flex min-h-11 items-center rounded-full px-3.5 text-[15px] font-semibold text-ink-muted hover:bg-sand hover:text-ink',
+        'aria-[current=page]:bg-sand aria-[current=page]:text-ink',
+      )}
+    >
+      {children}
+    </Link>
   );
 }

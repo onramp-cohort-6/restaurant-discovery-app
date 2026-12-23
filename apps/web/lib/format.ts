@@ -125,3 +125,15 @@ export function beirutNow(date: Date = new Date()): {
 export function safeExternalUrl(url: string | null): string | null {
   return url && /^https?:\/\//i.test(url) ? url : null;
 }
+
+const reviewTime = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Beirut',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+// "Dec 1, 2026 at 3:40 pm"
+export function formatDateTime(date: string | Date): string {
+  const time = reviewTime.format(new Date(date)).toLowerCase();
+  return `${formatDate(date)} at ${time}`;
+}
