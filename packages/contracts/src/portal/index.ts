@@ -10,3 +10,6 @@ export * from './portal-branch-details.schema';
 export * from './portal-opening-hours.schema';
 export * from './portal-branch-save.request';
 export * from './portal-photo-order.request';
+export * from './portal-staff.response';
+export * from './portal-staff-add.request';
+export * from './portal-staff-move.request';

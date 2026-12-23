@@ -2,9 +2,10 @@ import type { Prisma, User } from '@repo/db';
 
 /**
  * Locks the claimant's account until the transaction ends, so submitting a
- * claim and approving another one for the same person can't overlap. Always
- * lock the restaurant first, then the claimant, then touch claims: a different
- * order can deadlock.
+ * claim and approving another one for the same person can't overlap. The staff
+ * page takes it too before giving someone a membership. Always lock the
+ * restaurant first, then the claimant, then touch claims: a different order can
+ * deadlock.
  */
 export async function lockClaimant(
   tx: Prisma.TransactionClient,
