@@ -13,6 +13,7 @@ import { AiModule } from './ai/ai.module';
 import { EmbeddingsModule } from './embeddings/embeddings.module';
 import { CatalogueModule } from './catalogue/catalogue.module';
 import { BranchesModule } from './branches/branches.module';
+import { ReviewsModule } from './reviews/reviews.module';
 import { RestaurantsModule } from './restaurants/restaurants.module';
 import { PortalModule } from './portal/portal.module';
 import { RateLimitModule } from './rate-limit';
@@ -38,6 +39,7 @@ import { NoNullBytePipe } from './common/pipes';
     EmbeddingsModule,
     CatalogueModule,
     BranchesModule,
+    ReviewsModule,
     RestaurantsModule,
     ClaimsModule,
     PortalModule,

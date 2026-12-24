@@ -15,6 +15,7 @@ describe('BranchesService', () => {
   };
   const prisma = {
     $transaction: jest.fn(),
+    $queryRaw: jest.fn(),
     branch: { findMany: jest.fn(), findFirst: jest.fn() },
   };
 
@@ -179,6 +180,21 @@ describe('BranchesService', () => {
       ],
     };
 
+    beforeEach(() =>
+      prisma.$queryRaw.mockResolvedValue([
+        {
+          foodAverage: 4.8,
+          foodCount: 6,
+          serviceAverage: 3.5,
+          serviceCount: 2,
+          valueAverage: null,
+          valueCount: 0,
+          quietAverage: null,
+          quietCount: 0,
+        },
+      ]),
+    );
+
     it('returns the branch page with open-now and the branch count', async () => {
       prisma.branch.findFirst.mockResolvedValue(detail);
 
@@ -190,6 +206,13 @@ describe('BranchesService', () => {
         cuisine: { slug: 'lebanese' },
         tags: [{ slug: 'terrace', name: 'Terrace' }],
         openUntil: 1380,
+        // Service has only 2 ratings, so it isn't shown yet
+        scores: {
+          food: { average: 4.8, count: 6 },
+          service: null,
+          value: null,
+          quiet: null,
+        },
       });
       expect(result.openingHours).toHaveLength(2);
       expect(result).not.toHaveProperty('restaurant.claimedAt');
