@@ -20,6 +20,9 @@ interface PickMenuProps {
   options: PickMenuOption[];
   onChange: (value: string) => void;
   className?: string;
+  // In a form: marks a missing choice and points at its error message
+  'aria-invalid'?: boolean;
+  'aria-describedby'?: string;
 }
 
 // Pick one from a list. Not a Select: Radix's Select always locks the page's
@@ -30,6 +33,8 @@ export function PickMenu({
   options,
   onChange,
   className,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
 }: PickMenuProps) {
   const current = options.find((option) => option.value === value)?.label;
 
@@ -40,6 +45,8 @@ export function PickMenu({
           type="button"
           variant="outline"
           aria-label={`${label}: ${current ?? value}`}
+          aria-invalid={ariaInvalid}
+          aria-describedby={ariaDescribedBy}
           className={cn(
             'justify-between rounded-xl bg-white px-3 font-normal text-ink',
             className,

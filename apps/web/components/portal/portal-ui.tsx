@@ -6,10 +6,13 @@ import { cn } from '@/lib/utils';
 export function PortalHeader({
   eyebrow,
   title,
+  titleRef,
   children,
 }: {
   eyebrow?: string;
   title: string;
+  // Lets the page move the keyboard focus to its title
+  titleRef?: React.Ref<HTMLHeadingElement>;
   children?: React.ReactNode;
 }) {
   return (
@@ -20,7 +23,11 @@ export function PortalHeader({
             {eyebrow}
           </span>
         )}
-        <h1 className="font-display text-[clamp(28px,4vw,40px)] leading-none font-bold tracking-[-0.02em]">
+        <h1
+          ref={titleRef}
+          tabIndex={titleRef ? -1 : undefined}
+          className="font-display text-[clamp(28px,4vw,40px)] leading-none font-bold tracking-[-0.02em] outline-none"
+        >
           {title}
         </h1>
       </div>
