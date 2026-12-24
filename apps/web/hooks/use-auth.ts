@@ -80,7 +80,9 @@ export function useUser(options: UseUserOptions = {}): UseUserReturn {
   return {
     // SWR keeps the last user after a 401, but nobody is signed in
     user: userId === null ? undefined : data,
-    isLoading,
+    // With no user to keep, SWR counts every recheck as loading. A visitor is
+    // signed out until it says otherwise, so nothing on screen should blink.
+    isLoading: isLoading && !error,
     isAuthenticated: !!data && !error,
     error,
     mutate,
