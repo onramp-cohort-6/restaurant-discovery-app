@@ -30,9 +30,9 @@ interface PortalPage {
   ownerOnly?: boolean;
 }
 
-// The design's portal pages. Settings and branches exist; the others are
-// listed so the portal reads as the design does, and link once they land:
-// the dashboard, reviews and analytics (Dev 2), staff (Dev 3, next PR).
+// The design's portal pages. Settings, branches and staff exist; the others
+// are listed so the portal reads as the design does, and link once they land:
+// the dashboard, reviews and analytics (Dev 2).
 const PAGES: PortalPage[] = [
   {
     title: 'Restaurant settings',
@@ -41,6 +41,7 @@ const PAGES: PortalPage[] = [
     ownerOnly: true,
   },
   { title: 'Branches', url: '/portal/branches', icon: MapPin },
+  { title: 'Staff', url: '/portal/staff', icon: Users, ownerOnly: true },
 ];
 const COMING: PortalPage[] = [
   { title: 'Dashboard', url: '/portal/dashboard', icon: LayoutDashboard },
@@ -51,7 +52,6 @@ const COMING: PortalPage[] = [
     icon: ChartColumn,
     ownerOnly: true,
   },
-  { title: 'Staff', url: '/portal/staff', icon: Users, ownerOnly: true },
 ];
 
 // The owner portal, design Option A: a light sidebar beside each portal page.
