@@ -36,6 +36,19 @@ describe('buildBranchSearchSql', () => {
     expect(count.values).toContainEqual(['quiet', 'cozy']);
   });
 
+  it('matches only branches with every one of allTags', () => {
+    const query = branchSearchQuerySchema.parse({});
+    const { count } = buildBranchSearchSql(
+      { ...query, allTags: ['wifi', 'free-parking', 'wifi'] },
+      MONDAY_1300,
+      20,
+    );
+    expect(text(count)).toContain('count(DISTINCT t.slug)');
+    expect(text(count)).toContain('bt.active');
+    expect(count.values).toContainEqual(['wifi', 'free-parking']);
+    expect(count.values).toContain(2);
+  });
+
   it('checks yesterday for hours past midnight, wrapping Sunday to Saturday', () => {
     const { count } = build({ openNow: 'true' }, { dayOfWeek: 0, minute: 60 });
     expect(text(count)).toContain('open_now."closesAt" IS NOT NULL');

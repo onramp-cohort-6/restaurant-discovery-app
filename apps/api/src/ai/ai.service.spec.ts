@@ -1,6 +1,7 @@
 import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import OpenAI from 'openai';
+import { z } from 'zod';
 import { AiRequestRejectedException } from './ai-request-rejected.exception';
 import { EMBEDDING_DIMENSIONS, OPENAI_CLIENT } from './ai.constants';
 import { AiService } from './ai.service';
@@ -148,5 +149,55 @@ describe('AiService', () => {
     const logged = JSON.stringify(logError.mock.calls);
     expect(logged).toContain('invalid_api_key');
     expect(logged).not.toContain('sk-secret');
+  });
+
+  describe('extract', () => {
+    const respond = jest.fn();
+    const extraction = {
+      name: 'price',
+      schema: z.object({ maxPrice: z.number().nullable() }),
+      instructions: 'Find the price',
+      input: 'under $30',
+    };
+    const buildChat = () => build({ responses: { create: respond } });
+
+    it('returns the answer, and asks OpenAI not to store the text', async () => {
+      respond.mockResolvedValue({ output_text: '{"maxPrice":30}' });
+      const service = await buildChat();
+
+      await expect(
+        service.extract(extraction, { timeoutMs: 3_000, maxRetries: 0 }),
+      ).resolves.toEqual({ maxPrice: 30 });
+      expect(respond).toHaveBeenCalledWith(
+        expect.objectContaining({
+          model: 'gpt-6-luna',
+          instructions: 'Find the price',
+          input: 'under $30',
+          store: false,
+        }),
+        { timeout: 3_000, maxRetries: 0 },
+      );
+    });
+
+    it.each([
+      ['an answer that breaks the schema', '{"maxPrice":"cheap"}'],
+      ['an answer cut short', '{"maxPrice":3'],
+      ['a refusal, which has no text', ''],
+    ])('answers 503 for %s, without logging it', async (_name, output_text) => {
+      respond.mockResolvedValue({ output_text, status: 'completed' });
+      const service = await buildChat();
+
+      await expect(service.extract(extraction)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+      expect(JSON.stringify(logError.mock.calls)).not.toContain('maxPrice');
+    });
+
+    it('is turned off without an API key', async () => {
+      const service = await build(null);
+      await expect(service.extract(extraction)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+    });
   });
 });
