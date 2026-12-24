@@ -128,6 +128,9 @@ function MyReviews({ user }: { user: MeResponse }) {
               ) : (
                 <ReviewCard
                   review={review}
+                  isOwnRestaurant={
+                    review.branch.restaurantId === user.membership?.restaurantId
+                  }
                   onEdit={() => setEditingId(review.id)}
                   onDelete={actions.remove}
                 />
@@ -187,10 +190,12 @@ function Page({ total, children }: { total?: number; children: ReactNode }) {
 
 function ReviewCard({
   review,
+  isOwnRestaurant,
   onEdit,
   onDelete,
 }: {
   review: MyReview;
+  isOwnRestaurant: boolean;
   onEdit: () => void;
   onDelete: (review: MyReview) => Promise<void>;
 }) {
@@ -253,19 +258,26 @@ function ReviewCard({
       </p>
       {/* The restaurant's reply goes here (Reviews inbox and replies, M2) */}
 
-      <div className="flex flex-wrap gap-2">
-        {!review.hidden && (
-          <button
-            type="button"
-            onClick={onEdit}
-            aria-label={`Edit your review of ${branch.name} from ${formatDate(review.createdAt)}`}
-            className={cn(GHOST_BUTTON, 'min-h-10')}
-          >
-            Edit
-          </button>
-        )}
-        <DeleteReviewDialog review={review} onDelete={onDelete} />
-      </div>
+      {isOwnRestaurant ? (
+        <p className="text-sm text-ink-muted">
+          This is your own restaurant now, so you can’t edit or delete this
+          review.
+        </p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {!review.hidden && (
+            <button
+              type="button"
+              onClick={onEdit}
+              aria-label={`Edit your review of ${branch.name} from ${formatDate(review.createdAt)}`}
+              className={cn(GHOST_BUTTON, 'min-h-10')}
+            >
+              Edit
+            </button>
+          )}
+          <DeleteReviewDialog review={review} onDelete={onDelete} />
+        </div>
+      )}
     </article>
   );
 }

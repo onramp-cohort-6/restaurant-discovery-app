@@ -47,7 +47,12 @@ describe('ReviewsService', () => {
   const changes = { ...input, body: 'It went downhill.' };
   const row = {
     id: 'review-1',
-    branch: { id: 'branch-1', name: 'Bella Roma Downtown', archivedAt: null },
+    branch: {
+      id: 'branch-1',
+      name: 'Bella Roma Downtown',
+      restaurantId: 'restaurant-1',
+      archivedAt: null,
+    },
     rating: 4,
     foodRating: null,
     serviceRating: null,
@@ -154,7 +159,11 @@ describe('ReviewsService', () => {
       );
       expect(review).toMatchObject({
         id: 'review-1',
-        branch: { id: 'branch-1', archived: false },
+        branch: {
+          id: 'branch-1',
+          restaurantId: 'restaurant-1',
+          archived: false,
+        },
         hidden: false,
       });
     });

@@ -3,7 +3,9 @@ import type { MyReview } from '@repo/contracts';
 
 export const myReviewSelect = {
   id: true,
-  branch: { select: { id: true, name: true, archivedAt: true } },
+  branch: {
+    select: { id: true, name: true, restaurantId: true, archivedAt: true },
+  },
   rating: true,
   foodRating: true,
   serviceRating: true,
@@ -23,6 +25,7 @@ export function toMyReview(row: MyReviewRow): MyReview {
     branch: {
       id: row.branch.id,
       name: row.branch.name,
+      restaurantId: row.branch.restaurantId,
       archived: row.branch.archivedAt !== null,
     },
     rating: row.rating,
