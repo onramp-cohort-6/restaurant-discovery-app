@@ -9,6 +9,7 @@ export const myReviewSchema = z.object({
   branch: z.object({
     id: z.uuid(),
     name: z.string(),
+    restaurantId: z.uuid(), // Its own staff can't edit or delete the review
     archived: z.boolean(), // Closed: its page answers 404
   }),
   rating: ratingSchema,
