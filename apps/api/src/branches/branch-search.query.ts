@@ -8,6 +8,9 @@ import type { BeirutClock } from './beirut-clock';
 // matches on the seed. Set per transaction so the trigram indexes still apply.
 export const KEYWORD_SIMILARITY_THRESHOLD = 0.45;
 
+// AI search also asks for tags a branch must all have; browse has no such filter
+export type BranchFilters = BranchSearchQuery & { allTags?: string[] };
+
 export interface BranchSearchRow {
   id: string;
   openUntil: number | null;
@@ -39,7 +42,7 @@ export function escapeLike(value: string): string {
 // One query for every filter, so "open now" and keyword matching run in SQL.
 // Returns only IDs (and today's closing time); the service loads the cards.
 export function buildBranchSearchSql(
-  query: BranchSearchQuery,
+  query: BranchFilters,
   clock: BeirutClock,
   pageSize: number,
 ): BranchSearchSql {
@@ -63,6 +66,14 @@ export function buildBranchSearchSql(
       JOIN "Tag" t ON t.id = bt."tagId"
       WHERE bt."branchId" = b.id AND bt.active AND t.slug = ANY(${query.tag}::text[])
     )`);
+  }
+  if (query.allTags?.length) {
+    const wanted = [...new Set(query.allTags)];
+    conditions.push(Prisma.sql`(
+      SELECT count(DISTINCT t.slug) FROM "BranchTag" bt
+      JOIN "Tag" t ON t.id = bt."tagId"
+      WHERE bt."branchId" = b.id AND bt.active AND t.slug = ANY(${wanted}::text[])
+    ) = ${wanted.length}`);
   }
   if (query.openNow) {
     conditions.push(Prisma.sql`open_now."closesAt" IS NOT NULL`);

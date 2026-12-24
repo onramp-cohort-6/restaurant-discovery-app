@@ -10,6 +10,7 @@ import { ClaimsModule } from './claims/claims.module';
 import { DatabaseModule } from './database/database.module';
 import { StorageModule } from './storage/storage.module';
 import { AiModule } from './ai/ai.module';
+import { AiSearchModule } from './ai-search/ai-search.module';
 import { EmbeddingsModule } from './embeddings/embeddings.module';
 import { CatalogueModule } from './catalogue/catalogue.module';
 import { BranchesModule } from './branches/branches.module';
@@ -37,6 +38,7 @@ import { NoNullBytePipe } from './common/pipes';
     MailModule,
     AiModule,
     EmbeddingsModule,
+    AiSearchModule,
     CatalogueModule,
     BranchesModule,
     ReviewsModule,
