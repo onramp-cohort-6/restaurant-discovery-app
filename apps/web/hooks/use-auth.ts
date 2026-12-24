@@ -78,7 +78,8 @@ export function useUser(options: UseUserOptions = {}): UseUserReturn {
   }, [error, redirectOnUnauthenticated, router, pathname]);
 
   return {
-    user: data,
+    // SWR keeps the last user after a 401, but nobody is signed in
+    user: userId === null ? undefined : data,
     isLoading,
     isAuthenticated: !!data && !error,
     error,

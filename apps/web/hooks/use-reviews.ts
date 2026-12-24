@@ -9,13 +9,24 @@ import type {
   ReviewEligibilityResponse,
   ReviewUpdateRequest,
 } from '@repo/contracts';
-import { apiDelete, apiPatch, apiPost, type ApiError } from '@/lib/api';
+import {
+  apiDelete,
+  apiPatch,
+  apiPost,
+  fetcher,
+  type ApiError,
+} from '@/lib/api';
 
-// The signed-in diner's own reviews, newest first
-export function useMyReviews(page: number) {
-  return useSWR<MyReviewListResponse, ApiError>(`/reviews/mine?page=${page}`, {
-    keepPreviousData: true,
-  });
+// The signed-in diner's own reviews, newest first. Each account has its own
+// cache entry (the part after #): when the account changes, the old list is
+// only cleared once the page has rendered, and keepPreviousData would keep it.
+export function useMyReviews(userId: string, page: number) {
+  const path = `/reviews/mine?page=${page}`;
+  return useSWR<MyReviewListResponse, ApiError>(
+    `${path}#${userId}`,
+    () => fetcher(path),
+    { keepPreviousData: true },
+  );
 }
 
 // Whether the diner can review this branch now. Null while they are signed out.

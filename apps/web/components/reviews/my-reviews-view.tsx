@@ -1,13 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import type { MyReview } from '@repo/contracts';
+import type { MeResponse, MyReview } from '@repo/contracts';
 import { useUser } from '@/hooks/use-auth';
 import { useMyReviews, useReviewActions } from '@/hooks/use-reviews';
 import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { LoadError } from '@/components/discover/load-error';
 import { PhotoPlaceholder } from '@/components/discover/photo-placeholder';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DeleteReviewDialog } from './delete-review-dialog';
@@ -20,9 +21,33 @@ const CARD = 'rounded-[20px] border border-line bg-white p-5';
 
 // The diner's own reviews, with edit and delete, as in design Option A
 export function MyReviewsView() {
-  useUser(); // Sends an expired session to the sign-in page
+  const { user, error, mutate } = useUser(); // Sends visitors to sign in
+
+  if (user?.role === 'MEMBER') {
+    // The key gives another account its own list, from page 1
+    return <MyReviews key={user.id} user={user} />;
+  }
+  return (
+    <Page>
+      {user ? (
+        <div className={cn(CARD, 'flex flex-col items-start gap-3')}>
+          <p className="font-semibold">Admins don’t write reviews.</p>
+          <p className="text-[15px] text-ink-muted">
+            Use a diner account to review a place.
+          </p>
+        </div>
+      ) : error && error.status !== 401 ? (
+        <LoadError error={error} what="page" onRetry={() => mutate()} />
+      ) : (
+        <Skeleton className="h-44 rounded-[20px] bg-sand" />
+      )}
+    </Page>
+  );
+}
+
+function MyReviews({ user }: { user: MeResponse }) {
   const [page, setPage] = useState(1);
-  const { data, error, isValidating, mutate } = useMyReviews(page);
+  const { data, error, isValidating, mutate } = useMyReviews(user.id, page);
   const actions = useReviewActions();
   const [editingId, setEditingId] = useState<string | null>(null);
   const pageCount = data ? Math.ceil(data.total / data.pageSize) : 0;
@@ -34,18 +59,7 @@ export function MyReviewsView() {
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-[900px] flex-col gap-5 px-4 pt-10 pb-20 min-[721px]:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-display text-[clamp(32px,5vw,48px)] leading-tight font-bold tracking-[-0.02em]">
-          My reviews
-        </h1>
-        {data && (
-          <p className="text-ink-muted">
-            {data.total} {data.total === 1 ? 'review' : 'reviews'}
-          </p>
-        )}
-      </div>
-
+    <Page total={data?.total}>
       {error && (
         <div
           role="alert"
@@ -149,6 +163,24 @@ export function MyReviewsView() {
           </button>
         </nav>
       )}
+    </Page>
+  );
+}
+
+function Page({ total, children }: { total?: number; children: ReactNode }) {
+  return (
+    <main className="mx-auto flex w-full max-w-[900px] flex-col gap-5 px-4 pt-10 pb-20 min-[721px]:px-8">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="font-display text-[clamp(32px,5vw,48px)] leading-tight font-bold tracking-[-0.02em]">
+          My reviews
+        </h1>
+        {total !== undefined && (
+          <p className="text-ink-muted">
+            {total} {total === 1 ? 'review' : 'reviews'}
+          </p>
+        )}
+      </div>
+      {children}
     </main>
   );
 }
