@@ -23,12 +23,16 @@ describe('RateLimitGuard', () => {
   let warn: jest.SpyInstance;
   let guard: RateLimitGuard;
 
-  const contextFor = (body: unknown = {}, ip = '203.0.113.7') =>
+  const contextFor = (
+    body: unknown = {},
+    ip = '203.0.113.7',
+    user?: { id: string },
+  ) =>
     ({
       getHandler: () => undefined,
       getClass: () => undefined,
       switchToHttp: () => ({
-        getRequest: () => ({ ip, body }),
+        getRequest: () => ({ ip, body, user }),
         getResponse: () => ({ setHeader }),
       }),
     }) as unknown as ExecutionContext;
@@ -165,6 +169,40 @@ describe('RateLimitGuard', () => {
 
     await expect(guard.canActivate(contextFor({}))).resolves.toBe(true);
     expect(transaction.incr).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts AI searches by user, not by IP', async () => {
+    usePolicy('ai-search');
+    countsAre(10, 10, 1, 1, 11); // Minute, then hour; the last stops early
+    const search = (id: string, ip: string) =>
+      guard.canActivate(contextFor({}, ip, { id }));
+
+    await expect(search('rita', '203.0.113.7')).resolves.toBe(true);
+    await expect(search('sami', '203.0.113.7')).resolves.toBe(true);
+    await expect(search('rita', '198.51.100.1')).rejects.toMatchObject({
+      status: HttpStatus.TOO_MANY_REQUESTS,
+    });
+
+    const keys = transaction.incr.mock.calls.map(([key]: [string]) => key);
+    expect(keys).toHaveLength(5);
+    expect(keys[0]).toMatch(/^rl:ai-search:minute:[0-9a-f]{32}$/);
+    expect(keys[1]).toMatch(/^rl:ai-search:hour:[0-9a-f]{32}$/);
+    expect(keys[2]).not.toBe(keys[0]);
+    expect(keys[4]).toBe(keys[0]);
+    expect(transaction.expire).toHaveBeenCalledWith(keys[0], 60, 'NX');
+    expect(transaction.expire).toHaveBeenCalledWith(keys[1], 3600, 'NX');
+  });
+
+  it('refuses the 61st AI search in an hour', async () => {
+    usePolicy('ai-search');
+    countsAre(1, 60, 1, 61);
+    const search = () =>
+      guard.canActivate(contextFor({}, '203.0.113.7', { id: 'rita' }));
+
+    await expect(search()).resolves.toBe(true);
+    await expect(search()).rejects.toMatchObject({
+      status: HttpStatus.TOO_MANY_REQUESTS,
+    });
   });
 
   it('lets the request through when Redis fails, and logs it', async () => {

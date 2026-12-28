@@ -1,7 +1,8 @@
 import { magicLinkRequestSchema } from '@repo/contracts';
 import type { Request } from 'express';
+import type { AuthenticatedRequest } from '../auth/guards/auth.guard';
 
-export type RateLimitPolicyName = 'browse' | 'magic-link';
+export type RateLimitPolicyName = 'browse' | 'magic-link' | 'ai-search';
 
 export interface RateLimitRule {
   /** Part of the Redis key, so each rule keeps its own count */
@@ -20,6 +21,10 @@ const byEmail = (request: Request): string | undefined => {
   const parsed = magicLinkRequestSchema.safeParse(request.body);
   return parsed.success ? parsed.data.email : undefined;
 };
+
+// Set by AuthGuard, which runs before the rate limits (see AppModule)
+const byUser = (request: AuthenticatedRequest): string | undefined =>
+  request.user?.id;
 
 const FIFTEEN_MINUTES = 15 * 60;
 
@@ -47,6 +52,14 @@ export const RATE_LIMIT_POLICIES: Record<RateLimitPolicyName, RateLimitRule[]> =
         windowSeconds: FIFTEEN_MINUTES,
         trackBy: byEmail,
       },
+    ],
+    // Each search calls OpenAI. The daily limit gives failed searches back, so
+    // this is what stops someone repeating one that always fails. Per user, as
+    // a demo room shares one IP; admins have no daily limit, but do have this.
+    // Minute first, so its refusals don't use up the hour
+    'ai-search': [
+      { name: 'minute', limit: 10, windowSeconds: 60, trackBy: byUser },
+      { name: 'hour', limit: 60, windowSeconds: 60 * 60, trackBy: byUser },
     ],
   };
 
