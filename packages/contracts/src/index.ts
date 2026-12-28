@@ -9,3 +9,4 @@ export * from './reviews';
 export * from './claims';
 export * from './embeddings';
 export * from './portal';
+export * from './ai-search';

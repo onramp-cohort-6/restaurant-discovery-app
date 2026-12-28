@@ -16,6 +16,7 @@ import {
   KEYWORD_SIMILARITY_THRESHOLD,
   type AreaCountRow,
   type BranchSearchRow,
+  type BranchFilters,
 } from './branch-search.query';
 import {
   reviewPageSql,
@@ -73,6 +74,21 @@ export class BranchesService {
       areas.map((area) => [area.slug, area.total]),
     );
     return { items, total, page: query.page, pageSize, areaCounts };
+  }
+
+  // Every branch the filters match, best rated first, for AI search to rank.
+  // No keyword here: "q" needs search()'s similarity threshold.
+  findMatches(
+    query: Omit<BranchFilters, 'q'>,
+    limit: number,
+    now: Date = new Date(),
+  ): Promise<BranchSearchRow[]> {
+    const { page } = buildBranchSearchSql(
+      { ...query, q: undefined },
+      beirutClock(now),
+      limit,
+    );
+    return this.prisma.$queryRaw<BranchSearchRow[]>(page);
   }
 
   // The public branch page. An archived branch is gone for diners, so it
@@ -178,7 +194,7 @@ export class BranchesService {
   }
 
   // Loads the cards for the matching IDs, keeping the SQL query's order
-  private async loadCards(rows: BranchSearchRow[]): Promise<BranchCard[]> {
+  async loadCards(rows: BranchSearchRow[]): Promise<BranchCard[]> {
     if (!rows.length) {
       return [];
     }
