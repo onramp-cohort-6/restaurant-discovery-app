@@ -35,7 +35,7 @@ In the Tables tab: blue header = public tenant data, orange header = private ten
 
 **Account vs job.** `User` is the passport, `Membership` is the employee badge. Maria has both. Sara the diner has only the account. Owners and managers are still diners too: they browse and review other restaurants.
 
-**Platform roles and suspension.** The starter kit had a third platform role, ORG_ADMIN; it went with the `Organization` table. The migration that removed it first turns any ORG_ADMIN user into a MEMBER, because changing the enum fails while a row still holds the old value (only the kit's seed accounts had it). `User.suspendedAt` marks an account an admin has suspended. The request guard refuses the account and ends the session it used, and no new sign-in link is sent or accepted. Admins will set it from the admin users page (M3), which should also end the account's other sessions (`SessionService.deleteAllUserSessions()`): one that isn't used during the suspension would work again after it.
+**Platform roles and suspension.** The starter kit had a third platform role, ORG_ADMIN; it went with the `Organization` table. The migration that removed it first turns any ORG_ADMIN user into a MEMBER, because changing the enum fails while a row still holds the old value (only the kit's seed accounts had it). `User.suspendedAt` marks an account an admin has suspended. The request guard refuses the account and ends the session it used, and no new sign-in link is sent or accepted. Admins set it from the admin users page, which also ends the account's other sessions (`SessionService.deleteAllUserSessions()`), and does so again before reinstating: one that isn't used during the suspension would work again after it.
 
 Rules and where they're enforced:
 

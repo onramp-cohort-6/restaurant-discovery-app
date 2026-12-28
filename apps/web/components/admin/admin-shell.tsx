@@ -26,15 +26,17 @@ interface AdminPage {
   icon: LucideIcon;
 }
 
-// The design's admin pages. Only the claims queue exists yet; the others are
-// listed so the panel reads as the design does, and link once they land.
+const CLAIMS_URL = '/admin/claims';
+
+// The design's admin pages. The ones that don't exist yet are listed so the
+// panel reads as the design does, and link once they land.
 const PAGES: AdminPage[] = [
-  { title: 'Claims queue', url: '/admin/claims', icon: ShieldCheck },
+  { title: 'Claims queue', url: CLAIMS_URL, icon: ShieldCheck },
+  { title: 'Restaurants and owners', url: '/admin/restaurants', icon: Store },
+  { title: 'Users', url: '/admin/users', icon: User },
 ];
 const COMING: AdminPage[] = [
   { title: 'Moderation', url: '/admin/moderation', icon: Flag },
-  { title: 'Restaurants and owners', url: '/admin/restaurants', icon: Store },
-  { title: 'Users', url: '/admin/users', icon: User },
   { title: 'Import logs', url: '/admin/imports', icon: Download },
 ];
 
@@ -115,7 +117,7 @@ function AdminSidebar({ name, isAdmin }: { name?: string; isAdmin: boolean }) {
             >
               <Icon className="size-4" aria-hidden />
               <span className="flex-1">{title}</span>
-              {!!waiting && (
+              {url === CLAIMS_URL && !!waiting && (
                 <span
                   aria-label={`${waiting} waiting`}
                   className="inline-flex min-w-6 items-center justify-center rounded-full bg-terracotta px-1.5 text-xs font-bold text-white"

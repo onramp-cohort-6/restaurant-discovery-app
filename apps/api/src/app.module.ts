@@ -16,6 +16,7 @@ import { BranchesModule } from './branches/branches.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { RestaurantsModule } from './restaurants/restaurants.module';
 import { PortalModule } from './portal/portal.module';
+import { AdminModule } from './admin/admin.module';
 import { RateLimitModule } from './rate-limit';
 import { validateEnv } from './config/env';
 import { NoNullBytePipe } from './common/pipes';
@@ -43,6 +44,7 @@ import { NoNullBytePipe } from './common/pipes';
     RestaurantsModule,
     ClaimsModule,
     PortalModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [

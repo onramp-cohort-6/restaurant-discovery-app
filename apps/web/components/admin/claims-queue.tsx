@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/dialog';
 import { LoadError } from '@/components/discover/load-error';
 import { describedBy, FieldRow } from '@/components/claims/claim-ui';
+import { Pager } from './admin-ui';
 
 type Filter = ClaimStatus | 'ALL';
 
@@ -145,32 +146,7 @@ export function ClaimsQueue() {
         ))
       )}
 
-      {data && pages > 1 && (
-        <nav
-          aria-label="Pages"
-          className="flex items-center justify-between gap-3 text-sm"
-        >
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage(page - 1)}
-            className="inline-flex min-h-10 items-center rounded-full border border-line-strong bg-white px-4 font-semibold hover:bg-sand disabled:opacity-50"
-          >
-            Previous
-          </button>
-          <span className="text-ink-muted">
-            Page {page} of {pages}
-          </span>
-          <button
-            type="button"
-            disabled={page >= pages}
-            onClick={() => setPage(page + 1)}
-            className="inline-flex min-h-10 items-center rounded-full border border-line-strong bg-white px-4 font-semibold hover:bg-sand disabled:opacity-50"
-          >
-            Next
-          </button>
-        </nav>
-      )}
+      {data && <Pager page={page} pages={pages} onPage={setPage} />}
     </>
   );
 }
