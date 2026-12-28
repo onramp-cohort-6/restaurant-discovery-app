@@ -66,7 +66,9 @@ export function SiteHeader() {
         </Link>
 
         <nav aria-label="Main" className="hidden items-center gap-1 sm:flex">
-          <NavLink href="/search">Discover</NavLink>
+          <NavLink href="/search" also="/ai-search">
+            Discover
+          </NavLink>
           {canReview && <NavLink href="/my-reviews">My reviews</NavLink>}
         </nav>
 
@@ -157,12 +159,20 @@ export function SiteHeader() {
   );
 }
 
-function NavLink({ href, children }: { href: string; children: ReactNode }) {
+function NavLink({
+  href,
+  also,
+  children,
+}: {
+  href: string;
+  also?: string; // Another page that belongs under this link
+  children: ReactNode;
+}) {
   const pathname = usePathname();
   return (
     <Link
       href={href}
-      aria-current={pathname === href ? 'page' : undefined}
+      aria-current={pathname === href || pathname === also ? 'page' : undefined}
       className={cn(
         'inline-flex min-h-11 items-center rounded-full px-3.5 text-[15px] font-semibold text-ink-muted hover:bg-sand hover:text-ink',
         'aria-[current=page]:bg-sand aria-[current=page]:text-ink',

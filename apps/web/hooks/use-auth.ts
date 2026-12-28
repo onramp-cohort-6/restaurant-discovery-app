@@ -4,7 +4,7 @@ import useSWR, { useSWRConfig } from 'swr';
 import { useCallback, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { apiPost, ApiError } from '@/lib/api';
-import { isPrivateKey } from '@/lib/private-keys';
+import { isPreviousAccountKey, isPrivateKey } from '@/lib/private-keys';
 import type {
   LogoutResponse,
   MagicLinkRequest,
@@ -24,7 +24,7 @@ interface UseUserReturn {
   isLoading: boolean;
   isAuthenticated: boolean;
   error: ApiError | undefined;
-  mutate: () => void;
+  mutate: () => Promise<unknown>;
 }
 
 // Routes where we should NOT redirect on 401
@@ -58,7 +58,7 @@ export function useUser(options: UseUserOptions = {}): UseUserReturn {
   useEffect(() => {
     if (userId === undefined) return;
     if (lastUserId !== undefined && lastUserId !== userId) {
-      void mutateCache(isPrivateKey, undefined, {
+      void mutateCache((key) => isPreviousAccountKey(key, userId), undefined, {
         revalidate: userId !== null,
       });
     }
