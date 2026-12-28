@@ -1,14 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@repo/db';
 import {
   ADMIN_RESTAURANTS_PAGE_SIZE,
   type AdminRestaurantListItem,
   type AdminRestaurantListQuery,
   type AdminRestaurantListResponse,
+  type AdminRestaurantResponse,
 } from '@repo/contracts';
 import { escapeLike } from '../branches/branch-search.query';
 import { OPEN_CLAIM_STATUSES } from '../claims/claims.constants';
 import { PrismaService } from '../database/prisma.service';
+import { adminScope } from '../portal/editor-scope';
+import { PortalService } from '../portal/portal.service';
 
 // Never select reviewMentions, reviewEmbeddings or branchInsights here: admins
 // don't see the owners' insights
@@ -40,7 +43,10 @@ type ListRow = Prisma.RestaurantGetPayload<{ select: typeof listSelect }>;
 /** Every restaurant, claimed or not, for the admin panel */
 @Injectable()
 export class AdminRestaurantsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly portal: PortalService,
+  ) {}
 
   async findAll({
     q,
@@ -74,6 +80,27 @@ export class AdminRestaurantsService {
       branchTotal,
       page,
       pageSize: ADMIN_RESTAURANTS_PAGE_SIZE,
+    };
+  }
+
+  /** The restaurant's settings, as its owner sees them, for the editor */
+  async findOne(id: string): Promise<AdminRestaurantResponse> {
+    const [settings, listing] = await Promise.all([
+      this.portal.getRestaurant(adminScope(id)),
+      this.prisma.restaurant.findUnique({
+        where: { id },
+        select: {
+          claimedAt: true,
+          importItems: { select: { id: true }, take: 1 },
+        },
+      }),
+    ]);
+    if (!listing) throw new NotFoundException('Restaurant not found.');
+    const claimed = listing.claimedAt !== null;
+    return {
+      ...settings,
+      claimed,
+      overwrittenByImport: !claimed && listing.importItems.length > 0,
     };
   }
 }

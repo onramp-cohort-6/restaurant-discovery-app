@@ -6,11 +6,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { MAX_BRANCH_PHOTOS, type PortalBranchResponse } from '@repo/contracts';
-import type { TenantMembership } from '../auth/membership.service';
 import { PrismaService } from '../database/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { afterCommit } from './after-commit';
 import { assertEditableBranch, lockEditableBranch } from './editable-branch';
+import type { EditorScope } from './editor-scope';
 import { PortalBranchesService } from './portal-branches.service';
 
 export const TOO_MANY_PHOTOS = `A branch can have at most ${MAX_BRANCH_PHOTOS} photos. Remove one first.`;
@@ -34,7 +34,7 @@ export class BranchPhotosService {
 
   /** Adds the photo at the end of the order */
   async add(
-    membership: TenantMembership,
+    membership: EditorScope,
     uploadedById: string,
     branchId: string,
     file: Buffer,
@@ -85,7 +85,7 @@ export class BranchPhotosService {
 
   /** `photoIds` must list every photo of the branch once, in the new order */
   async reorder(
-    membership: TenantMembership,
+    membership: EditorScope,
     branchId: string,
     photoIds: readonly string[],
   ): Promise<PortalBranchResponse> {
@@ -117,7 +117,7 @@ export class BranchPhotosService {
   }
 
   async remove(
-    membership: TenantMembership,
+    membership: EditorScope,
     branchId: string,
     photoId: string,
   ): Promise<PortalBranchResponse> {

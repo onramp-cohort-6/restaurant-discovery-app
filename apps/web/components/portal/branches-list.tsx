@@ -3,20 +3,22 @@
 import Link from 'next/link';
 import { Plus, Star } from 'lucide-react';
 import type { PortalBranchListItem } from '@repo/contracts';
-import { usePortalContext } from '@/hooks/use-portal';
+import { useCanEditAll } from '@/hooks/use-portal';
 import { usePortalBranches } from '@/hooks/use-portal-branches';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LoadError } from '@/components/discover/load-error';
 import { PhotoPlaceholder } from '@/components/discover/photo-placeholder';
 import { cn } from '@/lib/utils';
+import { useEditor } from './editor-context';
 import { PortalHeader, PRIMARY_BUTTON, SECONDARY_BUTTON } from './portal-ui';
 
 // "Branches", design Option A: every branch for the owner, archived ones last;
-// a manager's own branch for a manager
+// a manager's own branch for a manager. An admin sees them on the page of the
+// restaurant they edit; only its owner adds one.
 export function BranchesList() {
-  const portal = usePortalContext();
   const branches = usePortalBranches();
-  const isOwner = portal.data?.role === 'OWNER';
+  const { isAdmin } = useEditor();
+  const canEditAll = useCanEditAll();
 
   if (branches.error && !branches.data) {
     return (
@@ -27,7 +29,7 @@ export function BranchesList() {
       />
     );
   }
-  if (!branches.data || !portal.data) {
+  if (!branches.data || canEditAll === undefined) {
     return <Skeleton aria-busy className="h-80 rounded-[20px] bg-sand" />;
   }
 
@@ -36,21 +38,23 @@ export function BranchesList() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PortalHeader
-        eyebrow={
-          isOwner
-            ? `All ${open} ${open === 1 ? 'branch' : 'branches'}`
-            : 'Your branch'
-        }
-        title="Branches"
-      >
-        {isOwner && (
-          <Link href="/portal/branches/new" className={PRIMARY_BUTTON}>
-            <Plus className="size-4" aria-hidden />
-            Add branch
-          </Link>
-        )}
-      </PortalHeader>
+      {!isAdmin && (
+        <PortalHeader
+          eyebrow={
+            canEditAll
+              ? `All ${open} ${open === 1 ? 'branch' : 'branches'}`
+              : 'Your branch'
+          }
+          title="Branches"
+        >
+          {canEditAll && (
+            <Link href="/portal/branches/new" className={PRIMARY_BUTTON}>
+              <Plus className="size-4" aria-hidden />
+              Add branch
+            </Link>
+          )}
+        </PortalHeader>
+      )}
 
       {/* relative: keeps the headers' sr-only labels inside the scroll area */}
       <div className="relative overflow-x-auto rounded-[20px] border border-line bg-white">
@@ -89,6 +93,7 @@ export function BranchesList() {
 }
 
 function BranchRow({ branch }: { branch: PortalBranchListItem }) {
+  const { isAdmin, branchesHref } = useEditor();
   return (
     <tr
       className={cn(
@@ -149,7 +154,11 @@ function BranchRow({ branch }: { branch: PortalBranchListItem }) {
       </td>
       <td className="py-3 pr-6 text-right">
         <Link
-          href={`/portal/branches/${branch.id}`}
+          href={
+            isAdmin
+              ? `${branchesHref}/branches/${branch.id}`
+              : `${branchesHref}/${branch.id}`
+          }
           aria-label={`Edit ${branch.name}`}
           className={cn(SECONDARY_BUTTON, 'min-h-9 px-5 text-sm')}
         >

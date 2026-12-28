@@ -9,9 +9,11 @@ import { Prisma } from '@repo/db';
 import { PrismaService } from '../database/prisma.service';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
 import { StorageService } from '../storage/storage.service';
+import { adminScope } from './editor-scope';
 import { PortalCatalogueService } from './portal-catalogue.service';
 import {
   BRANCH_HAS_MANAGER,
+  BRANCH_HAS_MANAGER_ADMIN,
   LAST_BRANCH,
   PortalBranchesService,
   BRANCH_CHANGED,
@@ -373,6 +375,31 @@ describe('PortalBranchesService', () => {
       });
     });
 
+    it('gives the tags an admin adds or picks again source ADMIN', async () => {
+      prisma.tag.findMany.mockResolvedValue([
+        { id: 'tag-quiet' },
+        { id: 'tag-terrace' },
+      ]);
+      db.branchTag.findMany.mockResolvedValue([
+        { id: 'row-quiet', tagId: 'tag-quiet', active: false },
+      ]);
+      const scope = adminScope('restaurant-1');
+      await service.update(scope, 'branch-1', {
+        ...edit,
+        tagSlugs: ['quiet', 'terrace'],
+      });
+      expect(prisma.forTenant).toHaveBeenCalledWith(scope);
+      expect(db.branchTag.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['row-quiet'] } },
+        data: { active: true, source: 'ADMIN' },
+      });
+      expect(db.branchTag.createMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({ tagId: 'tag-terrace', source: 'ADMIN' }),
+        ],
+      });
+    });
+
     it('answers 400 for an unknown tag', async () => {
       prisma.tag.findMany.mockResolvedValue([{ id: 'tag-quiet' }]);
       await expect(
@@ -457,6 +484,17 @@ describe('PortalBranchesService', () => {
       await expect(service.archive(owner, 'branch-1')).rejects.toThrow(
         BRANCH_HAS_MANAGER,
       );
+      expect(prisma.branch.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('tells an admin that the owner has to move the manager', async () => {
+      prisma.branch.findFirst.mockResolvedValue({
+        archivedAt: null,
+        _count: { managers: 1 },
+      });
+      await expect(
+        service.archive(adminScope('restaurant-1'), 'branch-1'),
+      ).rejects.toThrow(BRANCH_HAS_MANAGER_ADMIN);
       expect(prisma.branch.updateMany).not.toHaveBeenCalled();
     });
 

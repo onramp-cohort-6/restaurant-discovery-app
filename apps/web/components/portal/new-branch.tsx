@@ -11,12 +11,11 @@ import type {
 } from '@repo/contracts';
 import { useCatalogueOptions } from '@/hooks/use-catalogue-options';
 import { usePortalAreas, usePortalContext } from '@/hooks/use-portal';
-import { portalBranchKey } from '@/hooks/use-portal-branch';
-import { PORTAL_BRANCHES_KEY } from '@/hooks/use-portal-branches';
 import { apiPost } from '@/lib/api';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LoadError } from '@/components/discover/load-error';
 import { BranchForm } from './branch-form';
+import { branchKey, useEditor } from './editor-context';
 import { PortalNotice, errorMessage } from './portal-ui';
 
 // "Add branch" (owner only): the branch form, empty. Photos are added in the
@@ -25,6 +24,7 @@ export function NewBranch() {
   const router = useRouter();
   const [added, setAdded] = useState(false);
   const { mutate } = useSWRConfig();
+  const editor = useEditor();
   const portal = usePortalContext();
   const areas = usePortalAreas();
   const catalogue = useCatalogueOptions();
@@ -53,11 +53,11 @@ export function NewBranch() {
     if (added) return;
     try {
       const branch = await apiPost<PortalBranchResponse>(
-        PORTAL_BRANCHES_KEY,
+        editor.branchesKey,
         form,
       );
-      await mutate(portalBranchKey(branch.id), branch, { revalidate: false });
-      void mutate(PORTAL_BRANCHES_KEY);
+      await mutate(branchKey(editor, branch.id), branch, { revalidate: false });
+      void mutate(editor.branchesKey);
       void mutate('/portal');
       toast.success(`${branch.name} added. Now add its photos.`);
       // Stays locked until the editor opens: a second click would add the
