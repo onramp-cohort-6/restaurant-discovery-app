@@ -1,25 +1,36 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { useUser } from './use-auth';
 
-// The browse page remembers its URL, filters included, so "Back to results"
+// The browse and AI search pages remember their URL, search included, so "Back to results"
 // on a branch page returns to the same search. Kept per tab, for the visit.
 const KEY = 'tawla:last-search';
 const FALLBACK = '/search';
 
-export function rememberSearch(url: string) {
+// An AI search is private: pass its owner, so nobody else is sent back to it
+export function rememberSearch(url: string, ownerId = '') {
   try {
-    sessionStorage.setItem(KEY, url);
+    sessionStorage.setItem(KEY, JSON.stringify({ url, ownerId }));
   } catch {
     // Storage blocked: "Back to results" falls back to /search
   }
 }
 
-function read(): string {
+function read(): string | null {
   try {
-    const url = sessionStorage.getItem(KEY);
+    return sessionStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+}
+
+function urlFor(stored: string | null, userId: string | undefined): string {
+  try {
+    const { url, ownerId } = JSON.parse(stored ?? '{}');
+    if (ownerId && ownerId !== userId) return FALLBACK;
     // Only ever a path on this site
-    return url?.startsWith('/search') ? url : FALLBACK;
+    return /^\/(ai-)?search(\?|$)/.test(url) ? url : FALLBACK;
   } catch {
     return FALLBACK;
   }
@@ -29,5 +40,7 @@ function read(): string {
 const subscribe = () => () => {};
 
 export function useLastSearchUrl(): string {
-  return useSyncExternalStore(subscribe, read, () => FALLBACK);
+  const { user } = useUser({ redirectOnUnauthenticated: false });
+  const stored = useSyncExternalStore(subscribe, read, () => null);
+  return urlFor(stored, user?.id);
 }
