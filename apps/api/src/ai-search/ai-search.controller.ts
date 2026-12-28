@@ -15,6 +15,7 @@ import {
 import type { User } from '@repo/db';
 import { CurrentUser } from '../auth/decorators';
 import { ZodValidationPipe } from '../common/pipes';
+import { RateLimit } from '../rate-limit';
 import { AiSearchService } from './ai-search.service';
 
 // Any signed-in account; visitors have browse and keyword search
@@ -28,6 +29,7 @@ export class AiSearchController {
   }
 
   @Post()
+  @RateLimit('ai-search')
   @HttpCode(HttpStatus.OK)
   search(
     @CurrentUser() user: User,
