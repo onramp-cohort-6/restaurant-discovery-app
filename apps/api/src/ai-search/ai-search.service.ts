@@ -29,6 +29,7 @@ import {
   relaxations,
   toBranchQuery,
   toFilters,
+  withoutOther,
 } from './ai-search-filters';
 import {
   llmReasonsSchema,
@@ -136,7 +137,8 @@ export class AiSearchService {
     const llmFilters = await this.ai.extract(
       {
         name: 'search_filters',
-        schema: llmFiltersSchema(options),
+        // A follow-up may have to copy an "Other" the diner added
+        schema: llmFiltersSchema(filters ? options : withoutOther(options)),
         ...(filters && refinement
           ? {
               instructions: REFINE_INSTRUCTIONS,

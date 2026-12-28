@@ -5,6 +5,7 @@ import {
   relaxations,
   toBranchQuery,
   toFilters,
+  withoutOther,
   type LlmFilters,
 } from './ai-search-filters';
 
@@ -67,6 +68,19 @@ describe('llmFiltersSchema', () => {
     expect(() => zodTextFormat(empty, 'search_filters')).not.toThrow();
     expect(empty.parse(nothing)).toEqual(nothing);
     expect(empty.safeParse({ ...nothing, ...change }).success).toBe(false);
+  });
+});
+
+describe('withoutOther', () => {
+  it('stops the AI from picking "Other"', () => {
+    const cuisines = [...catalogue.cuisines, { slug: 'other', name: 'Other' }];
+    const strict = llmFiltersSchema(withoutOther({ ...catalogue, cuisines }));
+    expect(strict.safeParse({ ...nothing, cuisines: ['other'] }).success).toBe(
+      false,
+    );
+    expect(
+      strict.safeParse({ ...nothing, cuisines: ['italian'] }).success,
+    ).toBe(true);
   });
 });
 
