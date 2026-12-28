@@ -29,6 +29,9 @@ export const LAST_BRANCH =
   'This is the restaurant’s last open branch. Diners would no longer find the restaurant, so it can’t be archived.';
 export const BRANCH_HAS_MANAGER =
   'This branch has a manager. Move or remove them before archiving it.';
+// Only the owner manages staff
+export const BRANCH_HAS_MANAGER_ADMIN =
+  'This branch has a manager. The owner has to move or remove them before it can be archived.';
 const TAGS_CHANGED =
   'This branch’s tags changed while you were editing. Reload and try again.';
 export const BRANCH_CHANGED =
@@ -288,7 +291,7 @@ export class PortalBranchesService {
   }
 
   /**
-   * Owner only. Hides the branch from diners; it is never deleted, since its
+   * Owner or admin. Hides the branch from diners; it is never deleted, since its
    * reviews go with it. Refused for the last open branch (the restaurant would
    * disappear) and for a branch with a manager (they would be left managing a
    * hidden branch).
@@ -317,7 +320,11 @@ export class PortalBranchesService {
       if (!branch) throw new NotFoundException(BRANCH_NOT_FOUND);
       if (branch.archivedAt) return;
       if (branch._count.managers > 0) {
-        throw new ConflictException(BRANCH_HAS_MANAGER);
+        throw new ConflictException(
+          membership.role === 'ADMIN'
+            ? BRANCH_HAS_MANAGER_ADMIN
+            : BRANCH_HAS_MANAGER,
+        );
       }
       const open = await tx.branch.count({
         where: { restaurantId, archivedAt: null },

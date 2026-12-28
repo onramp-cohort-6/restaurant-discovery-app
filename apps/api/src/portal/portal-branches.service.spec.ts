@@ -13,6 +13,7 @@ import { adminScope } from './editor-scope';
 import { PortalCatalogueService } from './portal-catalogue.service';
 import {
   BRANCH_HAS_MANAGER,
+  BRANCH_HAS_MANAGER_ADMIN,
   LAST_BRANCH,
   PortalBranchesService,
   BRANCH_CHANGED,
@@ -483,6 +484,17 @@ describe('PortalBranchesService', () => {
       await expect(service.archive(owner, 'branch-1')).rejects.toThrow(
         BRANCH_HAS_MANAGER,
       );
+      expect(prisma.branch.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('tells an admin that the owner has to move the manager', async () => {
+      prisma.branch.findFirst.mockResolvedValue({
+        archivedAt: null,
+        _count: { managers: 1 },
+      });
+      await expect(
+        service.archive(adminScope('restaurant-1'), 'branch-1'),
+      ).rejects.toThrow(BRANCH_HAS_MANAGER_ADMIN);
       expect(prisma.branch.updateMany).not.toHaveBeenCalled();
     });
 
