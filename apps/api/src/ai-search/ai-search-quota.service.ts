@@ -17,6 +17,12 @@ const beirutDate = new Intl.DateTimeFormat('en-CA', {
   dateStyle: 'short',
 });
 
+const quotaKey = (userId: string, now: Date) =>
+  `ai-search:${beirutDate.format(now)}:${userId}`;
+
+const UNAVAILABLE =
+  'AI search is temporarily unavailable. Try again in a moment.';
+
 export interface QuotaUse {
   key: string;
   remaining: number;
@@ -33,7 +39,7 @@ export class AiSearchQuotaService {
   constructor(@Inject(RATE_LIMIT_REDIS) private readonly redis: Redis) {}
 
   async use(userId: string, now: Date = new Date()): Promise<QuotaUse> {
-    const key = `ai-search:${beirutDate.format(now)}:${userId}`;
+    const key = quotaKey(userId, now);
     const count = await this.increment(key);
     if (count > AI_SEARCH_DAILY_LIMIT) {
       await this.giveBack(key);
@@ -43,6 +49,17 @@ export class AiSearchQuotaService {
       );
     }
     return { key, remaining: AI_SEARCH_DAILY_LIMIT - count };
+  }
+
+  /** Searches left today, without using one */
+  async remaining(userId: string, now: Date = new Date()): Promise<number> {
+    try {
+      const used = Number((await this.redis.get(quotaKey(userId, now))) ?? 0);
+      return Math.max(0, AI_SEARCH_DAILY_LIMIT - used);
+    } catch (error) {
+      this.logger.error(`AI search quota not read: ${String(error)}`);
+      throw new ServiceUnavailableException(UNAVAILABLE);
+    }
   }
 
   /** For a search that failed: the diner got nothing for it */
@@ -66,9 +83,7 @@ export class AiSearchQuotaService {
       return count as number;
     } catch (error) {
       this.logger.error(`AI search quota not checked: ${String(error)}`);
-      throw new ServiceUnavailableException(
-        'AI search is temporarily unavailable. Try again in a moment.',
-      );
+      throw new ServiceUnavailableException(UNAVAILABLE);
     }
   }
 }

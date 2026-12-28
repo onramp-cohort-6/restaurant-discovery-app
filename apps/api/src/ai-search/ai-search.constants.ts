@@ -14,4 +14,5 @@ export const AI_SEARCH_MAX_CANDIDATES = 500;
 
 // Someone is waiting for the answer, so shorter than a job's defaults
 export const FILTERS_REQUEST = { timeoutMs: 10_000, maxRetries: 1 };
+export const REASONS_REQUEST = { timeoutMs: 8_000, maxRetries: 0 };
 export const EMBED_REQUEST = { timeoutMs: 5_000, maxRetries: 1 };

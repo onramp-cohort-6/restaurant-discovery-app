@@ -1,6 +1,14 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+} from '@nestjs/common';
 import {
   aiSearchRequestSchema,
+  type AiSearchQuotaResponse,
   type AiSearchRequest,
   type AiSearchResponse,
 } from '@repo/contracts';
@@ -14,13 +22,18 @@ import { AiSearchService } from './ai-search.service';
 export class AiSearchController {
   constructor(private readonly aiSearch: AiSearchService) {}
 
+  @Get('quota')
+  quota(@CurrentUser() user: User): Promise<AiSearchQuotaResponse> {
+    return this.aiSearch.quotaFor(user);
+  }
+
   @Post()
   @HttpCode(HttpStatus.OK)
   search(
     @CurrentUser() user: User,
     @Body(new ZodValidationPipe(aiSearchRequestSchema))
-    { query }: AiSearchRequest,
+    body: AiSearchRequest,
   ): Promise<AiSearchResponse> {
-    return this.aiSearch.search(user, query);
+    return this.aiSearch.search(user, body);
   }
 }
