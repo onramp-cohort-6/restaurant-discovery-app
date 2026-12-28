@@ -5,10 +5,13 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import OpenAI from 'openai';
+import { zodTextFormat } from 'openai/helpers/zod';
+import type { z } from 'zod';
 import { AiRequestRejectedException } from './ai-request-rejected.exception';
 import {
   AI_MAX_RETRIES,
   AI_TIMEOUT_MS,
+  CHAT_MODEL,
   EMBEDDING_DIMENSIONS,
   EMBEDDING_MODEL,
   OPENAI_CLIENT,
@@ -24,12 +27,31 @@ export interface AiRequestOptions {
   maxRetries?: number;
 }
 
+export interface AiExtraction<T extends z.ZodType> {
+  /** Names the schema for the model, e.g. `search_filters` */
+  name: string;
+  /** What to answer with. Every field is required: use nullable, not optional */
+  schema: T;
+  /** Ours. Text from users goes in `input`, never here */
+  instructions: string;
+  input: string;
+}
+
 // Worth sending again: no response at all (connection error or timeout), and
 // the statuses the SDK itself retries
 function isTemporary({ status }: { status?: number }): boolean {
   return (
     status === undefined || [408, 409, 429].includes(status) || status >= 500
   );
+}
+
+// A refused or cut-off answer isn't JSON
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -59,12 +81,15 @@ export class AiService {
     texts: string[],
     options: AiRequestOptions = {},
   ): Promise<number[][]> {
-    if (!this.client) {
-      throw new ServiceUnavailableException('AI features are turned off.');
-    }
+    const client = this.requireClient();
     if (texts.length === 0) return [];
 
-    const items = await this.requestEmbeddings(this.client, texts, options);
+    const { data: items } = await this.send('embeddings', options, (request) =>
+      client.embeddings.create(
+        { model: EMBEDDING_MODEL, input: texts },
+        request,
+      ),
+    );
     items.sort((a, b) => a.index - b.index);
 
     // Exactly one vector per text: a missing or repeated one would be stored
@@ -84,25 +109,62 @@ export class AiService {
     return items.map(({ embedding }) => embedding);
   }
 
-  private async requestEmbeddings(
-    client: OpenAI,
-    texts: string[],
+  /**
+   * Reads structured data out of a text. The answer is checked against the
+   * schema: one that doesn't fit throws a 503, like any other failed answer.
+   */
+  async extract<T extends z.ZodType>(
+    { name, schema, instructions, input }: AiExtraction<T>,
+    options: AiRequestOptions = {},
+  ): Promise<z.infer<T>> {
+    const client = this.requireClient();
+    const response = await this.send('extraction', options, (request) =>
+      client.responses.create(
+        {
+          model: CHAT_MODEL,
+          instructions,
+          input,
+          text: { format: zodTextFormat(schema, name) },
+          reasoning: { effort: 'none' },
+          max_output_tokens: 1_000,
+          store: false,
+        },
+        request,
+      ),
+    );
+
+    const result = schema.safeParse(parseJson(response.output_text));
+    if (!result.success) {
+      this.logger.error(
+        `OpenAI returned an answer that doesn't fit ${name} (status ${response.status ?? 'none'})`,
+      );
+      throw new ServiceUnavailableException(TEMPORARILY_UNAVAILABLE);
+    }
+    return result.data;
+  }
+
+  private requireClient(): OpenAI {
+    if (!this.client) {
+      throw new ServiceUnavailableException('AI features are turned off.');
+    }
+    return this.client;
+  }
+
+  private async send<T>(
+    what: string,
     {
       timeoutMs = AI_TIMEOUT_MS,
       maxRetries = AI_MAX_RETRIES,
     }: AiRequestOptions,
-  ): Promise<OpenAI.Embedding[]> {
+    call: (request: { timeout: number; maxRetries: number }) => Promise<T>,
+  ): Promise<T> {
     try {
-      const { data } = await client.embeddings.create(
-        { model: EMBEDDING_MODEL, input: texts },
-        { timeout: timeoutMs, maxRetries },
-      );
-      return data;
+      return await call({ timeout: timeoutMs, maxRetries });
     } catch (error) {
       if (!(error instanceof OpenAI.APIError)) throw error;
       // Not error.message: it can quote part of the API key
       this.logger.error(
-        `OpenAI embeddings request failed: status ${error.status ?? 'none'}, code ${error.code ?? 'none'}`,
+        `OpenAI ${what} request failed: status ${error.status ?? 'none'}, code ${error.code ?? 'none'}`,
       );
       throw isTemporary(error)
         ? new ServiceUnavailableException(TEMPORARILY_UNAVAILABLE)

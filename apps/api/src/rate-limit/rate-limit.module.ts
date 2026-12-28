@@ -21,6 +21,7 @@ import { createRateLimitRedis } from './rate-limit.redis';
     },
     { provide: APP_GUARD, useClass: RateLimitGuard },
   ],
+  exports: [RATE_LIMIT_REDIS],
 })
 export class RateLimitModule implements OnModuleDestroy {
   constructor(@Inject(RATE_LIMIT_REDIS) private readonly redis: Redis) {}
