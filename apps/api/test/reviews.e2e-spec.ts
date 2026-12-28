@@ -190,7 +190,7 @@ describe('Reviews (e2e)', () => {
       body: '  Great carbonara, slow on Fridays.  ',
     });
     expect(review).toMatchObject({
-      branch: { id: branch.id, name: 'Downtown', archived: false },
+      branch: { ...branch, name: 'Downtown', archived: false },
       rating: 5,
       foodRating: 5,
       serviceRating: null,
