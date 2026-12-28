@@ -63,7 +63,7 @@ function UsersList({ adminId }: { adminId: string }) {
     type: type === 'ALL' ? undefined : (type as AccountType),
     page,
   });
-  const pages = useLastPage(isLoading ? undefined : data, page, setPage);
+  const pages = useLastPage(data, isLoading, page, setPage);
   const search = useCallback((next: string) => {
     setQ(next);
     setPage(1);

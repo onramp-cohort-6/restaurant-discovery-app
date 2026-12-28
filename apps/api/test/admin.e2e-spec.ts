@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type Redis from 'ioredis';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type {
@@ -24,8 +25,12 @@ describe('Admin restaurants and users (e2e)', () => {
   const userIds: string[] = [];
   const restaurantIds: string[] = [];
   let admin: Person;
+  let outsider: Person;
+  let owner: Person;
+  let manager: Person;
+  let claimant: Person;
   let claimedId: string;
-  let branchId: string;
+  let unclaimedId: string;
 
   interface Person {
     id: string;
@@ -101,7 +106,23 @@ describe('Admin restaurants and users (e2e)', () => {
     admin = await newUser('Admin', 'SUPER_ADMIN');
     const claimed = await newRestaurant('Claimed', new Date());
     claimedId = claimed.id;
-    branchId = claimed.branchId;
+    unclaimedId = (await newRestaurant('Ownerless', null)).id;
+    outsider = await newUser('Outsider');
+    owner = await newUser('StaffOWNER');
+    manager = await newUser('StaffMANAGER');
+    claimant = await newUser('Claimant');
+    await prisma.membership.createMany({
+      data: [
+        { userId: owner.id, restaurantId: claimedId, role: 'OWNER' },
+        {
+          userId: manager.id,
+          restaurantId: claimedId,
+          role: 'MANAGER',
+          branchId: claimed.branchId,
+        },
+      ],
+    });
+    await openClaim(claimant.id, unclaimedId);
   });
 
   afterAll(async () => {
@@ -125,20 +146,7 @@ describe('Admin restaurants and users (e2e)', () => {
       http()[method as 'get' | 'post' | 'put'](path);
 
     it('answers 401 to a visitor and 403 to a diner, an owner and a manager', async () => {
-      const diner = await newUser('Outsider');
-      const cookies = [diner.cookie];
-      for (const role of ['OWNER', 'MANAGER'] as const) {
-        const person = await newUser(`Staff${role}`);
-        await prisma.membership.create({
-          data: {
-            userId: person.id,
-            restaurantId: claimedId,
-            role,
-            branchId: role === 'MANAGER' ? branchId : null,
-          },
-        });
-        cookies.push(person.cookie);
-      }
+      const cookies = [outsider, owner, manager].map((p) => p.cookie);
       for (const route of routes) {
         await call(route).expect(401);
         for (const cookie of cookies) {
@@ -172,10 +180,6 @@ describe('Admin restaurants and users (e2e)', () => {
     });
 
     it('filters claimed and unclaimed, and counts the open claims', async () => {
-      const { id } = await newRestaurant('Unclaimed', null);
-      const claimant = await newUser('Claimant');
-      await openClaim(claimant.id, id);
-
       const list = async (claimed: boolean) =>
         (
           await get(`/admin/restaurants?q=${run}&claimed=${claimed}`).expect(
@@ -184,7 +188,7 @@ describe('Admin restaurants and users (e2e)', () => {
         ).body as AdminRestaurantListResponse;
       expect((await list(true)).items.map((r) => r.id)).toEqual([claimedId]);
       const unclaimed = await list(false);
-      expect(unclaimed.items.map((r) => r.id)).toEqual([id]);
+      expect(unclaimed.items.map((r) => r.id)).toEqual([unclaimedId]);
       expect(unclaimed.items[0]).toMatchObject({ owner: null, openClaims: 1 });
     });
 
@@ -235,10 +239,20 @@ describe('Admin restaurants and users (e2e)', () => {
       );
       await get('/auth/me', diner.cookie).expect(401);
 
-      // A sign-in that raced the suspension: refused, and gone once reinstated
-      const raced = await signIn(diner.id);
+      // No sign-in while suspended
+      await expect(signIn(diner.id)).rejects.toThrow('suspended');
+      // A request that raced the suspension put its session back in the cache
+      const sessionId = phone.split('=')[1]!;
+      await app.get<Redis>('REDIS_CLIENT').setex(
+        `session:${sessionId}`,
+        60,
+        JSON.stringify({
+          userId: diner.id,
+          expiresAt: new Date(Date.now() + 60_000),
+        }),
+      );
       await change(diner.id, 'reinstate').expect(200);
-      for (const cookie of [diner.cookie, phone, raced]) {
+      for (const cookie of [diner.cookie, phone]) {
         await get('/auth/me', cookie).expect(401);
       }
       await get('/auth/me', await signIn(diner.id)).expect(200);
@@ -285,20 +299,9 @@ describe('Admin restaurants and users (e2e)', () => {
     });
 
     it('refuses admin access for staff, a claimant and a suspended account', async () => {
-      const idOf = async (name: string) =>
-        (
-          await prisma.user.findUniqueOrThrow({
-            where: { email: `admin-e2e-${run}-${name}@example.com` },
-          })
-        ).id;
       const suspended = await newUser('Blocked');
       await change(suspended.id, 'suspend').expect(200);
-      for (const id of [
-        await idOf('staffowner'),
-        await idOf('staffmanager'),
-        await idOf('claimant'),
-        suspended.id,
-      ]) {
+      for (const id of [owner.id, manager.id, claimant.id, suspended.id]) {
         await setRole(id, 'SUPER_ADMIN').expect(409);
       }
     });
