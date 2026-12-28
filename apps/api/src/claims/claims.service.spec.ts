@@ -45,7 +45,10 @@ describe('ClaimsService', () => {
       (run: (tx: typeof prisma) => unknown) => run(prisma),
     );
     prisma.restaurant.findUnique.mockResolvedValue({ claimedAt: null });
-    prisma.$queryRaw.mockResolvedValue([{ claimedAt: null }]);
+    // Read twice: the restaurant, then the claimant
+    prisma.$queryRaw.mockResolvedValue([
+      { claimedAt: null, role: 'MEMBER', suspendedAt: null },
+    ]);
     prisma.membership.findFirst.mockResolvedValue(null);
     prisma.claim.findFirst.mockResolvedValue(null);
     prisma.claim.create.mockResolvedValue({ id: 'claim-1' });
@@ -153,6 +156,17 @@ describe('ClaimsService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
       expect(prisma.claim.create).not.toHaveBeenCalled();
       expect(storage.deleteObject).toHaveBeenCalledWith('claims/key');
+    });
+
+    it('refuses someone made an admin during the upload', async () => {
+      prisma.$queryRaw
+        .mockResolvedValueOnce([{ claimedAt: null }]) // The restaurant
+        .mockResolvedValueOnce([{ role: 'SUPER_ADMIN', suspendedAt: null }]);
+
+      await expect(
+        service.create('user-1', input, [file]),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.claim.create).not.toHaveBeenCalled();
     });
 
     it('refuses a suspended claimant, and deletes the files', async () => {

@@ -26,6 +26,7 @@ export type UploadedDocument = Pick<
 >;
 
 const ALREADY_CLAIMED = 'This restaurant has already been claimed.';
+const ADMIN_CLAIMANT = 'An admin can’t claim a restaurant.';
 const ALREADY_A_MEMBER =
   'Your account already belongs to a restaurant. Use a separate account to claim another.';
 const OPEN_CLAIM_EXISTS =
@@ -82,6 +83,10 @@ export class ClaimsService {
           const claimant = await lockClaimant(tx, claimantId);
           if (claimant?.suspendedAt) {
             throw new ForbiddenException('This account is suspended.');
+          }
+          // Or an admin may have made them one
+          if (claimant?.role !== 'MEMBER') {
+            throw new ForbiddenException(ADMIN_CLAIMANT);
           }
           const membership = await tx.membership.findFirst({
             where: { userId: claimantId },

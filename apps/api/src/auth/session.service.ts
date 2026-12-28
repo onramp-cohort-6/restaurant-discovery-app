@@ -1,6 +1,13 @@
-import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import Redis from 'ioredis';
+import { lockClaimant } from '../claims/lock-claimant';
 import { PrismaService } from '../database/prisma.service';
 import { SESSION_TTL_SECONDS } from './session.constants';
 import type { User } from '@repo/db';
@@ -26,19 +33,26 @@ export class SessionService implements OnModuleDestroy {
   }
 
   /**
-   * Creates a new session in both DB and Redis
+   * Creates a new session in both DB and Redis. The account is locked, so a
+   * sign-in can't slip in while an admin suspends or reinstates it.
    */
   async createSession(userId: string): Promise<string> {
     const sessionId = this.generateSessionId();
     const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
 
     // Store in database (source of truth)
-    await this.prisma.session.create({
-      data: {
-        id: sessionId,
-        userId,
-        expiresAt,
-      },
+    await this.prisma.$transaction(async (tx) => {
+      const account = await lockClaimant(tx, userId);
+      if (account?.suspendedAt) {
+        throw new ForbiddenException('This account is suspended');
+      }
+      await tx.session.create({
+        data: {
+          id: sessionId,
+          userId,
+          expiresAt,
+        },
+      });
     });
 
     // Cache in Redis with TTL
@@ -70,10 +84,13 @@ export class SessionService implements OnModuleDestroy {
         return null;
       }
 
-      // Get user from database
-      return this.prisma.user.findUnique({
-        where: { id: sessionData.userId },
+      // Through the session row, not the cached user ID: a request that raced
+      // deleteAllUserSessions() can put a deleted session back in the cache
+      const session = await this.prisma.session.findUnique({
+        where: { id: sessionId },
+        include: { user: true },
       });
+      return session?.user ?? null;
     }
 
     // Cache miss - check database

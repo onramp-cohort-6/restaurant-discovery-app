@@ -174,11 +174,15 @@ describe('Tenant isolation (e2e)', () => {
       data: {
         email: `suspended-${randomUUID()}@example.com`,
         name: 'Suspended diner',
-        suspendedAt: new Date(),
       },
     });
     suspendedUserId = suspendedUser.id;
     suspended = await cookieFor(suspendedUserId);
+    // After signing in: a suspended account gets no new session
+    await prisma.user.update({
+      where: { id: suspendedUserId },
+      data: { suspendedAt: new Date() },
+    });
   });
 
   afterAll(async () => {
