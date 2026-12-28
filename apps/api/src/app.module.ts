@@ -31,11 +31,13 @@ import { NoNullBytePipe } from './common/pipes';
       },
     }),
     DatabaseModule,
-    RateLimitModule,
     // Loaded here so the API checks the bucket at startup; features that store
     // files (claim documents, photos, logos) import StorageModule themselves
     StorageModule,
     AuthModule,
+    // After AuthModule: global guards run in import order, and the limits per
+    // user need to know who is signed in
+    RateLimitModule,
     MailModule,
     AiModule,
     EmbeddingsModule,

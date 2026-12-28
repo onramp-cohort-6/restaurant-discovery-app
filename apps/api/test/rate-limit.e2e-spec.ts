@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ServiceUnavailableException } from '@nestjs/common';
 import type Redis from 'ioredis';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { AiService } from './../src/ai/ai.service';
 import { AppModule } from './../src/app.module';
 import { setupApp } from './../src/app.setup';
+import { SESSION_COOKIE_NAME } from './../src/auth/session.constants';
+import { SessionService } from './../src/auth/session.service';
+import { PrismaService } from './../src/database/prisma.service';
 import {
   RATE_LIMIT_OPTIONS,
   RATE_LIMIT_REDIS,
@@ -19,10 +23,25 @@ describe('Rate limits (e2e)', () => {
   // own key prefix per test so counts never leak between tests or into dev
   const options: RateLimitOptions = { enabled: true, keyPrefix: '' };
   const prefixes: string[] = [];
+  const userIds: string[] = [];
+  // Never calls OpenAI: every search fails, so the daily limit gives it back
+  const fakeAi = {
+    isEnabled: true,
+    extract: jest.fn(() => Promise.reject(new ServiceUnavailableException())),
+    embed: jest.fn(() => Promise.resolve([[]])),
+  };
 
   const magicLink = (email: string) =>
     request(app.getHttpServer()).post('/auth/magic-link').send({ email });
   const randomEmail = () => `rate-limit-${randomUUID()}@example.com`;
+  const signIn = async () => {
+    const { id } = await app.get(PrismaService).user.create({
+      data: { email: randomEmail(), name: 'Rate limit test' },
+    });
+    userIds.push(id);
+    const session = await app.get(SessionService).createSession(id);
+    return `${SESSION_COOKIE_NAME}=${session}`;
+  };
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -30,6 +49,8 @@ describe('Rate limits (e2e)', () => {
     })
       .overrideProvider(RATE_LIMIT_OPTIONS)
       .useValue(options)
+      .overrideProvider(AiService)
+      .useValue(fakeAi)
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -54,6 +75,10 @@ describe('Rate limits (e2e)', () => {
       for (const prefix of prefixes) {
         const keys = await redis.keys(`${prefix}*`);
         if (keys.length) await redis.del(...keys);
+      }
+      for (const id of userIds) {
+        await app.get(SessionService).deleteAllUserSessions(id);
+        await app.get(PrismaService).user.delete({ where: { id } });
       }
     } finally {
       await app.close();
@@ -85,6 +110,29 @@ describe('Rate limits (e2e)', () => {
     }
     await request(app.getHttpServer()).get('/branches').expect(429);
     await request(app.getHttpServer()).get('/catalogue/options').expect(429);
+  });
+
+  it('allows 10 AI searches a minute per user, failed ones included', async () => {
+    const [rita, sami] = [await signIn(), await signIn()];
+    const search = (cookie: string) =>
+      request(app.getHttpServer())
+        .post('/ai-search')
+        .set('Cookie', cookie)
+        .send({ query: 'dinner' });
+
+    for (let i = 0; i < 10; i++) await search(rita).expect(503);
+    const refused = await search(rita).expect(429);
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+    expect(fakeAi.extract).toHaveBeenCalledTimes(10);
+
+    // Someone else on the same IP can still search
+    await search(sami).expect(503);
+    // and reading the daily limit isn't a search
+    const quota = await request(app.getHttpServer())
+      .get('/ai-search/quota')
+      .set('Cookie', rita)
+      .expect(200);
+    expect(quota.body).toMatchObject({ remainingToday: 30 });
   });
 
   it('keeps each policy separate and leaves other routes alone', async () => {
