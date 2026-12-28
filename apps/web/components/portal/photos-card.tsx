@@ -10,10 +10,9 @@ import {
   UPLOAD_LIMITS,
   type PortalBranchResponse,
 } from '@repo/contracts';
-import { portalBranchKey } from '@/hooks/use-portal-branch';
-import { PORTAL_BRANCHES_KEY } from '@/hooks/use-portal-branches';
 import { apiDelete, apiPatch, apiPostForm } from '@/lib/api';
 import { PhotoPlaceholder } from '@/components/discover/photo-placeholder';
+import { branchKey, useEditor } from './editor-context';
 import {
   PortalCard,
   SECONDARY_BUTTON,
@@ -37,7 +36,9 @@ export function PhotosCard({
   const { mutate } = useSWRConfig();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const path = `${portalBranchKey(branch.id)}/photos`;
+  const editor = useEditor();
+  const key = branchKey(editor, branch.id);
+  const path = `${key}/photos`;
   const { photos } = branch;
   const full = photos.length >= MAX_BRANCH_PHOTOS;
 
@@ -46,9 +47,9 @@ export function PhotosCard({
     try {
       const next = await work();
       // Shown at once, then read again, as the editor's own saves are
-      await mutate(portalBranchKey(branch.id), next);
+      await mutate(key, next);
       // The list shows the cover
-      void mutate(PORTAL_BRANCHES_KEY);
+      void mutate(editor.branchesKey);
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {

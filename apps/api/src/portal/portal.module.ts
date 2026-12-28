@@ -25,5 +25,12 @@ import { PortalService } from './portal.service';
     BranchPhotosService,
     PortalStaffService,
   ],
+  // The admin panel edits restaurants with the same services (src/admin/)
+  exports: [
+    PortalService,
+    PortalCatalogueService,
+    PortalBranchesService,
+    BranchPhotosService,
+  ],
 })
 export class PortalModule {}

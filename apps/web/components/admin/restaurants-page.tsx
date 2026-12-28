@@ -6,9 +6,11 @@ import type { AdminRestaurantListItem } from '@repo/contracts';
 import { useUser } from '@/hooks/use-auth';
 import { useAdminRestaurants } from '@/hooks/use-admin-restaurants';
 import { formatDate } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LoadError } from '@/components/discover/load-error';
 import { PickMenu } from '@/components/discover/pick-menu';
+import { SECONDARY_BUTTON } from '@/components/portal/portal-ui';
 import {
   AdminListHeader,
   AdminTable,
@@ -32,6 +34,7 @@ const COLUMNS = [
   { title: 'Branches' },
   { title: 'Owner' },
   { title: 'Last import change' },
+  { title: 'Actions', srOnly: true },
 ];
 
 const count = (n: number, one: string, many: string) =>
@@ -89,8 +92,8 @@ function RestaurantsList({ adminId }: { adminId: string }) {
       </AdminListHeader>
 
       <p className="text-[15px] text-ink-muted">
-        Every restaurant, claimed or not. Owners’ analytics and insights are not
-        visible here.
+        You can edit any restaurant or branch, claimed or not. Owners’ analytics
+        and insights are not visible here.
       </p>
 
       {error ? (
@@ -159,6 +162,15 @@ function RestaurantRow({
         ) : (
           '—'
         )}
+      </td>
+      <td className={`${CELL} text-right`}>
+        <Link
+          href={`/admin/restaurants/${restaurant.id}`}
+          aria-label={`Edit ${restaurant.name}`}
+          className={cn(SECONDARY_BUTTON, 'min-h-9 px-5 text-sm')}
+        >
+          Edit
+        </Link>
       </td>
     </tr>
   );

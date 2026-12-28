@@ -1,13 +1,19 @@
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../database/prisma.service';
+import { PortalService } from '../portal/portal.service';
 import { AdminRestaurantsService } from './admin-restaurants.service';
 
 describe('AdminRestaurantsService', () => {
   let service: AdminRestaurantsService;
   const prisma = {
-    restaurant: { findMany: jest.fn(), count: jest.fn() },
+    restaurant: {
+      findMany: jest.fn(),
+      count: jest.fn(),
+      findUnique: jest.fn(),
+    },
     branch: { count: jest.fn() },
   };
+  const portal = { getRestaurant: jest.fn() };
   const row = {
     id: 'restaurant-1',
     name: 'Cedar',
@@ -32,6 +38,7 @@ describe('AdminRestaurantsService', () => {
       providers: [
         AdminRestaurantsService,
         { provide: PrismaService, useValue: prisma },
+        { provide: PortalService, useValue: portal },
       ],
     }).compile();
     service = module.get(AdminRestaurantsService);
@@ -124,5 +131,33 @@ describe('AdminRestaurantsService', () => {
     ]) {
       expect(query.select).not.toHaveProperty(relation);
     }
+  });
+
+  describe('findOne', () => {
+    const item = { id: 'item-1' };
+    it.each([
+      ['an imported, unclaimed listing', null, [item], true],
+      ['a claimed listing, which imports skip', new Date(), [item], false],
+      ['a listing that was never imported', null, [], false],
+    ])(
+      'says whether an import would undo edits: %s',
+      async (_name, claimedAt, importItems, overwrittenByImport) => {
+        portal.getRestaurant.mockResolvedValue({ id: 'restaurant-1' });
+        prisma.restaurant.findUnique.mockResolvedValue({
+          claimedAt,
+          importItems,
+        });
+        expect(await service.findOne('restaurant-1')).toEqual({
+          id: 'restaurant-1',
+          claimed: claimedAt !== null,
+          overwrittenByImport,
+        });
+        expect(portal.getRestaurant).toHaveBeenCalledWith({
+          restaurantId: 'restaurant-1',
+          branchId: null,
+          role: 'ADMIN',
+        });
+      },
+    );
   });
 });

@@ -11,9 +11,8 @@ import type {
   PortalBranchUpdateRequest,
 } from '@repo/contracts';
 import { useCatalogueOptions } from '@/hooks/use-catalogue-options';
-import { usePortalAreas, usePortalContext } from '@/hooks/use-portal';
-import { portalBranchKey, usePortalBranch } from '@/hooks/use-portal-branch';
-import { PORTAL_BRANCHES_KEY } from '@/hooks/use-portal-branches';
+import { useCanEditAll, usePortalAreas } from '@/hooks/use-portal';
+import { usePortalBranch } from '@/hooks/use-portal-branch';
 import { ApiError, apiPost, apiPut } from '@/lib/api';
 import {
   Dialog,
@@ -26,6 +25,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { LoadError } from '@/components/discover/load-error';
 import { BranchForm } from './branch-form';
+import { branchKey, useEditor } from './editor-context';
 import { PhotosCard } from './photos-card';
 import {
   PRIMARY_BUTTON,
@@ -35,14 +35,16 @@ import {
 } from './portal-ui';
 
 // "Branch editor", design Option A: an owner edits any branch, a manager their
-// own. An archived branch is read-only until the owner restores it.
+// own, and an admin any branch of any restaurant. An archived branch is
+// read-only until the owner or an admin restores it.
 export function BranchEditor({ id }: { id: string }) {
   const { mutate } = useSWRConfig();
-  const portal = usePortalContext();
+  const editor = useEditor();
+  const key = branchKey(editor, id);
   const branch = usePortalBranch(id);
   const areas = usePortalAreas();
   const catalogue = useCatalogueOptions();
-  const isOwner = portal.data?.role === 'OWNER';
+  const canEditAll = useCanEditAll();
 
   const failed = branch.error ?? areas.error ?? catalogue.error;
   if (failed && !(branch.data && areas.data && catalogue.data)) {
@@ -58,7 +60,12 @@ export function BranchEditor({ id }: { id: string }) {
       />
     );
   }
-  if (!branch.data || !areas.data || !catalogue.data || !portal.data) {
+  if (
+    !branch.data ||
+    !areas.data ||
+    !catalogue.data ||
+    canEditAll === undefined
+  ) {
     return <Skeleton aria-busy className="h-[640px] rounded-[20px] bg-sand" />;
   }
 
@@ -69,9 +76,9 @@ export function BranchEditor({ id }: { id: string }) {
   // slower response to an earlier change (a save that started before a photo
   // was removed or the branch archived) mustn't be the one that stays.
   const saved = async (next: PortalBranchResponse) => {
-    await mutate(portalBranchKey(id), next);
-    void mutate(PORTAL_BRANCHES_KEY);
-    void mutate('/portal');
+    await mutate(key, next);
+    void mutate(editor.branchesKey);
+    void mutate(editor.isAdmin ? editor.restaurantKey : '/portal');
   };
 
   const save = async (
@@ -79,7 +86,7 @@ export function BranchEditor({ id }: { id: string }) {
     version: string | undefined,
   ) => {
     try {
-      const next = await apiPut<PortalBranchResponse>(portalBranchKey(id), {
+      const next = await apiPut<PortalBranchResponse>(key, {
         ...form,
         version: version ?? '',
       } satisfies PortalBranchUpdateRequest);
@@ -106,11 +113,11 @@ export function BranchEditor({ id }: { id: string }) {
           <p>
             <span className="font-semibold">This branch is archived.</span>{' '}
             Diners can’t find it.{' '}
-            {isOwner
+            {canEditAll
               ? 'Restore it to edit it.'
               : 'Only the owner can restore it.'}
           </p>
-          {isOwner && <RestoreButton id={id} onDone={saved} />}
+          {canEditAll && <RestoreButton branchKey={key} onDone={saved} />}
         </div>
       )}
 
@@ -126,10 +133,10 @@ export function BranchEditor({ id }: { id: string }) {
         header={
           <div className="flex flex-col gap-2">
             <Link
-              href="/portal/branches"
+              href={editor.branchesHref}
               className="self-start text-sm font-semibold text-terracotta underline underline-offset-2 hover:text-terracotta-dark"
             >
-              ← Branches
+              {editor.isAdmin ? '← Restaurant and branches' : '← Branches'}
             </Link>
             <h1 className="font-display text-[clamp(28px,4vw,40px)] leading-none font-bold tracking-[-0.02em]">
               {data.name}
@@ -150,18 +157,18 @@ export function BranchEditor({ id }: { id: string }) {
         <PhotosCard branch={data} disabled={data.archived} />
       </BranchForm>
 
-      {isOwner && !data.archived && (
-        <ArchiveSection id={id} name={data.name} onDone={saved} />
+      {canEditAll && !data.archived && (
+        <ArchiveSection branchKey={key} name={data.name} onDone={saved} />
       )}
     </div>
   );
 }
 
 function RestoreButton({
-  id,
+  branchKey,
   onDone,
 }: {
-  id: string;
+  branchKey: string;
   onDone: (next: PortalBranchResponse) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
@@ -174,9 +181,7 @@ function RestoreButton({
         setBusy(true);
         try {
           await onDone(
-            await apiPost<PortalBranchResponse>(
-              `${portalBranchKey(id)}/restore`,
-            ),
+            await apiPost<PortalBranchResponse>(`${branchKey}/restore`),
           );
           toast.success('Branch restored. Diners can find it again.');
         } catch (error) {
@@ -194,11 +199,11 @@ function RestoreButton({
 
 // Owner only: archiving hides the branch from diners and keeps its reviews
 function ArchiveSection({
-  id,
+  branchKey,
   name,
   onDone,
 }: {
-  id: string;
+  branchKey: string;
   name: string;
   onDone: (next: PortalBranchResponse) => Promise<void>;
 }) {
@@ -208,9 +213,7 @@ function ArchiveSection({
   const archive = async () => {
     setBusy(true);
     try {
-      await onDone(
-        await apiPost<PortalBranchResponse>(`${portalBranchKey(id)}/archive`),
-      );
+      await onDone(await apiPost<PortalBranchResponse>(`${branchKey}/archive`));
       setOpen(false);
       toast.success(`${name} is archived.`);
     } catch (error) {

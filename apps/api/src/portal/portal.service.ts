@@ -9,6 +9,7 @@ import { PrismaService } from '../database/prisma.service';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
 import { StorageService } from '../storage/storage.service';
 import { afterCommit } from './after-commit';
+import type { EditorScope } from './editor-scope';
 import { PortalCatalogueService } from './portal-catalogue.service';
 
 const RESTAURANT_NOT_FOUND = 'Restaurant not found.';
@@ -60,7 +61,7 @@ export class PortalService {
   }
 
   async getRestaurant(
-    membership: TenantMembership,
+    membership: EditorScope,
   ): Promise<PortalRestaurantResponse> {
     const db = this.prisma.forTenant(membership);
     const [restaurant, branchCount] = await Promise.all([
@@ -91,7 +92,7 @@ export class PortalService {
    * cuisine is in every branch's search text, so it queues all live branches.
    */
   async updateRestaurant(
-    membership: TenantMembership,
+    membership: EditorScope,
     input: PortalRestaurantUpdateRequest,
   ): Promise<PortalRestaurantResponse> {
     const db = this.prisma.forTenant(membership);
@@ -134,7 +135,7 @@ export class PortalService {
    * old file once the row points at the new one.
    */
   async uploadLogo(
-    membership: TenantMembership,
+    membership: EditorScope,
     file: Buffer,
   ): Promise<PortalRestaurantResponse> {
     const stored = await this.storage.upload(
@@ -154,9 +155,7 @@ export class PortalService {
     return this.getRestaurant(membership);
   }
 
-  async removeLogo(
-    membership: TenantMembership,
-  ): Promise<PortalRestaurantResponse> {
+  async removeLogo(membership: EditorScope): Promise<PortalRestaurantResponse> {
     const oldPath = await this.replaceLogoPath(membership, null);
     await this.deleteOldLogo(oldPath);
     return this.getRestaurant(membership);
@@ -170,7 +169,7 @@ export class PortalService {
    * runs on PrismaService with restaurantId in every where clause.
    */
   private replaceLogoPath(
-    membership: TenantMembership,
+    membership: EditorScope,
     logoPath: string | null,
   ): Promise<string | null> {
     const { restaurantId } = membership;

@@ -9,6 +9,7 @@ import { Prisma } from '@repo/db';
 import { PrismaService } from '../database/prisma.service';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
 import { StorageService } from '../storage/storage.service';
+import { adminScope } from './editor-scope';
 import { PortalCatalogueService } from './portal-catalogue.service';
 import {
   BRANCH_HAS_MANAGER,
@@ -369,6 +370,31 @@ describe('PortalBranchesService', () => {
             tagId: 'tag-terrace',
             source: 'OWNER',
           },
+        ],
+      });
+    });
+
+    it('gives the tags an admin adds or picks again source ADMIN', async () => {
+      prisma.tag.findMany.mockResolvedValue([
+        { id: 'tag-quiet' },
+        { id: 'tag-terrace' },
+      ]);
+      db.branchTag.findMany.mockResolvedValue([
+        { id: 'row-quiet', tagId: 'tag-quiet', active: false },
+      ]);
+      const scope = adminScope('restaurant-1');
+      await service.update(scope, 'branch-1', {
+        ...edit,
+        tagSlugs: ['quiet', 'terrace'],
+      });
+      expect(prisma.forTenant).toHaveBeenCalledWith(scope);
+      expect(db.branchTag.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['row-quiet'] } },
+        data: { active: true, source: 'ADMIN' },
+      });
+      expect(db.branchTag.createMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({ tagId: 'tag-terrace', source: 'ADMIN' }),
         ],
       });
     });

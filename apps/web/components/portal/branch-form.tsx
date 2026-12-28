@@ -13,6 +13,7 @@ import {
 } from '@repo/contracts';
 import { PickMenu } from '@/components/discover/pick-menu';
 import { describedBy, FieldRow } from '@/components/claims/claim-ui';
+import { useEditor } from './editor-context';
 import { HoursEditor } from './hours-editor';
 import { PortalCard, PRIMARY_BUTTON, Spinner } from './portal-ui';
 import { TagsEditor } from './tags-editor';
@@ -70,6 +71,7 @@ export function BranchForm({
   header,
   children,
 }: BranchFormProps) {
+  const { isAdmin } = useEditor();
   const {
     register,
     control,
@@ -254,8 +256,8 @@ export function BranchForm({
         <PortalCard title="Ambiance tags">
           <p className="-mt-2 text-sm text-ink-muted">
             Diners can search by these. Tags come from the imported listing,
-            from you, and from what reviews say. A tag you remove doesn’t come
-            back with an import.
+            from {isAdmin ? 'the owner or Tawla' : 'you'}, and from what reviews
+            say. A tag you remove doesn’t come back with an import.
           </p>
           <Controller
             control={control}

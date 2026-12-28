@@ -1,7 +1,11 @@
 'use client';
 
 import useSWR from 'swr';
-import type { AdminRestaurantListResponse } from '@repo/contracts';
+import type {
+  AdminRestaurantListResponse,
+  AdminRestaurantResponse,
+} from '@repo/contracts';
+import { useEditor } from '@/components/portal/editor-context';
 import { fetcher, type ApiError } from '@/lib/api';
 
 export interface AdminRestaurantFilters {
@@ -25,4 +29,10 @@ export function useAdminRestaurants(
     () => fetcher(path),
     { keepPreviousData: true },
   );
+}
+
+// The restaurant an admin edits, inside an EditorContext that names it. The
+// settings form reads and saves the same key.
+export function useEditedRestaurant() {
+  return useSWR<AdminRestaurantResponse, ApiError>(useEditor().restaurantKey);
 }

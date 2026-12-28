@@ -2,13 +2,13 @@
 
 import useSWR from 'swr';
 import type { PortalRestaurantResponse } from '@repo/contracts';
+import { useEditor } from '@/components/portal/editor-context';
 import type { ApiError } from '@/lib/api';
 
-export const PORTAL_RESTAURANT_KEY = '/portal/restaurant';
-
-// The restaurant's settings: the owner only
+// The restaurant's settings: its owner or an admin only
 export function usePortalRestaurant(enabled = true) {
+  const { restaurantKey } = useEditor();
   return useSWR<PortalRestaurantResponse, ApiError>(
-    enabled ? PORTAL_RESTAURANT_KEY : null,
+    enabled ? restaurantKey : null,
   );
 }
