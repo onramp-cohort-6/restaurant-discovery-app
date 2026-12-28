@@ -10,10 +10,38 @@ import {
 // (filters and follow-ups) after the first. So Back and Undo work, and coming
 // back to a step shows its cached results without another search.
 
-export function aiSearchUrl({ query, ...step }: AiSearchRequest): string {
+export function aiSearchUrl(request: AiSearchRequest): string {
+  const { query, filters, refinement, earlier, averagePrice } = request;
   const params = new URLSearchParams({ q: query });
-  if (step.filters) params.set('step', JSON.stringify(step));
+  if (filters) {
+    // Always in this order: the same step must give the same URL
+    const step = { filters, refinement, earlier, averagePrice };
+    params.set('step', JSON.stringify(step));
+  }
   return `/ai-search?${params}`;
+}
+
+// Which step each one came from, for Undo. Not the browser's Back: the diner may
+// have opened a result in between. Lost on a reload, as the results are.
+const previousSteps = new Map<string, string>();
+
+export function nextStepUrl(
+  current: AiSearchRequest,
+  next: AiSearchRequest,
+): string {
+  const url = aiSearchUrl(next);
+  previousSteps.set(url, aiSearchUrl(current));
+  return url;
+}
+
+// The step before a follow-up. On a link opened directly we don't have it, so
+// search again with the filters the follow-up started from.
+export function undoUrl(current: AiSearchRequest): string {
+  const { query, filters, earlier } = current;
+  return (
+    previousSteps.get(aiSearchUrl(current)) ??
+    aiSearchUrl({ query, filters, earlier })
+  );
 }
 
 // The page with the search box, filled in with a search to change

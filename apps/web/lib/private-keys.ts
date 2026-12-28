@@ -26,3 +26,18 @@ export function isPrivateKey(key: unknown): boolean {
       PRIVATE_PATTERNS.some((pattern) => pattern.test(key)))
   );
 }
+
+// Every AI search counts towards the daily limit, so its key names the account
+export const aiSearchKeyPrefix = (userId: string) => `/ai-search?${userId}&`;
+
+// What to clear when another account takes over. Its own AI search may already
+// be running: clearing that key would throw the answer away.
+export function isPreviousAccountKey(
+  key: unknown,
+  userId: string | null,
+): boolean {
+  return (
+    isPrivateKey(key) &&
+    !(userId && String(key).startsWith(aiSearchKeyPrefix(userId)))
+  );
+}

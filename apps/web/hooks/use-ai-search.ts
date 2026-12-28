@@ -8,6 +8,7 @@ import type {
   AiSearchResponse,
 } from '@repo/contracts';
 import { apiPost, type ApiError } from '@/lib/api';
+import { aiSearchKeyPrefix } from '@/lib/private-keys';
 
 const QUOTA_KEY = '/ai-search/quota';
 
@@ -24,7 +25,7 @@ export function useAiSearch(
 ) {
   const { mutate } = useSWRConfig();
   return useSWRImmutable<AiSearchResponse, Error>(
-    request && userId && `/ai-search?${userId}&${JSON.stringify(request)}`,
+    request && userId && aiSearchKeyPrefix(userId) + JSON.stringify(request),
     async () => {
       const response = await apiPost<AiSearchResponse>('/ai-search', request);
       void mutate<AiSearchQuotaResponse>(

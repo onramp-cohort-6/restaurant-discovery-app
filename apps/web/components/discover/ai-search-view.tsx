@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type {
@@ -17,8 +17,10 @@ import { rememberSearch } from '@/hooks/use-last-search';
 import {
   aiSearchUrl,
   editSearchUrl,
+  nextStepUrl,
   readAiSearch,
   readDraft,
+  undoUrl,
   withFilters,
   withFollowUp,
 } from '@/lib/ai-search-url';
@@ -101,10 +103,14 @@ function Ask({ draft }: { draft: string }) {
 }
 
 function Search({ request }: { request: AiSearchRequest }) {
-  const { user } = useUser();
+  const { user, error: userError, mutate: retryUser } = useUser();
   const { data, error, mutate } = useAiSearch(request, user?.id);
+  // Without the account there is no search to wait for. A 401 goes to sign-in.
+  const accountError = !user && userError?.status !== 401 && userError;
   // For "Back to results" on the branch pages
-  useEffect(() => rememberSearch(aiSearchUrl(request)), [request]);
+  useEffect(() => {
+    if (user) rememberSearch(aiSearchUrl(request), user.id);
+  }, [request, user]);
 
   return (
     <>
@@ -125,6 +131,8 @@ function Search({ request }: { request: AiSearchRequest }) {
         <Results request={request} data={data} />
       ) : error ? (
         <SearchError error={error} onRetry={() => mutate()} />
+      ) : accountError ? (
+        <SearchError error={accountError} onRetry={() => retryUser()} />
       ) : (
         <Loading />
       )}
@@ -166,7 +174,8 @@ function Results({
   const { data: options } = useCatalogueOptions();
   const { data: quota } = useAiSearchQuota(true);
   const { items, filters, applied, relaxed } = data;
-  const go = (next: AiSearchRequest) => router.push(aiSearchUrl(next));
+  const go = (next: AiSearchRequest) => router.push(nextStepUrl(request, next));
+  const undo = () => router.push(undoUrl(request));
 
   return (
     <>
@@ -181,7 +190,7 @@ function Results({
         <RefinedNotice
           refinement={request.refinement}
           changes={countChanges(request.filters, filters)}
-          onUndo={() => router.back()}
+          onUndo={undo}
         />
       )}
 
@@ -199,11 +208,7 @@ function Results({
           </p>
           <div className="flex flex-wrap gap-2">
             {request.refinement && (
-              <button
-                type="button"
-                onClick={() => router.back()}
-                className={GHOST_LINK}
-              >
+              <button type="button" onClick={undo} className={GHOST_LINK}>
                 Undo “{request.refinement}”
               </button>
             )}
@@ -311,9 +316,18 @@ function SearchError({
   onRetry,
 }: {
   error: Error;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
 }) {
   const status = error instanceof ApiError ? error.status : null;
+  const [isRetrying, setIsRetrying] = useState(false);
+
+  // One retry at a time: each one can count towards the daily limit
+  const retry = async () => {
+    setIsRetrying(true);
+    await onRetry();
+    setIsRetrying(false);
+  };
+
   return (
     <div
       role="alert"
@@ -325,8 +339,13 @@ function SearchError({
           : 'We couldn’t run this search. Check your connection and try again.'}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={onRetry} className="rounded-full">
-          Try again
+        <Button
+          variant="outline"
+          onClick={retry}
+          disabled={isRetrying}
+          className="rounded-full"
+        >
+          {isRetrying ? 'Trying again…' : 'Try again'}
         </Button>
         <Link href="/search" className="px-3 py-2 text-sm font-semibold">
           Browse with the filters
