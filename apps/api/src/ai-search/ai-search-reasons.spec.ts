@@ -1,4 +1,4 @@
-import type { BranchCard } from '@repo/contracts';
+import type { AiSearchFilters, BranchCard } from '@repo/contracts';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { llmReasonsSchema, reasonsInput, toReasons } from './ai-search-reasons';
 
@@ -12,10 +12,20 @@ const card = (id: string, change: Partial<BranchCard> = {}) =>
     ...change,
   }) as BranchCard;
 
+const filters: AiSearchFilters = {
+  cuisine: ['italian'],
+  area: [],
+  city: null,
+  tag: [],
+  maxPrice: null,
+  openNow: false,
+};
+
 describe('reasonsInput', () => {
   it('numbers the places and leaves out unknown facts', () => {
     const input = reasonsInput(
-      ['quiet', 'cheaper'],
+      'cheaper',
+      filters,
       [
         card('a'),
         card('b', { ratingAvg: null, hasHours: false, openUntil: null }),
@@ -27,7 +37,8 @@ describe('reasonsInput', () => {
       ]),
     );
     expect(JSON.parse(input)).toEqual({
-      request: ['quiet', 'cheaper'],
+      request: 'cheaper',
+      filters,
       places: [
         {
           place: 1,

@@ -225,6 +225,14 @@ describe('AiSearchService', () => {
     expect(quota.use).toHaveBeenCalledTimes(1);
   });
 
+  it('writes the reasons for the changed filters, not the first sentence', async () => {
+    branches.findMatches.mockResolvedValue(rows('a'));
+    const filters = { ...current, maxPrice: null };
+    await service.search(diner, { query: 'Italian under $30', filters });
+    const [{ input }] = ai.extract.mock.calls[0] as [{ input: string }];
+    expect(JSON.parse(input)).toMatchObject({ request: null, filters });
+  });
+
   it('tells how many searches are left, with no limit for admins', async () => {
     quota.remaining.mockResolvedValue(12);
     await expect(service.quotaFor(diner)).resolves.toEqual({

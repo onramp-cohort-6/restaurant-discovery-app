@@ -86,7 +86,6 @@ export function refineInput(
 }
 
 export function toFilters(llm: LlmFilters): AiSearchFilters {
-  const maxPrice = llm.maxPrice === null ? 0 : Math.floor(llm.maxPrice);
   return {
     cuisine: [...new Set(llm.cuisines)],
     area: [...new Set(llm.areas)],
@@ -94,7 +93,11 @@ export function toFilters(llm: LlmFilters): AiSearchFilters {
     // contradict it
     city: llm.areas.length ? null : llm.city,
     tag: [...new Set(llm.tags)],
-    maxPrice: maxPrice >= 1 ? Math.min(maxPrice, 10_000) : null,
+    // At least $1: rounding "cheaper than $1" to 0 would remove the limit
+    maxPrice:
+      llm.maxPrice !== null && llm.maxPrice > 0
+        ? Math.min(Math.max(1, Math.floor(llm.maxPrice)), 10_000)
+        : null,
     openNow: llm.openNow,
   };
 }

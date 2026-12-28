@@ -123,7 +123,7 @@ export class AiSearchService {
       `AI search ranked ${rows.length} branches, relaxed: ${relaxed ?? 'nothing'}`,
     );
     const cards = await this.branches.loadCards(best);
-    const items = await this.addReasons(said, cards);
+    const items = await this.addReasons(request, filters, cards);
     return { items, filters, applied, relaxed };
   }
 
@@ -159,9 +159,13 @@ export class AiSearchService {
   // Good results without reasons beat no results, so a failure here is only
   // logged
   private async addReasons(
-    said: string[],
+    { query, filters: sent, refinement }: AiSearchRequest,
+    filters: AiSearchFilters,
     cards: BranchCard[],
   ): Promise<AiSearchResult[]> {
+    // Once the page sends filters, the first sentence may ask for something the
+    // diner has since removed, and the reasons would complain about it
+    const request = sent ? (refinement ?? null) : query;
     let reasons: (string | null)[] = [];
     if (cards.length) {
       try {
@@ -173,7 +177,7 @@ export class AiSearchService {
             name: 'search_reasons',
             schema: llmReasonsSchema,
             instructions: REASONS_INSTRUCTIONS,
-            input: reasonsInput(said, cards, documents),
+            input: reasonsInput(request, filters, cards, documents),
           },
           REASONS_REQUEST,
         );
