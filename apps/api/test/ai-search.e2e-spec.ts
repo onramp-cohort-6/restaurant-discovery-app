@@ -45,11 +45,13 @@ describe('AI search (e2e)', () => {
       Promise.resolve(texts.map((text) => axis(/garden/i.test(text) ? 0 : 1))),
     ),
   };
-  const search = (query: unknown) =>
+  const post = (body: object) =>
     request(app.getHttpServer())
       .post('/ai-search')
       .set('Cookie', cookie)
-      .send({ query });
+      .send(body);
+  const search = (query: unknown) => post({ query });
+  const reasonFor = 'A garden in the middle of town.';
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({ imports: [AppModule] })
@@ -100,7 +102,18 @@ describe('AI search (e2e)', () => {
     archivedId = (await addBranch('Garden closed', 5, true)).id;
   }, 30_000);
 
-  beforeEach(() => fakeAi.extract.mockResolvedValue(filters));
+  const answer = (found: typeof filters) =>
+    fakeAi.extract.mockImplementation(({ name }: { name: string }) =>
+      Promise.resolve(
+        name === 'search_filters'
+          ? found
+          : { reasons: [{ place: 1, reason: reasonFor }] },
+      ),
+    );
+  beforeEach(() => {
+    fakeAi.extract.mockClear();
+    answer(filters);
+  });
 
   // Setup may have failed halfway, and Prisma ignores an undefined filter:
   // without these checks, deleteMany would delete every restaurant
@@ -133,6 +146,7 @@ describe('AI search (e2e)', () => {
     const response = await search('dinner in a garden').expect(200);
     const body = response.body as AiSearchResponse;
     expect(body.items.map(({ name }) => name)).toEqual(['Garden', 'Rooftop']);
+    expect(body.items.map(({ reason }) => reason)).toEqual([reasonFor, null]);
     expect(body.items.map(({ id }) => id)).not.toContain(archivedId);
     expect(body).toMatchObject({
       relaxed: null,
@@ -144,13 +158,43 @@ describe('AI search (e2e)', () => {
   it('drops the price when nothing is that cheap, and counts the search', async () => {
     const first = await search('a garden').expect(200);
     const { remainingToday } = first.body as AiSearchResponse;
-    fakeAi.extract.mockResolvedValue({ ...filters, maxPrice: 10 });
+    answer({ ...filters, maxPrice: 10 });
     const response = await search('a garden under $10').expect(200);
     const body = response.body as AiSearchResponse;
     expect(body.items).toHaveLength(2);
     expect(body).toMatchObject({
       relaxed: 'maxPrice',
       remainingToday: remainingToday! - 1,
+    });
+  });
+
+  it('takes changed filters back, and refuses a follow-up without them', async () => {
+    const { body } = (await search('a garden').expect(200)) as {
+      body: AiSearchResponse;
+    };
+    fakeAi.extract.mockClear();
+    const response = await post({
+      query: 'a garden',
+      filters: { ...body.filters, maxPrice: 50 },
+    }).expect(200);
+    expect((response.body as AiSearchResponse).applied.maxPrice).toBe(50);
+    expect(fakeAi.extract).toHaveBeenCalledTimes(1); // Only the reasons
+
+    await post({ query: 'a garden', refinement: 'cheaper' }).expect(400);
+  });
+
+  it('shows how many searches are left', async () => {
+    const { body } = (await search('a garden').expect(200)) as {
+      body: AiSearchResponse;
+    };
+    const response = await request(app.getHttpServer())
+      .get('/ai-search/quota')
+      .set('Cookie', cookie)
+      .expect(200);
+    expect(response.body).toEqual({
+      enabled: true,
+      dailyLimit: 30,
+      remainingToday: body.remainingToday,
     });
   });
 });

@@ -70,6 +70,20 @@ export class EmbeddingsService {
     return this.queueBranches({ restaurantId, archivedAt: null });
   }
 
+  /**
+   * The public page text of these branches by ID, the same text their vectors
+   * are made from. Archived branches are left out.
+   */
+  async branchDocuments(ids: string[]): Promise<Map<string, string>> {
+    const branches = await this.prisma.branch.findMany({
+      where: { id: { in: ids }, archivedAt: null },
+      select: { id: true, ...branchDocumentSelect },
+    });
+    return new Map(
+      branches.map((branch) => [branch.id, buildBranchDocument(branch)]),
+    );
+  }
+
   private async queueBranches(where: Prisma.BranchWhereInput): Promise<number> {
     const branches = await this.prisma.branch.findMany({
       where,

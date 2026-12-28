@@ -5,6 +5,7 @@ import {
   relaxations,
   toBranchQuery,
   toFilters,
+  withoutOther,
   type LlmFilters,
 } from './ai-search-filters';
 
@@ -70,6 +71,19 @@ describe('llmFiltersSchema', () => {
   });
 });
 
+describe('withoutOther', () => {
+  it('stops the AI from picking "Other"', () => {
+    const cuisines = [...catalogue.cuisines, { slug: 'other', name: 'Other' }];
+    const strict = llmFiltersSchema(withoutOther({ ...catalogue, cuisines }));
+    expect(strict.safeParse({ ...nothing, cuisines: ['other'] }).success).toBe(
+      false,
+    );
+    expect(
+      strict.safeParse({ ...nothing, cuisines: ['italian'] }).success,
+    ).toBe(true);
+  });
+});
+
 describe('toFilters', () => {
   it('drops the city when areas are named, and repeated values', () => {
     expect(
@@ -84,6 +98,7 @@ describe('toFilters', () => {
   it.each([
     [30, 30],
     [29.9, 29],
+    [0.8, 1],
     [0, null],
     [-5, null],
     [1e9, 10_000],
