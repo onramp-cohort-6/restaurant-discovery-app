@@ -12,7 +12,6 @@ import type {
   PortalBranchSaveRequest,
   PortalBranchUpdateRequest,
 } from '@repo/contracts';
-import type { TenantMembership } from '../auth/membership.service';
 import {
   PrismaService,
   type TenantPrismaClient,
@@ -22,6 +21,7 @@ import { StorageService } from '../storage/storage.service';
 import { afterCommit } from './after-commit';
 import { branchVersion, branchVersionSelect } from './branch-version';
 import { BRANCH_NOT_FOUND, lockEditableBranch } from './editable-branch';
+import { tagSourceOf, type EditorScope } from './editor-scope';
 import { PortalCatalogueService } from './portal-catalogue.service';
 import { planTagChanges } from './tag-changes';
 
@@ -29,6 +29,9 @@ export const LAST_BRANCH =
   'This is the restaurant’s last open branch. Diners would no longer find the restaurant, so it can’t be archived.';
 export const BRANCH_HAS_MANAGER =
   'This branch has a manager. Move or remove them before archiving it.';
+// Only the owner manages staff
+export const BRANCH_HAS_MANAGER_ADMIN =
+  'This branch has a manager. The owner has to move or remove them before it can be archived.';
 const TAGS_CHANGED =
   'This branch’s tags changed while you were editing. Reload and try again.';
 export const BRANCH_CHANGED =
@@ -67,7 +70,8 @@ const editorSelect = {
 /**
  * Branches in the owner portal: an owner reaches every branch of their
  * restaurant, a manager only their own (the tenant client narrows to it, so
- * another branch answers 404). Every committed change queues the branch's
+ * another branch answers 404). Admins edit any restaurant's through the same
+ * service (src/admin/), with adminScope() in place of a membership. Every committed change queues the branch's
  * embed job, which also drops the vector of an archived branch.
  */
 @Injectable()
@@ -81,7 +85,7 @@ export class PortalBranchesService {
     private readonly catalogue: PortalCatalogueService,
   ) {}
 
-  async list(membership: TenantMembership): Promise<PortalBranchListResponse> {
+  async list(membership: EditorScope): Promise<PortalBranchListResponse> {
     const db = this.prisma.forTenant(membership);
     const [branches, managers] = await Promise.all([
       db.branch.findMany({
@@ -124,7 +128,7 @@ export class PortalBranchesService {
   }
 
   async get(
-    membership: TenantMembership,
+    membership: EditorScope,
     branchId: string,
   ): Promise<PortalBranchResponse> {
     const branch = await this.prisma
@@ -155,7 +159,7 @@ export class PortalBranchesService {
    * with its details, hours and tags, in one transaction.
    */
   async create(
-    membership: TenantMembership,
+    membership: EditorScope,
     input: PortalBranchSaveRequest,
   ): Promise<PortalBranchResponse> {
     const { areaSlug, openingHours, tagSlugs, ...details } = input;
@@ -187,7 +191,7 @@ export class PortalBranchesService {
    * them all, so saving it would undo that change.
    */
   async update(
-    membership: TenantMembership,
+    membership: EditorScope,
     branchId: string,
     input: PortalBranchUpdateRequest,
   ): Promise<PortalBranchResponse> {
@@ -233,11 +237,11 @@ export class PortalBranchesService {
    * Replaces the week of hours, and makes the branch's active tags exactly
    * `tagIds`. A removed tag is turned off (`active = false`) rather than
    * deleted, so imports and AI can't bring it back; a tag the staff add has
-   * source OWNER.
+   * source OWNER, and one an admin adds ADMIN.
    */
   private async saveHoursAndTags(
     tx: TenantTransaction,
-    membership: TenantMembership,
+    membership: EditorScope,
     branchId: string,
     {
       openingHours,
@@ -245,6 +249,7 @@ export class PortalBranchesService {
     }: { openingHours: OpeningHours[]; tagIds: string[] },
   ): Promise<void> {
     const { restaurantId } = membership;
+    const source = tagSourceOf(membership);
     await tx.openingHours.deleteMany({ where: { branchId } });
     if (openingHours.length > 0) {
       await tx.openingHours.createMany({
@@ -270,7 +275,7 @@ export class PortalBranchesService {
     if (changes.reactivate.length > 0) {
       await tx.branchTag.updateMany({
         where: { id: { in: changes.reactivate } },
-        data: { active: true, source: 'OWNER' },
+        data: { active: true, source },
       });
     }
     if (changes.create.length > 0) {
@@ -279,14 +284,14 @@ export class PortalBranchesService {
           branchId,
           restaurantId,
           tagId,
-          source: 'OWNER' as const,
+          source,
         })),
       });
     }
   }
 
   /**
-   * Owner only. Hides the branch from diners; it is never deleted, since its
+   * Owner or admin. Hides the branch from diners; it is never deleted, since its
    * reviews go with it. Refused for the last open branch (the restaurant would
    * disappear) and for a branch with a manager (they would be left managing a
    * hidden branch).
@@ -295,7 +300,7 @@ export class PortalBranchesService {
    * transaction runs on PrismaService with restaurantId in every where clause.
    */
   async archive(
-    membership: TenantMembership,
+    membership: EditorScope,
     branchId: string,
   ): Promise<PortalBranchResponse> {
     const { restaurantId } = membership;
@@ -315,7 +320,11 @@ export class PortalBranchesService {
       if (!branch) throw new NotFoundException(BRANCH_NOT_FOUND);
       if (branch.archivedAt) return;
       if (branch._count.managers > 0) {
-        throw new ConflictException(BRANCH_HAS_MANAGER);
+        throw new ConflictException(
+          membership.role === 'ADMIN'
+            ? BRANCH_HAS_MANAGER_ADMIN
+            : BRANCH_HAS_MANAGER,
+        );
       }
       const open = await tx.branch.count({
         where: { restaurantId, archivedAt: null },
@@ -334,7 +343,7 @@ export class PortalBranchesService {
 
   /** Owner only: shows an archived branch to diners again */
   async restore(
-    membership: TenantMembership,
+    membership: EditorScope,
     branchId: string,
   ): Promise<PortalBranchResponse> {
     const db = this.prisma.forTenant(membership);
@@ -347,10 +356,7 @@ export class PortalBranchesService {
     return this.get(membership, branchId);
   }
 
-  async queueBranch(
-    membership: TenantMembership,
-    branchId: string,
-  ): Promise<void> {
+  async queueBranch(membership: EditorScope, branchId: string): Promise<void> {
     await afterCommit(this.logger, `queue branch ${branchId}`, () =>
       this.embeddings.queueBranch(branchId, membership.restaurantId),
     );

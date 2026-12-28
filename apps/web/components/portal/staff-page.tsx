@@ -4,15 +4,13 @@ import { useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import type { PortalStaffMember, PortalStaffResponse } from '@repo/contracts';
 import { usePortalContext } from '@/hooks/use-portal';
-import {
-  PORTAL_BRANCHES_KEY,
-  usePortalBranches,
-} from '@/hooks/use-portal-branches';
+import { usePortalBranches } from '@/hooks/use-portal-branches';
 import { PORTAL_STAFF_KEY, usePortalStaff } from '@/hooks/use-portal-staff';
 import { initials } from '@/lib/format';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LoadError } from '@/components/discover/load-error';
 import { AddManagerForm } from './add-manager-form';
+import { useEditor } from './editor-context';
 import { MoveManagerDialog, RemoveManagerDialog } from './manager-dialogs';
 import { PortalHeader, PortalNotice, SECONDARY_BUTTON } from './portal-ui';
 
@@ -21,6 +19,7 @@ import { PortalHeader, PortalNotice, SECONDARY_BUTTON } from './portal-ui';
 // existing account, with exactly one branch.
 export function StaffPage() {
   const { mutate } = useSWRConfig();
+  const editor = useEditor();
   const portal = usePortalContext();
   const isOwner = portal.data?.role === 'OWNER';
   const staff = usePortalStaff(isOwner);
@@ -55,7 +54,7 @@ export function StaffPage() {
   // branches list names each branch's managers.
   const saved = async (next: PortalStaffResponse) => {
     await mutate(PORTAL_STAFF_KEY, next);
-    void mutate(PORTAL_BRANCHES_KEY);
+    void mutate(editor.branchesKey);
   };
   // The dialogs have no trigger of their own, so closing one would drop the
   // keyboard focus. A removed manager's button is gone: the title gets it.

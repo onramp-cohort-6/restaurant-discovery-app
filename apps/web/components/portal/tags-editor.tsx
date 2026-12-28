@@ -9,8 +9,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { useEditor } from './editor-context';
 
-// Where a tag came from, as the design labels it
+// Where a tag came from, as the design labels it. To an admin, an owner's tag
+// isn't "You".
 const SOURCE_LABEL: Record<TagSource, string> = {
   IMPORT: 'Imported',
   OWNER: 'You',
@@ -28,7 +30,7 @@ interface TagsEditorProps {
   value: string[];
   onChange: (value: string[]) => void;
   options: { slug: string; name: string }[];
-  // The saved tags' sources; a tag added here is the owner's
+  // The saved tags' sources; one added here is the caller's
   sources: Record<string, TagSource>;
   disabled?: boolean;
 }
@@ -42,6 +44,7 @@ export function TagsEditor({
   sources,
   disabled,
 }: TagsEditorProps) {
+  const { isAdmin } = useEditor();
   const names = new Map(options.map((tag) => [tag.slug, tag.name]));
   const available = options.filter((tag) => !value.includes(tag.slug));
 
@@ -52,7 +55,7 @@ export function TagsEditor({
       )}
       <ul className="flex flex-col gap-2">
         {value.map((slug) => {
-          const source = sources[slug] ?? 'OWNER';
+          const source = sources[slug] ?? (isAdmin ? 'ADMIN' : 'OWNER');
           const name = names.get(slug) ?? slug;
           return (
             <li key={slug} className="flex items-center gap-2">
@@ -65,7 +68,7 @@ export function TagsEditor({
                   SOURCE_STYLE[source],
                 )}
               >
-                {SOURCE_LABEL[source]}
+                {isAdmin && source === 'OWNER' ? 'Owner' : SOURCE_LABEL[source]}
               </span>
               <button
                 type="button"
