@@ -54,6 +54,7 @@ describe('PortalBranchesService', () => {
   // PrismaService itself: the archive transaction and the shared lists
   const prisma = {
     forTenant: jest.fn(),
+    actingAs: jest.fn(),
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
     branch: { findFirst: jest.fn(), count: jest.fn(), updateMany: jest.fn() },
@@ -86,6 +87,7 @@ describe('PortalBranchesService', () => {
     db.$transaction.mockImplementation((run: (tx: typeof db) => unknown) =>
       run(db),
     );
+    prisma.actingAs.mockReturnValue(prisma);
     prisma.$transaction.mockImplementation(
       (run: (tx: typeof prisma) => unknown) => run(prisma),
     );
@@ -383,7 +385,7 @@ describe('PortalBranchesService', () => {
       db.branchTag.findMany.mockResolvedValue([
         { id: 'row-quiet', tagId: 'tag-quiet', active: false },
       ]);
-      const scope = adminScope('restaurant-1');
+      const scope = adminScope('admin-1', 'restaurant-1');
       await service.update(scope, 'branch-1', {
         ...edit,
         tagSlugs: ['quiet', 'terrace'],
@@ -461,6 +463,16 @@ describe('PortalBranchesService', () => {
       );
     });
 
+    // Row-level security would hide the branch's manager otherwise
+    it('acts for the restaurant, or for the admin who archives', async () => {
+      await service.archive(owner, 'branch-1');
+      expect(prisma.actingAs).toHaveBeenLastCalledWith({
+        restaurantId: 'restaurant-1',
+      });
+      await service.archive(adminScope('admin-1', 'restaurant-1'), 'branch-1');
+      expect(prisma.actingAs).toHaveBeenLastCalledWith({ userId: 'admin-1' });
+    });
+
     it('answers 404 for another restaurant’s branch', async () => {
       prisma.branch.findFirst.mockResolvedValue(null);
       await expect(service.archive(owner, 'branch-x')).rejects.toBeInstanceOf(
@@ -493,7 +505,7 @@ describe('PortalBranchesService', () => {
         _count: { managers: 1 },
       });
       await expect(
-        service.archive(adminScope('restaurant-1'), 'branch-1'),
+        service.archive(adminScope('admin-1', 'restaurant-1'), 'branch-1'),
       ).rejects.toThrow(BRANCH_HAS_MANAGER_ADMIN);
       expect(prisma.branch.updateMany).not.toHaveBeenCalled();
     });

@@ -9,17 +9,17 @@ import type {
   AdminUserListResponse,
   AdminUserResponse,
 } from '@repo/contracts';
+// The owner's connection: test data isn't held back by row-level security
+import { prisma } from '@repo/db';
 import { AppModule } from './../src/app.module';
 import { setupApp } from './../src/app.setup';
 import { SESSION_COOKIE_NAME } from './../src/auth/session.constants';
 import { SessionService } from './../src/auth/session.service';
-import { PrismaService } from './../src/database/prisma.service';
 
 // Needs Postgres and Redis with the seed loaded: run `npm run setup`. The
 // accounts and restaurants it changes are its own and are deleted at the end.
 describe('Admin restaurants and users (e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
   let sessions: SessionService;
   const run = randomUUID().slice(0, 8);
   const userIds: string[] = [];
@@ -100,7 +100,6 @@ describe('Admin restaurants and users (e2e)', () => {
     app = moduleFixture.createNestApplication();
     setupApp(app);
     await app.init();
-    prisma = app.get(PrismaService);
     sessions = app.get(SessionService);
 
     admin = await newUser('Admin', 'SUPER_ADMIN');
@@ -132,6 +131,7 @@ describe('Admin restaurants and users (e2e)', () => {
     });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   describe('who gets in', () => {

@@ -1,5 +1,7 @@
 import { Prisma } from '@repo/db';
+import { callerSql, type Caller } from './caller';
 import {
+  callerOf,
   runScoped,
   scopeArgs,
   TenantScopeError,
@@ -551,5 +553,45 @@ describe('runScoped', () => {
 
     expect(countReviews).not.toHaveBeenCalled();
     expect(query).toHaveBeenCalled();
+  });
+});
+
+describe('callerOf', () => {
+  it("is the restaurant for its staff and jobs, even a manager's", () => {
+    expect(callerOf(owner)).toEqual({ restaurantId: 'r1' });
+    expect(callerOf(manager)).toEqual({ restaurantId: 'r1' });
+  });
+
+  it('is the admin, never the restaurant, for an admin editing it', () => {
+    expect(callerOf({ restaurantId: 'r1', adminId: 'a1' })).toEqual({
+      userId: 'a1',
+    });
+  });
+
+  it.each([[{ restaurantId: 'r1', adminId: '' }], [{ restaurantId: '' }]])(
+    'refuses %j',
+    (scope) => {
+      expect(() => callerOf(scope)).toThrow(TenantScopeError);
+    },
+  );
+});
+
+describe('callerSql', () => {
+  it('sets one and clears the other, for this transaction only', () => {
+    expect(callerSql({ userId: 'u1' }).values).toEqual(['u1', '']);
+    const restaurant = callerSql({ restaurantId: 'r1' });
+    expect(restaurant.values).toEqual(['', 'r1']);
+    expect(restaurant.sql.match(/, true\)/g)).toHaveLength(2);
+  });
+
+  it.each([
+    [{}],
+    [{ userId: '' }],
+    [{ userId: null }],
+    [{ userId: 'u1', restaurantId: 'r1' }],
+  ])('refuses %j', (caller) => {
+    expect(() => callerSql(caller as unknown as Caller)).toThrow(
+      'A caller needs',
+    );
   });
 });

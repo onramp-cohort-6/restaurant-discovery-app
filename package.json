@@ -17,6 +17,7 @@
     "db:migrate": "npm run db:migrate --workspace=@repo/db --",
     "db:generate": "turbo run db:build",
     "db:deploy": "npm run db:deploy --workspace=@repo/db",
+    "db:role": "npm run db:role --workspace=@repo/db",
     "db:seed": "npm run db:seed --workspace=@repo/db",
     "db:import": "npm run db:import --workspace=@repo/db --",
     "db:reset": "npm run db:reset --workspace=@repo/db --"

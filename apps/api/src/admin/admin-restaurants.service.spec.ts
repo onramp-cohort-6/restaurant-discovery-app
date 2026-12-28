@@ -6,6 +6,7 @@ import { AdminRestaurantsService } from './admin-restaurants.service';
 describe('AdminRestaurantsService', () => {
   let service: AdminRestaurantsService;
   const prisma = {
+    actingAs: jest.fn(),
     restaurant: {
       findMany: jest.fn(),
       count: jest.fn(),
@@ -31,6 +32,7 @@ describe('AdminRestaurantsService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    prisma.actingAs.mockReturnValue(prisma);
     prisma.restaurant.findMany.mockResolvedValue([row]);
     prisma.restaurant.count.mockResolvedValue(41);
     prisma.branch.count.mockResolvedValue(60);
@@ -44,8 +46,13 @@ describe('AdminRestaurantsService', () => {
     service = module.get(AdminRestaurantsService);
   });
 
+  it('reads as the admin, or every owner would be hidden', async () => {
+    await service.findAll('admin-1', { page: 1 });
+    expect(prisma.actingAs).toHaveBeenCalledWith({ userId: 'admin-1' });
+  });
+
   it('lists an unclaimed restaurant with its live branches and open claims', async () => {
-    expect(await service.findAll({ page: 1 })).toEqual({
+    expect(await service.findAll('admin-1', { page: 1 })).toEqual({
       items: [
         {
           id: 'restaurant-1',
@@ -78,7 +85,7 @@ describe('AdminRestaurantsService', () => {
         importItems: [{ action: 'SKIPPED_CLAIMED', createdAt: at }],
       },
     ]);
-    const { items } = await service.findAll({ page: 1 });
+    const { items } = await service.findAll('admin-1', { page: 1 });
     expect(items[0]).toMatchObject({
       owner: { name: 'Rami', email: 'r@example.com', suspended: true },
       lastImport: { at, skippedAsClaimed: true },
@@ -89,7 +96,7 @@ describe('AdminRestaurantsService', () => {
     [true, { not: null }],
     [false, null],
   ])('filters on claimed = %s', async (claimed, claimedAt) => {
-    await service.findAll({ claimed, page: 2 });
+    await service.findAll('admin-1', { claimed, page: 2 });
     expect(prisma.restaurant.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { claimedAt }, skip: 20, take: 20 }),
     );
@@ -99,7 +106,7 @@ describe('AdminRestaurantsService', () => {
   });
 
   it('searches the restaurant, its branches and its owner, literally', async () => {
-    await service.findAll({ q: '100%', page: 1 });
+    await service.findAll('admin-1', { q: '100%', page: 1 });
     const text = { contains: '100\\%', mode: 'insensitive' };
     expect(prisma.restaurant.count).toHaveBeenCalledWith({
       where: {
@@ -120,7 +127,7 @@ describe('AdminRestaurantsService', () => {
   });
 
   it('never reads the owners’ insights', async () => {
-    await service.findAll({ page: 1 });
+    await service.findAll('admin-1', { page: 1 });
     const [[query]] = prisma.restaurant.findMany.mock.calls as [
       [{ select: object }],
     ];
@@ -147,7 +154,7 @@ describe('AdminRestaurantsService', () => {
           claimedAt,
           importItems,
         });
-        expect(await service.findOne('restaurant-1')).toEqual({
+        expect(await service.findOne('admin-1', 'restaurant-1')).toEqual({
           id: 'restaurant-1',
           claimed: claimedAt !== null,
           overwrittenByImport,
@@ -156,6 +163,7 @@ describe('AdminRestaurantsService', () => {
           restaurantId: 'restaurant-1',
           branchId: null,
           role: 'ADMIN',
+          adminId: 'admin-1',
         });
       },
     );

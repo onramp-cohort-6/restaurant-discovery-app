@@ -15,6 +15,7 @@ import { ClaimsService } from './claims.service';
 describe('ClaimsService', () => {
   let service: ClaimsService;
   const prisma = {
+    actingAs: jest.fn(),
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
     restaurant: { findUnique: jest.fn() },
@@ -41,6 +42,7 @@ describe('ClaimsService', () => {
   beforeEach(async () => {
     jest.resetAllMocks();
     jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    prisma.actingAs.mockReturnValue(prisma);
     prisma.$transaction.mockImplementation(
       (run: (tx: typeof prisma) => unknown) => run(prisma),
     );

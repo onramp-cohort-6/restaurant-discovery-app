@@ -10,18 +10,18 @@ import type {
   ClaimListResponse,
   ClaimResponse,
 } from '@repo/contracts';
+// The owner's connection: test data isn't held back by row-level security
+import { prisma } from '@repo/db';
 import { AppModule } from './../src/app.module';
 import { setupApp } from './../src/app.setup';
 import { SESSION_COOKIE_NAME } from './../src/auth/session.constants';
 import { SessionService } from './../src/auth/session.service';
-import { PrismaService } from './../src/database/prisma.service';
 import { StorageService } from './../src/storage/storage.service';
 
 // Needs Postgres, Redis and RustFS, and the seed's cuisines. Creates its own
 // users and restaurants, and deletes them at the end.
 describe('Claims (e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
   const userIds: string[] = [];
   const restaurantIds: string[] = [];
   const pdf = Buffer.from('%PDF-1.4 registration');
@@ -95,7 +95,6 @@ describe('Claims (e2e)', () => {
     app = moduleFixture.createNestApplication();
     setupApp(app);
     await app.init();
-    prisma = app.get(PrismaService);
   });
 
   afterAll(async () => {
@@ -113,6 +112,7 @@ describe('Claims (e2e)', () => {
     );
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   it('goes from a claim, to more proof, to an owner', async () => {

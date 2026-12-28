@@ -34,7 +34,7 @@ export const OWNER_FIXED = 'The owner can’t be moved or removed.';
 /**
  * The restaurant's staff, managed by its owner. Adding and moving a manager
  * need row locks, which take raw SQL, so those transactions run on
- * PrismaService with restaurantId in every where clause. They lock the
+ * actingAs({ restaurantId }) with restaurantId in every where clause. They lock the
  * restaurant, then the person, like claims do: archiving a branch, submitting
  * or approving a claim, and another restaurant adding the same person all wait.
  */
@@ -66,7 +66,7 @@ export class PortalStaffService {
     { email, branchId }: PortalStaffAddRequest,
   ): Promise<PortalStaffResponse> {
     const { restaurantId } = membership;
-    await this.prisma.$transaction(async (tx) => {
+    await this.prisma.actingAs({ restaurantId }).$transaction(async (tx) => {
       await this.lockRestaurant(tx, restaurantId);
       await this.assertOpenBranch(tx, restaurantId, branchId);
 
@@ -81,17 +81,13 @@ export class PortalStaffService {
       }
       if (account.suspendedAt) throw new ConflictException(ACCOUNT_SUSPENDED);
 
-      // Across all restaurants, on purpose: a person holds one membership
-      const existing = await tx.membership.findFirst({
-        where: { userId: user.id },
-        select: { restaurantId: true },
+      const onStaff = await tx.membership.findFirst({
+        where: { userId: user.id, restaurantId },
+        select: { id: true },
       });
-      if (existing) {
-        throw new ConflictException(
-          existing.restaurantId === restaurantId
-            ? ALREADY_ON_STAFF
-            : WORKS_ELSEWHERE,
-        );
+      if (onStaff) throw new ConflictException(ALREADY_ON_STAFF);
+      if (await this.hasMembership(tx, user.id)) {
+        throw new ConflictException(WORKS_ELSEWHERE);
       }
       // Its approval would be refused for as long as they are a manager
       const openClaim = await tx.claim.findFirst({
@@ -114,7 +110,7 @@ export class PortalStaffService {
     branchId: string,
   ): Promise<PortalStaffResponse> {
     const { restaurantId } = membership;
-    await this.prisma.$transaction(async (tx) => {
+    await this.prisma.actingAs({ restaurantId }).$transaction(async (tx) => {
       await this.lockRestaurant(tx, restaurantId);
       const staff = await tx.membership.findFirst({
         where: { id: staffId, restaurantId },
@@ -154,6 +150,19 @@ export class PortalStaffService {
         : new NotFoundException(STAFF_NOT_FOUND);
     }
     return this.list(membership);
+  }
+
+  // A person holds one membership across all restaurants, but row-level security
+  // shows an owner their own staff only. This database function sees them all
+  // and answers yes or no.
+  private async hasMembership(
+    tx: Prisma.TransactionClient,
+    userId: string,
+  ): Promise<boolean> {
+    const [row] = await tx.$queryRaw<
+      [{ found: boolean }]
+    >`SELECT has_membership(${userId}) AS found`;
+    return row.found;
   }
 
   // Archiving checks for a manager under this lock, so neither can miss the

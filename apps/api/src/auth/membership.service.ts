@@ -22,11 +22,13 @@ export class MembershipService {
    * if the data says otherwise, they get no restaurant access until it is fixed.
    */
   async findForUser(userId: string): Promise<TenantMembership | null> {
-    const memberships = await this.prisma.membership.findMany({
-      where: { userId },
-      select: { id: true, restaurantId: true, role: true, branchId: true },
-      take: 2,
-    });
+    const memberships = await this.prisma
+      .actingAs({ userId })
+      .membership.findMany({
+        where: { userId },
+        select: { id: true, restaurantId: true, role: true, branchId: true },
+        take: 2,
+      });
 
     if (memberships.length > 1) {
       this.logger.error(

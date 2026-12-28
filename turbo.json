@@ -22,6 +22,7 @@
       "cache": false,
       "env": [
         "DATABASE_URL",
+        "APP_DATABASE_URL",
         "REDIS_URL",
         "MAILPIT_URL",
         "APP_URL",
@@ -38,6 +39,7 @@
       "persistent": true,
       "env": [
         "DATABASE_URL",
+        "APP_DATABASE_URL",
         "REDIS_URL",
         "NODE_ENV",
         "MAILPIT_URL",

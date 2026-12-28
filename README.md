@@ -115,14 +115,15 @@ The schema lives at [packages/database/prisma/schema.prisma](packages/database/p
 npm run db:migrate -- --name add_projects
 ```
 
-| Command               | What it does                                                           |
-| --------------------- | ---------------------------------------------------------------------- |
-| `npm run db:migrate`  | Create + apply a migration from your schema changes, update the client |
-| `npm run db:deploy`   | Apply existing migrations, for example after pulling                   |
-| `npm run db:seed`     | Insert the sample data (safe to re-run)                                |
-| `npm run db:import`   | Load the real listings from `packages/database/data/` (safe to re-run) |
-| `npm run db:reset`    | Delete **all** local data, re-apply migrations and seed                |
-| `npm run db:generate` | Regenerate the Prisma client                                           |
+| Command               | What it does                                                            |
+| --------------------- | ----------------------------------------------------------------------- |
+| `npm run db:migrate`  | Create + apply a migration from your schema changes, update the client  |
+| `npm run db:deploy`   | Apply existing migrations, for example after pulling                    |
+| `npm run db:role`     | Let the API's restricted role sign in; the commands here run it for you |
+| `npm run db:seed`     | Insert the sample data (safe to re-run)                                 |
+| `npm run db:import`   | Load the real listings from `packages/database/data/` (safe to re-run)  |
+| `npm run db:reset`    | Delete **all** local data, re-apply migrations and seed                 |
+| `npm run db:generate` | Regenerate the Prisma client                                            |
 
 ## Troubleshooting
 
@@ -133,6 +134,7 @@ When something looks off, run `npm run setup` again first. It fixes most of thes
 - **`Can't reach database server`** — the services are not running. `npm run services:init`.
 - **`@repo/contracts` types not found** — run `npx tsc -p packages/contracts` once.
 - **Prisma client out of date** — `npm run db:generate`.
+- **`The API can't connect to the database with APP_DATABASE_URL`, or `Row-level security is off`** — the API signs in with its own restricted role, not as `postgres`. Run `npm run setup`: it adds `APP_DATABASE_URL` to your `.env` files, updates the database and lets the role sign in. `APP_DATABASE_URL` must be the same in `apps/api/.env` and `packages/database/.env`.
 - **`Invalid environment variables` on API startup** — run `npm run setup` to add new variables to your `.env`, or compare `apps/api/.env` with `apps/api/.env.example`.
 - **`Could not set up bucket` warning on API startup** — RustFS wasn't running when the API started. The API still starts, but uploads and downloads fail until the bucket exists, and it only tries to create it at startup. Run `npm run services:init`, then restart the API (stop `npm run dev` and start it again). The bucket shows up in the console at <http://localhost:9001>.
 - **`OPENAI_API_KEY is empty` warning on API startup** — expected without a key: the app runs with AI features turned off. To turn them on, put your own OpenAI key in `apps/api/.env` and restart the API. Never commit it or share it in chat.

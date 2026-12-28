@@ -11,12 +11,13 @@ import {
   reviewListResponseSchema,
   type MyReview,
 } from '@repo/contracts';
+// The owner's connection: test data isn't held back by row-level security
+import { prisma } from '@repo/db';
 import { AppModule } from './../src/app.module';
 import { setupApp } from './../src/app.setup';
 import { SESSION_COOKIE_NAME } from './../src/auth/session.constants';
 import { SessionService } from './../src/auth/session.service';
 import { beirutMonthStart } from './../src/branches/beirut-clock';
-import { PrismaService } from './../src/database/prisma.service';
 import { EmbeddingsProcessor } from './../src/embeddings/embeddings.processor';
 import { EmbeddingsService } from './../src/embeddings/embeddings.service';
 import { toVectorLiteral } from './../src/embeddings/vector-literal';
@@ -37,7 +38,6 @@ interface TestBranch {
 
 describe('Reviews (e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
   const embeddings = { queueBranch: jest.fn() };
   const userIds: string[] = [];
   const restaurantIds: string[] = [];
@@ -157,7 +157,6 @@ describe('Reviews (e2e)', () => {
     app = moduleFixture.createNestApplication();
     setupApp(app);
     await app.init();
-    prisma = app.get(PrismaService);
   });
 
   beforeEach(() => embeddings.queueBranch.mockReset().mockResolvedValue(null));
@@ -172,6 +171,7 @@ describe('Reviews (e2e)', () => {
     );
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   it('goes from writing to editing to deleting, and the rating follows', async () => {

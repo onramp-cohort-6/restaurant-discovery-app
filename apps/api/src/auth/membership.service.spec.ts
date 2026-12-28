@@ -4,8 +4,9 @@ import type { PrismaService } from '../database/prisma.service';
 
 describe('MembershipService', () => {
   const findMany = jest.fn();
+  const actingAs = jest.fn();
   const service = new MembershipService({
-    membership: { findMany },
+    actingAs,
   } as unknown as PrismaService);
 
   const owner = {
@@ -15,7 +16,10 @@ describe('MembershipService', () => {
     branchId: null,
   };
 
-  beforeEach(() => jest.resetAllMocks());
+  beforeEach(() => {
+    jest.resetAllMocks();
+    actingAs.mockReturnValue({ membership: { findMany } });
+  });
 
   it("returns the user's membership", async () => {
     findMany.mockResolvedValue([owner]);
@@ -24,6 +28,7 @@ describe('MembershipService', () => {
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: 'user-1' } }),
     );
+    expect(actingAs).toHaveBeenCalledWith({ userId: 'user-1' });
   });
 
   it('returns null for a diner or an admin', async () => {

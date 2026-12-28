@@ -24,6 +24,7 @@ interface Account {
 describe('AdminUsersService', () => {
   let service: AdminUsersService;
   const prisma = {
+    actingAs: jest.fn(),
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
     user: {
@@ -61,6 +62,7 @@ describe('AdminUsersService', () => {
       [ADMIN]: { role: 'SUPER_ADMIN', suspendedAt: null },
       [USER]: { role: 'MEMBER', suspendedAt: null },
     };
+    prisma.actingAs.mockReturnValue(prisma);
     prisma.$transaction.mockImplementation(
       async (run: (tx: typeof prisma) => Promise<unknown>) => {
         const result = await run(prisma);
@@ -100,8 +102,13 @@ describe('AdminUsersService', () => {
   });
 
   describe('findAll', () => {
+    it('reads as the admin, or every membership would be hidden', async () => {
+      await service.findAll(ADMIN, { page: 1 });
+      expect(prisma.actingAs).toHaveBeenCalledWith({ userId: ADMIN });
+    });
+
     it('matches the name or email literally, one page at a time', async () => {
-      await service.findAll({ q: '50%_a', page: 3 });
+      await service.findAll(ADMIN, { q: '50%_a', page: 3 });
       const text = { contains: '50\\%\\_a', mode: 'insensitive' };
       expect(prisma.user.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -113,7 +120,7 @@ describe('AdminUsersService', () => {
     });
 
     it('counts a member without a membership as a diner', async () => {
-      await service.findAll({ type: 'DINER', page: 1 });
+      await service.findAll(ADMIN, { type: 'DINER', page: 1 });
       expect(prisma.user.count).toHaveBeenCalledWith({
         where: { role: 'MEMBER', memberships: { none: {} } },
       });
@@ -133,7 +140,7 @@ describe('AdminUsersService', () => {
           claims: [{ restaurant: { name: 'Kumo' } }],
         },
       ]);
-      const { items } = await service.findAll({ page: 1 });
+      const { items } = await service.findAll(ADMIN, { page: 1 });
       expect(items).toEqual([
         {
           id: USER,

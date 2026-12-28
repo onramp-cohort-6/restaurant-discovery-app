@@ -48,11 +48,12 @@ export class AdminRestaurantsService {
     private readonly portal: PortalService,
   ) {}
 
-  async findAll({
-    q,
-    claimed,
-    page,
-  }: AdminRestaurantListQuery): Promise<AdminRestaurantListResponse> {
+  async findAll(
+    adminId: string,
+    { q, claimed, page }: AdminRestaurantListQuery,
+  ): Promise<AdminRestaurantListResponse> {
+    // As the admin: without it, row-level security would hide every owner
+    const db = this.prisma.actingAs({ userId: adminId });
     const where: Prisma.RestaurantWhereInput = {
       ...(claimed !== undefined && {
         claimedAt: claimed ? { not: null } : null,
@@ -60,7 +61,7 @@ export class AdminRestaurantsService {
       ...(q && { OR: matches(q) }),
     };
     const [rows, total, branchTotal] = await Promise.all([
-      this.prisma.restaurant.findMany({
+      db.restaurant.findMany({
         where,
         // The ID breaks ties, so a restaurant can't repeat on the next page
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
@@ -68,8 +69,8 @@ export class AdminRestaurantsService {
         take: ADMIN_RESTAURANTS_PAGE_SIZE,
         select: listSelect,
       }),
-      this.prisma.restaurant.count({ where }),
-      this.prisma.branch.count({
+      db.restaurant.count({ where }),
+      db.branch.count({
         where: { archivedAt: null, restaurant: where },
       }),
     ]);
@@ -84,9 +85,9 @@ export class AdminRestaurantsService {
   }
 
   /** The restaurant's settings, as its owner sees them, for the editor */
-  async findOne(id: string): Promise<AdminRestaurantResponse> {
+  async findOne(adminId: string, id: string): Promise<AdminRestaurantResponse> {
     const [settings, listing] = await Promise.all([
-      this.portal.getRestaurant(adminScope(id)),
+      this.portal.getRestaurant(adminScope(adminId, id)),
       this.prisma.restaurant.findUnique({
         where: { id },
         select: {

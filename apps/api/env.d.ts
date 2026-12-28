@@ -1,6 +1,6 @@
 declare namespace NodeJS {
   interface ProcessEnv {
-    DATABASE_URL: string;
+    APP_DATABASE_URL: string;
     REDIS_URL: string;
     APP_URL: string;
     MAILPIT_URL?: string;

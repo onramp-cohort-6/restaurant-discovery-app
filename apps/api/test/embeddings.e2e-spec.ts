@@ -4,12 +4,13 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type { EmbeddingsRebuildResponse } from '@repo/contracts';
+// The owner's connection: test data isn't held back by row-level security
+import { prisma } from '@repo/db';
 import { AppModule } from './../src/app.module';
 import { setupApp } from './../src/app.setup';
 import { AiService } from './../src/ai/ai.service';
 import { SESSION_COOKIE_NAME } from './../src/auth/session.constants';
 import { SessionService } from './../src/auth/session.service';
-import { PrismaService } from './../src/database/prisma.service';
 import { EmbeddingsProcessor } from './../src/embeddings/embeddings.processor';
 import { EmbeddingsService } from './../src/embeddings/embeddings.service';
 import { toVectorLiteral } from './../src/embeddings/vector-literal';
@@ -21,7 +22,6 @@ import { VectorSearchService } from './../src/embeddings/vector-search.service';
 // Creates its own restaurants and users, and deletes them at the end.
 describe('Embeddings and vectorSearch (e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
   let embeddings: EmbeddingsService;
   let search: VectorSearchService;
   const directions = new Map<string, number>();
@@ -74,7 +74,6 @@ describe('Embeddings and vectorSearch (e2e)', () => {
     app = moduleFixture.createNestApplication();
     setupApp(app);
     await app.init();
-    prisma = app.get(PrismaService);
     embeddings = app.get(EmbeddingsService);
     search = app.get(VectorSearchService);
   });
@@ -89,6 +88,7 @@ describe('Embeddings and vectorSearch (e2e)', () => {
     );
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   it('embeds a branch once, and again only when its page changes', async () => {

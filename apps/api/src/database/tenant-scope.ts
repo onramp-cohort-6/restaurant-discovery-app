@@ -1,4 +1,5 @@
 import { Prisma } from '@repo/db';
+import type { Caller } from './caller';
 
 /**
  * The restaurant a tenant client works in and, for a manager, their one branch.
@@ -8,6 +9,8 @@ export interface TenantScope {
   restaurantId: string;
   /** A manager's branch: every query is narrowed to it. */
   branchId?: string | null;
+  /** Set when an admin edits the restaurant: they act as themselves, not as its staff. */
+  adminId?: string;
 }
 
 /**
@@ -104,8 +107,7 @@ const CREATES = new Set(['create', 'createMany', 'createManyAndReturn']);
  * Not checked: `include` and `select` read related rows unscoped, so don't reach another
  * restaurant through a shared table. Never include or select `claims`, `reviewedClaims`,
  * `importItems` or `importRuns`: they reach the refused tables, and through `ImportRun`
- * every restaurant's import logs. Row-level security (Dev 3, M3) backs up the private
- * tables.
+ * every restaurant's import logs. Row-level security backs up the private tables.
  */
 export function scopeArgs(
   model: string,
@@ -194,19 +196,18 @@ export async function runScoped(
   return query(scoped);
 }
 
-/** The extension behind `PrismaService.forTenant()`. */
-export function tenantScopeExtension(
-  scope: TenantScope,
-  countReviews: CountReviews,
-) {
-  // Check the scope now, so a bad one fails where the client is made.
-  const resolved = resolveScope(scope);
-  return Prisma.defineExtension({
-    name: 'tenantScope',
-    query: {
-      $allOperations: (params) => runScoped(params, resolved, countReviews),
-    },
-  });
+/**
+ * Who a tenant client acts for in row-level security: the restaurant, or the
+ * admin editing it, who then never reaches its insights.
+ */
+export function callerOf(scope: TenantScope): Caller {
+  const { restaurantId } = resolveScope(scope);
+  const { adminId } = scope;
+  if (adminId === undefined) return { restaurantId };
+  if (typeof adminId !== 'string' || adminId === '') {
+    throw new TenantScopeError('adminId must be a non-empty string');
+  }
+  return { userId: adminId };
 }
 
 function resolveScope(scope: TenantScope): ResolvedScope {
