@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 
-// The browse page remembers its URL, filters included, so "Back to results"
+// The browse and AI search pages remember their URL, search included, so "Back to results"
 // on a branch page returns to the same search. Kept per tab, for the visit.
 const KEY = 'tawla:last-search';
 const FALLBACK = '/search';
@@ -19,7 +19,7 @@ function read(): string {
   try {
     const url = sessionStorage.getItem(KEY);
     // Only ever a path on this site
-    return url?.startsWith('/search') ? url : FALLBACK;
+    return url && /^\/(ai-)?search(\?|$)/.test(url) ? url : FALLBACK;
   } catch {
     return FALLBACK;
   }

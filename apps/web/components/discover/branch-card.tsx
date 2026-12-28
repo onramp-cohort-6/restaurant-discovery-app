@@ -11,6 +11,18 @@ interface BranchCardProps {
   highlightTags?: string[];
 }
 
+// No status without hours: unknown isn't closed
+export function OpenStatus({ branch }: { branch: BranchCardData }) {
+  if (!branch.hasHours) return null;
+  return branch.openUntil === null ? (
+    <span className="font-semibold text-terracotta-dark">Closed now</span>
+  ) : (
+    <span className="font-semibold text-olive">
+      Open until {formatTimeOfDay(branch.openUntil)}
+    </span>
+  );
+}
+
 export function BranchCard({ branch, highlightTags = [] }: BranchCardProps) {
   const href = `/branches/${branch.id}`;
   const tags = [...branch.tags]
@@ -49,17 +61,7 @@ export function BranchCard({ branch, highlightTags = [] }: BranchCardProps) {
           <span>{branch.cuisine.name}</span>
           <span>{branch.area.name}</span>
           {price && <span>{price}</span>}
-          {/* No status without hours: unknown isn't closed */}
-          {branch.hasHours &&
-            (branch.openUntil === null ? (
-              <span className="font-semibold text-terracotta-dark">
-                Closed now
-              </span>
-            ) : (
-              <span className="font-semibold text-olive">
-                Open until {formatTimeOfDay(branch.openUntil)}
-              </span>
-            ))}
+          <OpenStatus branch={branch} />
         </p>
         {tags.length > 0 && (
           <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
