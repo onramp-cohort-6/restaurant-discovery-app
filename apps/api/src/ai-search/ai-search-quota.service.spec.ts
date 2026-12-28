@@ -7,9 +7,11 @@ describe('AiSearchQuotaService', () => {
   const incr = jest.fn().mockReturnThis();
   const expire = jest.fn().mockReturnThis();
   const decr = jest.fn();
+  const get = jest.fn();
   const quota = new AiSearchQuotaService({
     multi: () => ({ incr, expire, exec }),
     decr,
+    get,
   } as unknown as Redis);
   const counted = (count: number) =>
     exec.mockResolvedValue([
@@ -53,4 +55,17 @@ describe('AiSearchQuotaService', () => {
     decr.mockRejectedValue(new Error('down'));
     await expect(quota.giveBack('key')).resolves.toBeUndefined();
   });
+
+  it.each([
+    [null, 30],
+    ['12', 18],
+    ['31', 0],
+  ])(
+    'reads what is left without using a search (%s used)',
+    async (used, left) => {
+      get.mockResolvedValue(used);
+      await expect(quota.remaining('diner')).resolves.toBe(left);
+      expect(incr).not.toHaveBeenCalled();
+    },
+  );
 });
