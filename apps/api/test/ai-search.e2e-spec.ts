@@ -98,16 +98,22 @@ describe('AI search (e2e)', () => {
         .embedBranch({ branchId: id, restaurantId });
     }
     archivedId = (await addBranch('Garden closed', 5, true)).id;
-  });
+  }, 30_000);
 
   beforeEach(() => fakeAi.extract.mockResolvedValue(filters));
 
+  // Setup may have failed halfway, and Prisma ignores an undefined filter:
+  // without these checks, deleteMany would delete every restaurant
   afterAll(async () => {
-    await prisma.restaurant.deleteMany({ where: { cuisineId } });
-    await prisma.cuisine.delete({ where: { id: cuisineId } });
-    await app.get(SessionService).deleteAllUserSessions(userId);
-    await prisma.user.delete({ where: { id: userId } });
-    await app.close();
+    if (cuisineId) {
+      await prisma.restaurant.deleteMany({ where: { cuisineId } });
+      await prisma.cuisine.delete({ where: { id: cuisineId } });
+    }
+    if (userId) {
+      await app.get(SessionService).deleteAllUserSessions(userId);
+      await prisma.user.delete({ where: { id: userId } });
+    }
+    await app?.close();
   });
 
   it('is for signed-in users only', () =>
@@ -136,10 +142,15 @@ describe('AI search (e2e)', () => {
   });
 
   it('drops the price when nothing is that cheap, and counts the search', async () => {
+    const first = await search('a garden').expect(200);
+    const { remainingToday } = first.body as AiSearchResponse;
     fakeAi.extract.mockResolvedValue({ ...filters, maxPrice: 10 });
     const response = await search('a garden under $10').expect(200);
     const body = response.body as AiSearchResponse;
     expect(body.items).toHaveLength(2);
-    expect(body).toMatchObject({ relaxed: 'maxPrice', remainingToday: 28 });
+    expect(body).toMatchObject({
+      relaxed: 'maxPrice',
+      remainingToday: remainingToday! - 1,
+    });
   });
 });

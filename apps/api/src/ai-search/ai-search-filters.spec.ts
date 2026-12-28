@@ -16,11 +16,12 @@ const nothing: LlmFilters = {
   maxPrice: null,
   openNow: false,
 };
-const schema = llmFiltersSchema({
+const catalogue = {
   cuisines: [{ slug: 'italian', name: 'Italian' }],
   cities: [{ name: 'Beirut', areas: [{ slug: 'hamra', name: 'Hamra' }] }],
   tags: [{ slug: 'quiet', name: 'Quiet' }],
-});
+};
+const schema = llmFiltersSchema(catalogue);
 
 describe('llmFiltersSchema', () => {
   it('accepts filters from the catalogue', () => {
@@ -54,6 +55,18 @@ describe('llmFiltersSchema', () => {
         required: Object.keys(nothing),
       },
     });
+  });
+
+  it.each([
+    ['cuisines', { cuisines: ['italian'] }],
+    ['cities', { areas: ['hamra'] }],
+    ['cities', { city: 'Beirut' }],
+    ['tags', { tags: ['quiet'] }],
+  ])('works with no %s in the catalogue (%j)', (list, change) => {
+    const empty = llmFiltersSchema({ ...catalogue, [list]: [] });
+    expect(() => zodTextFormat(empty, 'search_filters')).not.toThrow();
+    expect(empty.parse(nothing)).toEqual(nothing);
+    expect(empty.safeParse({ ...nothing, ...change }).success).toBe(false);
   });
 });
 

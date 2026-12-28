@@ -10,8 +10,11 @@ import { MOOD_TAGS } from './ai-search.constants';
 const isMood = (slug: string) => MOOD_TAGS.has(slug);
 const isNeed = (slug: string) => !isMood(slug);
 
+// An empty enum can't be converted to the JSON schema OpenAI needs
 const slugs = (options: { slug: string }[]) =>
-  z.array(z.enum(options.map(({ slug }) => slug)));
+  options.length
+    ? z.array(z.enum(options.map(({ slug }) => slug)))
+    : z.array(z.string()).max(0);
 
 // Only slugs and cities that exist, so the AI can't invent a filter
 export function llmFiltersSchema({
@@ -22,7 +25,9 @@ export function llmFiltersSchema({
   return z.object({
     cuisines: slugs(cuisines),
     areas: slugs(cities.flatMap(({ areas }) => areas)),
-    city: z.enum(cities.map(({ name }) => name)).nullable(),
+    city: cities.length
+      ? z.enum(cities.map(({ name }) => name)).nullable()
+      : z.null(),
     tags: slugs(tags),
     maxPrice: z.number().nullable(),
     openNow: z.boolean(),
