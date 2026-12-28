@@ -8,6 +8,7 @@ import type {
   BranchSearchSort,
   CatalogueOptionsResponse,
 } from '@repo/contracts';
+import { useAiSearchQuota } from '@/hooks/use-ai-search';
 import { useUser } from '@/hooks/use-auth';
 import { useBranchSearch } from '@/hooks/use-branch-search';
 import { useCatalogueOptions } from '@/hooks/use-catalogue-options';
@@ -20,6 +21,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { AskBox } from './ask-box';
 import { BranchCard } from './branch-card';
 import { PickMenu } from './pick-menu';
 import { SearchFilters } from './search-filters';
@@ -83,6 +85,7 @@ export function SearchView() {
   const { isAuthenticated, isLoading: isUserLoading } = useUser({
     redirectOnUnauthenticated: false,
   });
+  const { data: quota } = useAiSearchQuota(isAuthenticated);
 
   const go = (next: BranchSearchQuery, mode: 'push' | 'replace') => {
     const queryString = toQueryString(next);
@@ -123,6 +126,8 @@ export function SearchView() {
           </Link>
         </div>
       )}
+
+      {isAuthenticated && quota?.enabled && <AskBox />}
 
       {optionsError && (
         <div
