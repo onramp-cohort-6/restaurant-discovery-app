@@ -70,7 +70,7 @@ Update your row in every PR, written as it will read once the PR merges: Done if
 | Business and admin | Rate limits: sign-in links and browse                                                          | Dev 3 | M2        | Done        | #22           |
 | Business and admin | Owner portal: settings, branches and staff                                                     | Dev 3 | M2        | Done        | #35, #37      |
 | Business and admin | Admin restaurants and users: lists, editing, suspend, admin access                             | Dev 3 | M3        | Done        | #42, #43      |
-| Business and admin | Row-level security (schema PR 7) and isolation tests                                           | Dev 3 | M3        | Done        | —             |
+| Business and admin | Row-level security (schema PR 7) and isolation tests                                           | Dev 3 | M3        | Done        | #45           |
 
 ## Open questions
 
