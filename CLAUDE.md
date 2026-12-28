@@ -56,7 +56,7 @@ Update your row in every PR, written as it will read once the PR merges: Done if
 | Discovery          | Browse and filter, keyword search, public pages                                                | Dev 1 | M1        | Done    | #11           |
 | Discovery          | Branch and restaurant pages                                                                    | Dev 1 | M1        | Done    | #25           |
 | Discovery          | Area filter: A to Z, only areas with branches, counts                                          | Dev 1 | M3        | Done    | #30           |
-| Discovery          | AI search: page, reasons, follow-ups, daily limit                                              | Dev 1 | M2        | Done    | #41, #44      |
+| Discovery          | AI search: page, reasons, follow-ups, daily limit                                              | Dev 1 | M2        | Done    | #41, #44, #46 |
 | Discovery          | Sign-up, profile and settings                                                                  | Dev 1 | M2        | Planned | —             |
 | Discovery          | Favourites and For You                                                                         | Dev 1 | M3        | Planned | —             |
 | Discovery          | Import logs page (admin)                                                                       | Dev 1 | M3        | Planned | —             |
