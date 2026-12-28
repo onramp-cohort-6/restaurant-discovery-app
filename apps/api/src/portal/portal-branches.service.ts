@@ -16,6 +16,7 @@ import {
   PrismaService,
   type TenantPrismaClient,
 } from '../database/prisma.service';
+import { assertActiveAdmin, lockClaimant } from '../claims/lock-claimant';
 import { callerOf } from '../database/tenant-scope';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
 import { StorageService } from '../storage/storage.service';
@@ -314,6 +315,10 @@ export class PortalBranchesService {
         // KEY SHARE on this row while holding the branch, and UPDATE would make
         // the two wait on each other (a deadlock). Archives still queue.
         await tx.$queryRaw`SELECT "id" FROM "Restaurant" WHERE "id" = ${restaurantId} FOR NO KEY UPDATE`;
+        if (membership.adminId) {
+          // Suspended while waiting, they would no longer see the manager
+          assertActiveAdmin(await lockClaimant(tx, membership.adminId));
+        }
         const branch = await tx.branch.findFirst({
           where: { id: branchId, restaurantId },
           select: {

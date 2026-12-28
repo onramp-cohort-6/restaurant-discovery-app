@@ -16,13 +16,12 @@ import {
 import { SessionService } from '../auth/session.service';
 import { escapeLike } from '../branches/branch-search.query';
 import { OPEN_CLAIM_STATUSES } from '../claims/claims.constants';
-import { lockClaimant } from '../claims/lock-claimant';
+import { assertActiveAdmin, lockClaimant } from '../claims/lock-claimant';
 import { PrismaService } from '../database/prisma.service';
 
 export const USER_NOT_FOUND = 'User not found.';
 export const OWN_ACCOUNT =
   'You can’t suspend your own account or change its role. Ask another admin.';
-export const NO_LONGER_ADMIN = 'You no longer have admin access.';
 export const WORKS_FOR_RESTAURANT =
   'This person works for a restaurant, so they can’t be an admin.';
 export const HAS_OPEN_CLAIM =
@@ -177,10 +176,7 @@ export class AdminUsersService {
       for (const id of [adminId, userId].sort()) {
         locked.set(id, await lockClaimant(tx, id));
       }
-      const admin = locked.get(adminId);
-      if (admin?.role !== 'SUPER_ADMIN' || admin.suspendedAt) {
-        throw new ForbiddenException(NO_LONGER_ADMIN);
-      }
+      assertActiveAdmin(locked.get(adminId));
       const account = locked.get(userId);
       if (!account) throw new NotFoundException(USER_NOT_FOUND);
       await change(tx, account);

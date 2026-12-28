@@ -9,6 +9,7 @@ import { Prisma } from '@repo/db';
 import { PrismaService } from '../database/prisma.service';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
 import { StorageService } from '../storage/storage.service';
+import { NO_LONGER_ADMIN } from '../claims/lock-claimant';
 import { adminScope } from './editor-scope';
 import { PortalCatalogueService } from './portal-catalogue.service';
 import {
@@ -435,6 +436,10 @@ describe('PortalBranchesService', () => {
       });
       prisma.branch.count.mockResolvedValue(2);
       prisma.branch.updateMany.mockResolvedValue({ count: 1 });
+      // The locked restaurant, then an admin's locked account
+      prisma.$queryRaw.mockResolvedValue([
+        { role: 'SUPER_ADMIN', suspendedAt: null },
+      ]);
     });
 
     it('locks the restaurant, archives within it and queues the branch', async () => {
@@ -507,6 +512,19 @@ describe('PortalBranchesService', () => {
       await expect(
         service.archive(adminScope('admin-1', 'restaurant-1'), 'branch-1'),
       ).rejects.toThrow(BRANCH_HAS_MANAGER_ADMIN);
+      expect(prisma.branch.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['suspended', { role: 'SUPER_ADMIN', suspendedAt: new Date() }],
+      ['demoted', { role: 'MEMBER', suspendedAt: null }],
+    ])('refuses an admin %s meanwhile', async (_name, account) => {
+      prisma.$queryRaw
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([account]);
+      await expect(
+        service.archive(adminScope('admin-1', 'restaurant-1'), 'branch-1'),
+      ).rejects.toThrow(NO_LONGER_ADMIN);
       expect(prisma.branch.updateMany).not.toHaveBeenCalled();
     });
 

@@ -11,6 +11,7 @@ import { AppModule } from './../src/app.module';
 import { setupApp } from './../src/app.setup';
 import { SESSION_COOKIE_NAME } from './../src/auth/session.constants';
 import { SessionService } from './../src/auth/session.service';
+import { NO_LONGER_ADMIN } from './../src/claims/lock-claimant';
 import { PrismaService } from './../src/database/prisma.service';
 import { TenantScopeError } from './../src/database/tenant-scope';
 import { toVectorLiteral } from './../src/embeddings/vector-literal';
@@ -383,6 +384,33 @@ describe('Row-level security (e2e)', () => {
       ).toEqual(new Set([0]));
     });
 
+    it('are waited for when all are busy, not given up on after 2 seconds', async () => {
+      const busy = new PrismaService();
+      try {
+        const held = Promise.all(
+          Array.from(
+            { length: 10 },
+            () => busy.$queryRaw`SELECT 1 FROM pg_sleep(3)`,
+          ),
+        );
+        // Until all 10 connections are taken
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        const acting = busy.actingAs({ restaurantId: a.id });
+        const tenant = busy.forTenant({ restaurantId: a.id });
+        expect(
+          await Promise.all([
+            acting.membership.count(),
+            acting.$transaction((tx) => tx.membership.count()),
+            tenant.membership.count(),
+            tenant.$transaction((tx) => tx.membership.count()),
+          ]),
+        ).toEqual([2, 2, 2, 2]);
+        await held;
+      } finally {
+        await busy.$disconnect();
+      }
+    }, 20_000);
+
     it('keep callers apart at the same time', async () => {
       const read = ({ id }: TestRestaurant) =>
         restaurantsIn(api.actingAs({ restaurantId: id }), 'Membership');
@@ -517,6 +545,45 @@ describe('Row-level security (e2e)', () => {
         expect(branch.archivedAt).toBeNull();
       },
     );
+
+    it('refuse an admin suspended while their archive request waits', async () => {
+      const id = await newUser('SUPER_ADMIN');
+      const cookie = await cookieFor(id);
+      const { archiving } = await owner.$transaction(async (tx) => {
+        const [{ pid }] = await tx.$queryRaw<
+          [{ pid: number }]
+        >`SELECT pg_backend_pid() AS pid FROM "Restaurant" WHERE "id" = ${a.id} FOR UPDATE`;
+        const archiving = http()
+          .post(`/admin/restaurants/${a.id}/branches/${a.branchId}/archive`)
+          .set('Cookie', cookie)
+          .then((response) => response);
+
+        // Until the request waits for the restaurant
+        let waiting = false;
+        for (let tries = 0; !waiting && tries < 60; tries++) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          const [{ count }] = await owner.$queryRaw<
+            [{ count: number }]
+          >`SELECT count(*)::int AS count FROM pg_stat_activity WHERE ${pid}::int = ANY(pg_blocking_pids(pid))`;
+          waiting = count > 0;
+        }
+        expect(waiting).toBe(true);
+        await owner.user.update({
+          where: { id },
+          data: { suspendedAt: new Date() },
+        });
+        // In an object: returned as it is, it would be awaited before the commit
+        return { archiving };
+      });
+
+      const response = await archiving;
+      expect(response.status).toBe(403);
+      expect(response.body).toMatchObject({ message: NO_LONGER_ADMIN });
+      const branch = await owner.branch.findUniqueOrThrow({
+        where: { id: a.branchId },
+      });
+      expect(branch.archivedAt).toBeNull();
+    });
 
     it('refuse a review of one’s own restaurant', async () => {
       await http()

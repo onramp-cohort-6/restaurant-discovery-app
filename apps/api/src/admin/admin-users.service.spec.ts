@@ -4,12 +4,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { NO_LONGER_ADMIN } from '../claims/lock-claimant';
 import { SessionService } from '../auth/session.service';
 import { PrismaService } from '../database/prisma.service';
 import {
   AdminUsersService,
   HAS_OPEN_CLAIM,
-  NO_LONGER_ADMIN,
   OWN_ACCOUNT,
   SUSPENDED_ACCOUNT,
   USER_NOT_FOUND,

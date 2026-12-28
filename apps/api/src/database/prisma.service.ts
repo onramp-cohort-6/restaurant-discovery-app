@@ -45,6 +45,10 @@ export class PrismaService
 
     super({
       adapter,
+      // actingAs() and forTenant() run every query in a transaction, and Prisma
+      // gives up on one that can't start within 2 seconds. A plain query waits
+      // for a free connection, so let these wait longer too.
+      transactionOptions: { maxWait: 10_000 },
     });
   }
 
