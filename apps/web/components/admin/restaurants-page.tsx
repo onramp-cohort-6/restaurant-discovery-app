@@ -57,7 +57,7 @@ function RestaurantsList({ adminId }: { adminId: string }) {
     claimed: claimed === 'all' ? undefined : claimed === 'true',
     page,
   });
-  const pages = useLastPage(isLoading ? undefined : data, page, setPage);
+  const pages = useLastPage(data, isLoading, page, setPage);
   const search = useCallback((next: string) => {
     setQ(next);
     setPage(1);

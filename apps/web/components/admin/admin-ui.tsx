@@ -170,15 +170,19 @@ export function Badge({
   );
 }
 
-// Back to the last page when the list gets shorter than the page shown
+// The number of pages. Goes back to the last one when the list gets shorter
+// than the page shown. While another page loads, `data` is the previous one:
+// its count keeps the pager, and the keyboard focus on it, in place, but it
+// can't tell whether the new page exists.
 export function useLastPage(
   data: { total: number; pageSize: number } | undefined,
+  isLoading: boolean,
   page: number,
   setPage: (page: number) => void,
 ): number {
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   useEffect(() => {
-    if (data && page > pages) setPage(pages);
-  }, [data, page, pages, setPage]);
+    if (data && !isLoading && page > pages) setPage(pages);
+  }, [data, isLoading, page, pages, setPage]);
   return pages;
 }
