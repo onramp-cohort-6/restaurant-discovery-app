@@ -387,7 +387,7 @@ model Membership {
   @@schema("public")
 }
 
-// The 3 cuisines a diner picks at sign-up; For You starts from them
+// A diner's 3 favourite cuisines, or none (picking is optional); For You starts from them
 model UserCuisine {
   id        String   @id @default(uuid())
   userId    String

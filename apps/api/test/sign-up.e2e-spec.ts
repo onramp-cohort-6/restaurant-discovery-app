@@ -76,6 +76,7 @@ describe('Sign-up (e2e)', () => {
       }
     } finally {
       await app.close();
+      await prisma.$disconnect();
     }
   });
 
@@ -170,7 +171,9 @@ describe('Sign-up (e2e)', () => {
     ['no last name', { lastName: '' }],
     ['a name that is too long', { firstName: 'a'.repeat(51) }],
     ['a null byte', { lastName: 'Had\0dad' }],
+    ['a line break', { firstName: 'Maya\nHello' }],
     ['a bad email', { email: 'not-an-email' }],
+    ['an email that is too long', { email: `${'a'.repeat(243)}@example.com` }],
   ])('refuses %s', async (_label, change) => {
     await signUp({ ...maya(newEmail()), ...change }).expect(400);
   });

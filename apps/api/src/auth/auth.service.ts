@@ -111,9 +111,6 @@ export class AuthService {
     await this.mailQueue.add(MAIL_JOBS.SEND_MAGIC_LINK, {
       email: user.email,
       magicLink: magicLinkUrl,
-      // Anyone can type a name and someone else's email at sign-up, so the name
-      // stays out of the email until the address is confirmed
-      userName: user.isConfirmed ? user.name : undefined,
     });
 
     this.logger.log(`Magic link queued for user ${user.id}`);

@@ -38,9 +38,8 @@ import { RateLimit } from '../rate-limit';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  // Sends the same email as sign-in, so they share one limit
   @Public()
-  @RateLimit('magic-link')
+  @RateLimit('sign-up')
   @Post('sign-up')
   @HttpCode(HttpStatus.OK)
   async signUp(

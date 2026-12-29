@@ -1,8 +1,9 @@
-import { magicLinkRequestSchema } from '@repo/contracts';
+import { magicLinkRequestSchema, signUpRequestSchema } from '@repo/contracts';
 import type { Request } from 'express';
 import type { AuthenticatedRequest } from '../auth/guards/auth.guard';
 
-export type RateLimitPolicyName = 'browse' | 'magic-link' | 'ai-search';
+export type RateLimitPolicyName =
+  'browse' | 'magic-link' | 'sign-up' | 'ai-search';
 
 export interface RateLimitRule {
   /** Part of the Redis key, so each rule keeps its own count */
@@ -19,6 +20,12 @@ const byIp = (request: Request): string | undefined => request.ip;
 // that fails validation gets a 400 and shouldn't create a Redis key
 const byEmail = (request: Request): string | undefined => {
   const parsed = magicLinkRequestSchema.safeParse(request.body);
+  return parsed.success ? parsed.data.email : undefined;
+};
+
+// The whole form: a sign-up refused with a 400 sends no email, so it doesn't count
+const bySignUpEmail = (request: Request): string | undefined => {
+  const parsed = signUpRequestSchema.safeParse(request.body);
   return parsed.success ? parsed.data.email : undefined;
 };
 
@@ -51,6 +58,17 @@ export const RATE_LIMIT_POLICIES: Record<RateLimitPolicyName, RateLimitRule[]> =
         limit: 3,
         windowSeconds: FIFTEEN_MINUTES,
         trackBy: byEmail,
+      },
+    ],
+    // Apart from magic-link, so trying to sign in without an account doesn't
+    // use up the sign-up that follows
+    'sign-up': [
+      { name: 'ip', limit: 30, windowSeconds: FIFTEEN_MINUTES, trackBy: byIp },
+      {
+        name: 'email',
+        limit: 3,
+        windowSeconds: FIFTEEN_MINUTES,
+        trackBy: bySignUpEmail,
       },
     ],
     // Each search calls OpenAI. The daily limit gives failed searches back, so

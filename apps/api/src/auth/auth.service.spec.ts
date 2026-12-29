@@ -107,10 +107,10 @@ describe('AuthService', () => {
         skipDuplicates: true,
       });
       expect(prisma.user.updateMany).not.toHaveBeenCalled();
-      expect(mailQueue.add).toHaveBeenCalledWith(
-        MAIL_JOBS.SEND_MAGIC_LINK,
-        expect.objectContaining({ email: user.email, userName: undefined }),
-      );
+      expect(mailQueue.add).toHaveBeenCalledWith(MAIL_JOBS.SEND_MAGIC_LINK, {
+        email: user.email,
+        magicLink: expect.any(String) as string,
+      });
     });
 
     it('renames an existing account only while it is unconfirmed', async () => {
@@ -122,10 +122,10 @@ describe('AuthService', () => {
         where: { email: user.email, isConfirmed: false, suspendedAt: null },
         data: { name: 'Maya Haddad' },
       });
-      expect(mailQueue.add).toHaveBeenCalledWith(
-        MAIL_JOBS.SEND_MAGIC_LINK,
-        expect.objectContaining({ userName: user.name }),
-      );
+      expect(mailQueue.add).toHaveBeenCalledWith(MAIL_JOBS.SEND_MAGIC_LINK, {
+        email: user.email,
+        magicLink: expect.any(String) as string,
+      });
     });
 
     it('sends nothing to a suspended account, and does not say so', async () => {
