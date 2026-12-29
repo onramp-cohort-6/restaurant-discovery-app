@@ -4,6 +4,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_PIPE } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AccountModule } from './account/account.module';
 import { AuthModule } from './auth/auth.module';
 import { MailModule } from './mail/mail.module';
 import { ClaimsModule } from './claims/claims.module';
@@ -39,6 +40,7 @@ import { NoNullBytePipe } from './common/pipes';
     // user need to know who is signed in
     RateLimitModule,
     MailModule,
+    AccountModule,
     AiModule,
     EmbeddingsModule,
     AiSearchModule,

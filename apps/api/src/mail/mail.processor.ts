@@ -7,7 +7,6 @@ import { MAIL_QUEUE, MAIL_JOBS } from './mail.constants';
 interface SendMagicLinkJobData {
   email: string;
   magicLink: string;
-  userName?: string;
 }
 
 // Add more job payloads to this union as you add jobs
@@ -34,10 +33,11 @@ export class MailProcessor extends WorkerHost {
   }
 
   private async handleSendMagicLink(data: SendMagicLinkJobData): Promise<void> {
-    const { email, magicLink, userName } = data;
+    const { email, magicLink } = data;
 
-    const greeting = userName ? `Hello ${userName},` : 'Hello,';
-    const text = `${greeting}\n\nClick the link below to sign in to your account:\n\n${magicLink}\n\nThis link will expire in 15 minutes.\n\nIf you didn't request this link, you can safely ignore this email.`;
+    // Never the user's name: anyone can sign up with someone else's address and
+    // a name that reads as a message to them
+    const text = `Hello,\n\nClick the link below to sign in to your account:\n\n${magicLink}\n\nThis link will expire in 15 minutes.\n\nIf you didn't request this link, you can safely ignore this email.`;
 
     const success = await this.mailService.sendEmail({
       to: email,

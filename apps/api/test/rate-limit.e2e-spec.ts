@@ -99,6 +99,28 @@ describe('Rate limits (e2e)', () => {
     await magicLink(randomEmail()).expect(200);
   });
 
+  it('counts sign-ups apart from sign-in links, and only valid ones', async () => {
+    const email = randomEmail();
+    const signUp = (names: object = { firstName: 'Rate', lastName: 'Limit' }) =>
+      request(app.getHttpServer())
+        .post('/auth/sign-up')
+        .send({ ...names, email });
+
+    // Neither sign-in attempts nor refused forms use up the sign-ups
+    for (let i = 0; i < 3; i++) await magicLink(email).expect(200);
+    await magicLink(email).expect(429);
+    for (let i = 0; i < 3; i++) await signUp({}).expect(400);
+
+    await signUp().expect(200);
+    const { id } = await app
+      .get(PrismaService)
+      .user.findUniqueOrThrow({ where: { email } });
+    userIds.push(id);
+    await signUp().expect(200);
+    await signUp().expect(200);
+    await signUp().expect(429);
+  });
+
   it('accepts at most 30 sign-in requests from one IP in 15 minutes', async () => {
     for (let i = 0; i < 30; i++) await magicLink(randomEmail()).expect(200);
     await magicLink(randomEmail()).expect(429);

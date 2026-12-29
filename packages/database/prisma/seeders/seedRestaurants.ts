@@ -246,7 +246,7 @@ const DINERS = [
   {
     email: 'yasmine@example.com',
     name: 'Yasmine Khoury',
-    cuisines: ['italian', 'french', 'other'],
+    cuisines: ['italian', 'french', 'lebanese'],
   },
 ];
 
@@ -731,7 +731,7 @@ async function seedRestaurantRows(prisma: Prisma.TransactionClient) {
     WHERE b."id" = s."branchId"
       AND b."externalSource" = ${SEED_SOURCE}`;
 
-  // Diners' sign-up cuisines and favourites
+  // Diners' favourite cuisines and restaurants
   await prisma.userCuisine.createMany({
     data: DINERS.flatMap((d) =>
       d.cuisines.map((slug) => ({

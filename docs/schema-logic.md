@@ -31,7 +31,7 @@ In the Tables tab: blue header = public tenant data, orange header = private ten
 | `UserProfile`          | Optional personal details (phone, address, bio). From the starter kit                                                                 |
 | `Session`, `MagicLink` | Login, from the kit. In the `private` Postgres schema                                                                                 |
 | `Membership`           | A person's **job** at one restaurant: OWNER, or MANAGER of exactly one branch (`branchId`)                                            |
-| `UserCuisine`          | The 3 cuisines a diner picks at sign-up; "For You" starts from them                                                                   |
+| `UserCuisine`          | A diner's 3 favourite cuisines, or none (picking is optional); "For You" starts from them                                             |
 
 **Account vs job.** `User` is the passport, `Membership` is the employee badge. Maria has both. Sara the diner has only the account. Owners and managers are still diners too: they browse and review other restaurants.
 

@@ -4,13 +4,19 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
 import { SessionService } from './session.service';
 import { PrismaService } from '../database/prisma.service';
-import { MAIL_QUEUE } from '../mail/mail.constants';
+import { MAIL_JOBS, MAIL_QUEUE } from '../mail/mail.constants';
 import type { User } from '@repo/db';
 
 describe('AuthService', () => {
   let service: AuthService;
   const prisma = {
-    user: { findUnique: jest.fn(), update: jest.fn() },
+    user: {
+      findUnique: jest.fn(),
+      update: jest.fn(),
+      createMany: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    userCuisine: { count: jest.fn() },
     restaurant: { findUniqueOrThrow: jest.fn() },
     magicLink: {
       findUnique: jest.fn(),
@@ -80,6 +86,56 @@ describe('AuthService', () => {
         success: true,
       });
       expect(prisma.magicLink.create).not.toHaveBeenCalled();
+      expect(mailQueue.add).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('signUp', () => {
+    const request = {
+      firstName: 'Maya',
+      lastName: 'Haddad',
+      email: user.email,
+    };
+
+    it('creates an account and emails a link without the typed name', async () => {
+      prisma.user.createMany.mockResolvedValue({ count: 1 });
+      prisma.user.findUnique.mockResolvedValue({ ...user, isConfirmed: false });
+
+      await expect(service.signUp(request)).resolves.toEqual({ success: true });
+      expect(prisma.user.createMany).toHaveBeenCalledWith({
+        data: [{ email: user.email, name: 'Maya Haddad' }],
+        skipDuplicates: true,
+      });
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+      expect(mailQueue.add).toHaveBeenCalledWith(MAIL_JOBS.SEND_MAGIC_LINK, {
+        email: user.email,
+        magicLink: expect.any(String) as string,
+      });
+    });
+
+    it('renames an existing account only while it is unconfirmed', async () => {
+      prisma.user.createMany.mockResolvedValue({ count: 0 });
+      prisma.user.findUnique.mockResolvedValue(user);
+
+      await expect(service.signUp(request)).resolves.toEqual({ success: true });
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { email: user.email, isConfirmed: false, suspendedAt: null },
+        data: { name: 'Maya Haddad' },
+      });
+      expect(mailQueue.add).toHaveBeenCalledWith(MAIL_JOBS.SEND_MAGIC_LINK, {
+        email: user.email,
+        magicLink: expect.any(String) as string,
+      });
+    });
+
+    it('sends nothing to a suspended account, and does not say so', async () => {
+      prisma.user.createMany.mockResolvedValue({ count: 0 });
+      prisma.user.findUnique.mockResolvedValue({
+        ...user,
+        suspendedAt: new Date(),
+      });
+
+      await expect(service.signUp(request)).resolves.toEqual({ success: true });
       expect(mailQueue.add).not.toHaveBeenCalled();
     });
   });
@@ -159,6 +215,7 @@ describe('AuthService', () => {
           restaurantName: 'Cedar & Thyme',
           role: 'MANAGER',
         },
+        needsCuisines: false,
       });
       expect(prisma.restaurant.findUniqueOrThrow).toHaveBeenCalledWith({
         where: { id: 'restaurant-1' },
@@ -173,5 +230,20 @@ describe('AuthService', () => {
       });
       expect(prisma.restaurant.findUniqueOrThrow).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ['a diner without picks', 'MEMBER', 0, true],
+      ['a diner with picks', 'MEMBER', 3, false],
+      ['an admin', 'SUPER_ADMIN', 0, false],
+    ] as const)(
+      'offers cuisines to %s: %s, %i picks',
+      async (_label, role, picks, needsCuisines) => {
+        prisma.userCuisine.count.mockResolvedValue(picks);
+
+        await expect(
+          service.getMe({ ...me, role }, null),
+        ).resolves.toMatchObject({ needsCuisines });
+      },
+    );
   });
 });
