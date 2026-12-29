@@ -36,7 +36,7 @@ describe('Rate limits (e2e)', () => {
   const randomEmail = () => `rate-limit-${randomUUID()}@example.com`;
   const signIn = async () => {
     const { id } = await app.get(PrismaService).user.create({
-      data: { email: randomEmail(), name: 'Rate limit test' },
+      data: { email: randomEmail(), firstName: 'Rate', lastName: 'Limit' },
     });
     userIds.push(id);
     const session = await app.get(SessionService).createSession(id);

@@ -66,7 +66,11 @@ describe('AI search (e2e)', () => {
     prisma = app.get(PrismaService);
 
     const user = await prisma.user.create({
-      data: { email: `${slug}@example.com`, name: 'AI search test' },
+      data: {
+        email: `${slug}@example.com`,
+        firstName: 'AI',
+        lastName: 'Search',
+      },
     });
     userId = user.id;
     const session = await app.get(SessionService).createSession(user.id);

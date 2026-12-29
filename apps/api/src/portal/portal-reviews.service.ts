@@ -14,6 +14,7 @@ import {
   type PortalReviewReplyVersion,
   type PortalReviewStatus,
 } from '@repo/contracts';
+import { personNameSelect } from '../common/person-name';
 import type { TenantMembership } from '../auth/membership.service';
 import { reviewAuthorName } from '../branches/review-author';
 import {
@@ -57,7 +58,7 @@ const portalReviewSelect = {
   branch: { select: { id: true, name: true } },
   source: true,
   authorName: true,
-  user: { select: { name: true } },
+  user: { select: personNameSelect },
   rating: true,
   foodRating: true,
   serviceRating: true,
@@ -211,7 +212,8 @@ function toPortalReview({
     authorName: reviewAuthorName({
       source,
       authorName,
-      userName: user?.name ?? null,
+      firstName: user?.firstName ?? null,
+      lastName: user?.lastName ?? null,
     }),
     reply: reply && toPortalReply(reply),
   };

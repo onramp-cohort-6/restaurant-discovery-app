@@ -7,7 +7,8 @@ export const SEED_ADMIN_EMAIL = 'admin@restaurant-discovery-app.local';
 const SUPER_ADMINS: Prisma.UserCreateManyInput[] = [
   {
     email: SEED_ADMIN_EMAIL,
-    name: 'Super Admin',
+    firstName: 'Super',
+    lastName: 'Admin',
   },
   // Add more super admins as needed
 ];
@@ -17,7 +18,8 @@ const SUPER_ADMINS: Prisma.UserCreateManyInput[] = [
 const MEMBERS: Prisma.UserCreateManyInput[] = [
   {
     email: 'member@example.com',
-    name: 'Maya Member',
+    firstName: 'Maya',
+    lastName: 'Member',
   },
 ];
 

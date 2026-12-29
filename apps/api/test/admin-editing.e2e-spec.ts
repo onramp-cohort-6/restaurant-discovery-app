@@ -42,7 +42,8 @@ describe('Admin editing of restaurants (e2e)', () => {
   const signIn = async (name: string, role: 'MEMBER' | 'SUPER_ADMIN') => {
     const user = await prisma.user.create({
       data: {
-        name,
+        firstName: name,
+        lastName: 'Test',
         email: `editing-e2e-${run}-${name.toLowerCase()}@example.com`,
         role,
       },

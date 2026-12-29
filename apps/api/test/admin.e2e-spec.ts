@@ -47,7 +47,7 @@ describe('Admin restaurants and users (e2e)', () => {
   ): Promise<Person> => {
     const email = `admin-e2e-${run}-${name.toLowerCase()}@example.com`;
     const { id } = await prisma.user.create({
-      data: { name: `${name} ${run}`, email, role, isConfirmed: true },
+      data: { firstName: name, lastName: run, email, role, isConfirmed: true },
     });
     userIds.push(id);
     return { id, email, cookie: await signIn(id) };

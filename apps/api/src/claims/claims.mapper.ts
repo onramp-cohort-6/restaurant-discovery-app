@@ -1,5 +1,6 @@
 import type { Prisma } from '@repo/db';
 import type { AdminClaimResponse } from '@repo/contracts';
+import { fullName, personNameSelect } from '../common/person-name';
 import { OPEN_CLAIM_STATUSES } from './claims.constants';
 
 // Never select ClaimDocument.path: the object key stays on the server
@@ -38,7 +39,7 @@ export const adminClaimSelect = {
       },
     },
   },
-  claimant: { select: { id: true, name: true, email: true } },
+  claimant: { select: { id: true, ...personNameSelect, email: true } },
 } satisfies Prisma.ClaimSelect;
 
 type AdminClaimRow = Prisma.ClaimGetPayload<{
@@ -47,10 +48,12 @@ type AdminClaimRow = Prisma.ClaimGetPayload<{
 
 export function toAdminClaimResponse(claim: AdminClaimRow): AdminClaimResponse {
   const { _count, ...restaurant } = claim.restaurant;
+  const { id, email } = claim.claimant;
   // The count includes this claim while it is still open
   const isOpen = OPEN_CLAIM_STATUSES.includes(claim.status);
   return {
     ...claim,
+    claimant: { id, name: fullName(claim.claimant), email },
     restaurant,
     competingClaims: _count.claims - (isOpen ? 1 : 0),
   };

@@ -200,7 +200,8 @@ describe('Embeddings and vectorSearch (e2e)', () => {
       const user = await prisma.user.create({
         data: {
           email: `embeddings-${randomUUID()}@example.com`,
-          name: 'Embeddings test',
+          firstName: 'Embeddings',
+          lastName: 'Test',
           role,
         },
       });

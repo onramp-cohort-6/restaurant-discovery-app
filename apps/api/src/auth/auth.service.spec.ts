@@ -30,7 +30,8 @@ describe('AuthService', () => {
   const user = {
     id: 'user-1',
     email: 'user@example.com',
-    name: 'User',
+    firstName: 'Maya',
+    lastName: 'Haddad',
     role: 'MEMBER',
     isConfirmed: true,
   };
@@ -103,7 +104,7 @@ describe('AuthService', () => {
 
       await expect(service.signUp(request)).resolves.toEqual({ success: true });
       expect(prisma.user.createMany).toHaveBeenCalledWith({
-        data: [{ email: user.email, name: 'Maya Haddad' }],
+        data: [{ email: user.email, firstName: 'Maya', lastName: 'Haddad' }],
         skipDuplicates: true,
       });
       expect(prisma.user.updateMany).not.toHaveBeenCalled();
@@ -120,7 +121,7 @@ describe('AuthService', () => {
       await expect(service.signUp(request)).resolves.toEqual({ success: true });
       expect(prisma.user.updateMany).toHaveBeenCalledWith({
         where: { email: user.email, isConfirmed: false, suspendedAt: null },
-        data: { name: 'Maya Haddad' },
+        data: { firstName: 'Maya', lastName: 'Haddad' },
       });
       expect(mailQueue.add).toHaveBeenCalledWith(MAIL_JOBS.SEND_MAGIC_LINK, {
         email: user.email,
@@ -148,7 +149,7 @@ describe('AuthService', () => {
 
       await expect(service.verifyMagicLink('token')).resolves.toEqual({
         sessionId: 'session-1',
-        user,
+        user: { ...user, name: 'Maya Haddad' },
       });
     });
 
@@ -207,7 +208,9 @@ describe('AuthService', () => {
       ).resolves.toEqual({
         id: user.id,
         email: user.email,
-        name: user.name,
+        name: 'Maya Haddad',
+        firstName: 'Maya',
+        lastName: 'Haddad',
         role: user.role,
         isConfirmed: user.isConfirmed,
         membership: {

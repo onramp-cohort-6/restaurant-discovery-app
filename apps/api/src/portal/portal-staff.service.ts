@@ -12,6 +12,7 @@ import type {
 import type { TenantMembership } from '../auth/membership.service';
 import { OPEN_CLAIM_STATUSES } from '../claims/claims.constants';
 import { lockClaimant } from '../claims/lock-claimant';
+import { fullName, personNameSelect } from '../common/person-name';
 import { PrismaService } from '../database/prisma.service';
 import { BRANCH_NOT_FOUND } from './editable-branch';
 
@@ -47,13 +48,19 @@ export class PortalStaffService {
       select: {
         id: true,
         role: true,
-        user: { select: { name: true, email: true } },
+        user: { select: { ...personNameSelect, email: true } },
         branch: { select: { id: true, name: true } },
       },
       // The enum's order: OWNER comes before MANAGER
       orderBy: [{ role: 'asc' }, { createdAt: 'asc' }],
     });
-    return { items: staff.map(({ user, ...rest }) => ({ ...rest, ...user })) };
+    return {
+      items: staff.map(({ user, ...rest }) => ({
+        ...rest,
+        name: fullName(user),
+        email: user.email,
+      })),
+    };
   }
 
   /**

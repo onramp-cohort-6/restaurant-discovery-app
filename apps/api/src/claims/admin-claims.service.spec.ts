@@ -30,6 +30,12 @@ describe('AdminClaimsService', () => {
     status: 'PENDING',
     restaurantId: 'restaurant-1',
     claimantId: 'user-1',
+    claimant: {
+      id: 'user-1',
+      firstName: 'Maya',
+      lastName: 'Haddad',
+      email: 'maya@example.com',
+    },
     restaurant: {
       id: 'restaurant-1',
       name: 'Bella Roma',
@@ -210,6 +216,14 @@ describe('AdminClaimsService', () => {
     await expect(
       service.reject('admin-1', 'claim-x', { ...seen, reason: 'No proof' }),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('names the claimant in full', async () => {
+    expect((await service.findOne('claim-1')).claimant).toEqual({
+      id: 'user-1',
+      name: 'Maya Haddad',
+      email: 'maya@example.com',
+    });
   });
 
   it('counts the other open claims on the restaurant', async () => {

@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { nameContains } from '../common/person-name';
 import { NO_LONGER_ADMIN } from '../claims/lock-claimant';
 import { SessionService } from '../auth/session.service';
 import { PrismaService } from '../database/prisma.service';
@@ -47,7 +48,8 @@ describe('AdminUsersService', () => {
   const USER = 'a-user';
   const row = {
     id: USER,
-    name: 'Maya',
+    firstName: 'Maya',
+    lastName: 'Haddad',
     email: 'maya@example.com',
     role: 'MEMBER',
     suspendedAt: null,
@@ -112,7 +114,7 @@ describe('AdminUsersService', () => {
       const text = { contains: '50\\%\\_a', mode: 'insensitive' };
       expect(prisma.user.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { OR: [{ name: text }, { email: text }] },
+          where: { OR: [nameContains('50%_a'), { email: text }] },
           skip: 40,
           take: 20,
         }),
@@ -144,7 +146,7 @@ describe('AdminUsersService', () => {
       expect(items).toEqual([
         {
           id: USER,
-          name: 'Maya',
+          name: 'Maya Haddad',
           email: 'maya@example.com',
           role: 'MEMBER',
           suspendedAt: null,

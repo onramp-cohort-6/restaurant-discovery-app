@@ -7,6 +7,11 @@ import {
   type AdminRestaurantListResponse,
   type AdminRestaurantResponse,
 } from '@repo/contracts';
+import {
+  fullName,
+  nameContains,
+  personNameSelect,
+} from '../common/person-name';
 import { escapeLike } from '../branches/branch-search.query';
 import { OPEN_CLAIM_STATUSES } from '../claims/claims.constants';
 import { PrismaService } from '../database/prisma.service';
@@ -24,7 +29,7 @@ const listSelect = {
   memberships: {
     where: { role: 'OWNER' },
     select: {
-      user: { select: { name: true, email: true, suspendedAt: true } },
+      user: { select: { ...personNameSelect, email: true, suspendedAt: true } },
     },
   },
   importItems: {
@@ -115,7 +120,7 @@ function matches(q: string): Prisma.RestaurantWhereInput[] {
       memberships: {
         some: {
           role: 'OWNER',
-          user: { OR: [{ name: text }, { email: text }] },
+          user: { OR: [nameContains(q), { email: text }] },
         },
       },
     },
@@ -135,7 +140,7 @@ function toListItem(row: ListRow): AdminRestaurantListItem {
     archivedBranchCount: row.branches.length - branchCount,
     owner: owner
       ? {
-          name: owner.name,
+          name: fullName(owner),
           email: owner.email,
           suspended: owner.suspendedAt !== null,
         }

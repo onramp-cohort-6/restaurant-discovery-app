@@ -49,7 +49,8 @@ describe('Owner portal staff (e2e)', () => {
   ) => {
     const user = await prisma.user.create({
       data: {
-        name,
+        firstName: name,
+        lastName: 'Test',
         email: `staff-e2e-${run}-${name.toLowerCase()}@example.com`,
         isConfirmed: true,
         ...data,

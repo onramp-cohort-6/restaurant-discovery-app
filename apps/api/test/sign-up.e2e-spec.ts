@@ -84,7 +84,8 @@ describe('Sign-up (e2e)', () => {
     const email = newEmail();
     await signUp(maya(email.toUpperCase())).expect(200, { success: true });
     expect(await findUser(email)).toMatchObject({
-      name: 'Maya Haddad',
+      firstName: 'Maya',
+      lastName: 'Haddad',
       role: 'MEMBER',
       isConfirmed: false,
     });
@@ -92,6 +93,9 @@ describe('Sign-up (e2e)', () => {
     const cookie = await openLink(email);
     expect(await me(cookie)).toMatchObject({
       email,
+      name: 'Maya Haddad',
+      firstName: 'Maya',
+      lastName: 'Haddad',
       isConfirmed: true,
       membership: null,
       needsCuisines: true,
@@ -126,12 +130,17 @@ describe('Sign-up (e2e)', () => {
   it('answers the same for a confirmed account and leaves it alone', async () => {
     const email = newEmail();
     await prisma.user.create({
-      data: { email, name: 'Original Name', isConfirmed: true },
+      data: {
+        email,
+        firstName: 'Original',
+        lastName: 'Name',
+        isConfirmed: true,
+      },
     });
     await signUp(maya(email)).expect(200, { success: true });
 
     const user = await findUser(email);
-    expect(user.name).toBe('Original Name');
+    expect(user).toMatchObject({ firstName: 'Original', lastName: 'Name' });
     expect(user.magicLinks).toHaveLength(1);
   });
 
@@ -141,19 +150,24 @@ describe('Sign-up (e2e)', () => {
     await signUp({ ...maya(email), firstName: 'Mia' }).expect(200);
 
     const user = await findUser(email);
-    expect(user.name).toBe('Mia Haddad');
+    expect(user).toMatchObject({ firstName: 'Mia', lastName: 'Haddad' });
     expect(user.magicLinks.filter(({ usedAt }) => !usedAt)).toHaveLength(1);
   });
 
   it('answers the same for a suspended account, with no link', async () => {
     const email = newEmail();
     await prisma.user.create({
-      data: { email, name: 'Original Name', suspendedAt: new Date() },
+      data: {
+        email,
+        firstName: 'Original',
+        lastName: 'Name',
+        suspendedAt: new Date(),
+      },
     });
     await signUp(maya(email)).expect(200, { success: true });
 
     const user = await findUser(email);
-    expect(user.name).toBe('Original Name');
+    expect(user).toMatchObject({ firstName: 'Original', lastName: 'Name' });
     expect(user.magicLinks).toHaveLength(0);
   });
 

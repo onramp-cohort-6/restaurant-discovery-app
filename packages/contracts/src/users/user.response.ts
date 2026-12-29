@@ -5,7 +5,9 @@ import { userRoleSchema } from './user-role.schema';
 export const userResponseSchema = z.object({
   id: z.uuid(),
   email: z.email(),
-  name: z.string(),
+  name: z.string(), // First and last name
+  firstName: z.string(),
+  lastName: z.string(), // Can be empty on an old account
   role: userRoleSchema,
   isConfirmed: z.boolean(),
 });

@@ -37,11 +37,16 @@ describe('Reviews inbox (e2e)', () => {
   const restaurantIds: string[] = [];
 
   async function signIn(
-    name = 'Dana Diner',
+    [firstName, lastName] = ['Dana', 'Diner'],
     role: 'MEMBER' | 'SUPER_ADMIN' = 'MEMBER',
   ): Promise<Account> {
     const user = await prisma.user.create({
-      data: { email: `inbox-${randomUUID()}@example.com`, name, role },
+      data: {
+        email: `inbox-${randomUUID()}@example.com`,
+        firstName,
+        lastName,
+        role,
+      },
     });
     userIds.push(user.id);
     const session = await app.get(SessionService).createSession(user.id);
@@ -69,8 +74,8 @@ describe('Reviews inbox (e2e)', () => {
     const [hamra, verdun, owner, manager] = await Promise.all([
       createBranch(id, 'Hamra'),
       createBranch(id, 'Verdun'),
-      signIn('Rami Aoun'),
-      signIn('Lina Khoury'),
+      signIn(['Rami', 'Aoun']),
+      signIn(['Lina', 'Khoury']),
     ]);
     await prisma.membership.createMany({
       data: [
@@ -186,7 +191,7 @@ describe('Reviews inbox (e2e)', () => {
   it('goes from replying to editing to deleting, and diners see each step', async () => {
     const [{ hamra, owner, manager }, diner] = await Promise.all([
       createRestaurant(),
-      signIn('Maya Member'),
+      signIn(['Maya', 'Member']),
     ]);
     const review = await createReview(hamra, {
       userId: diner.id,
@@ -342,7 +347,7 @@ describe('Reviews inbox (e2e)', () => {
       const review = await createReview(hamra);
       const [diner, admin] = await Promise.all([
         signIn(),
-        signIn('Admin', 'SUPER_ADMIN'),
+        signIn(['Ada', 'Admin'], 'SUPER_ADMIN'),
       ]);
       const visitor = { id: '', cookie: '' };
       for (const [account, status] of [

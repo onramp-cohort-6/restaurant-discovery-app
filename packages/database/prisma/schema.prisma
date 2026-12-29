@@ -24,7 +24,8 @@ model User {
   id          String    @id @default(uuid())
   email       String    @unique
   isConfirmed Boolean   @default(false)
-  name        String
+  firstName   String
+  lastName    String
   role        UserRole  @default(MEMBER)
   suspendedAt DateTime? // Set by an admin; a suspended user can't sign in or use a session
   createdAt   DateTime  @default(now())
