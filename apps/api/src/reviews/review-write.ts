@@ -42,19 +42,21 @@ export async function deleteOutputFrom(
   const where = { branchId, restaurantId };
   await tx.reviewSummary.deleteMany({ where });
   await tx.branchEmbedding.deleteMany({ where });
-  await tx.branchInsight.deleteMany({
-    where: { ...where, periodStart: beirutMonthStart(createdAt) },
-  });
+  // Through a database function: row-level security hides insights from the
+  // diner or admin changing the review, so a plain delete would remove nothing
+  const month = beirutMonthStart(createdAt).toISOString().slice(0, 10);
+  await tx.$executeRaw`SELECT clear_branch_insight(${branchId}, ${restaurantId}, ${month}::date)`;
 }
 
-/** After an edit: what was read from the old text no longer holds. */
+/**
+ * After an edit: what was read from the old text no longer holds. Deletes the
+ * review's mentions and vector, through a function as above.
+ */
 export async function deleteAnalysisOf(
   tx: Prisma.TransactionClient,
   { id: reviewId, restaurantId }: ChangedReview,
 ): Promise<void> {
-  const where = { reviewId, restaurantId };
-  await tx.reviewMention.deleteMany({ where });
-  await tx.reviewEmbedding.deleteMany({ where });
+  await tx.$executeRaw`SELECT clear_review_analysis(${reviewId}, ${restaurantId})`;
 }
 
 /**

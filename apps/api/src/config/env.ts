@@ -4,7 +4,8 @@ const envSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
     .default('development'),
-  DATABASE_URL: z.string().min(1),
+  // The restricted role: PrismaService refuses one that skips row-level security
+  APP_DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().min(1),
   APP_URL: z.url(),
   MAILPIT_URL: z.url().optional(),

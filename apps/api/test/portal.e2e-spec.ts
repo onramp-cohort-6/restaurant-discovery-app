@@ -3,11 +3,12 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type { PortalBranchResponse } from '@repo/contracts';
+// The owner's connection: test data isn't held back by row-level security
+import { prisma } from '@repo/db';
 import { AppModule } from './../src/app.module';
 import { setupApp } from './../src/app.setup';
 import { SESSION_COOKIE_NAME } from './../src/auth/session.constants';
 import { SessionService } from './../src/auth/session.service';
-import { PrismaService } from './../src/database/prisma.service';
 import { EmbeddingsService } from './../src/embeddings/embeddings.service';
 import { StorageService } from './../src/storage/storage.service';
 
@@ -19,7 +20,6 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
 // seeded rows are only read, or saved unchanged.
 describe('Owner portal (e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
   let sessions: SessionService;
   let storage: StorageService;
   const sessionIds: string[] = [];
@@ -116,7 +116,6 @@ describe('Owner portal (e2e)', () => {
     app = moduleFixture.createNestApplication();
     setupApp(app);
     await app.init();
-    prisma = app.get(PrismaService);
     sessions = app.get(SessionService);
     storage = app.get(StorageService);
 
@@ -154,6 +153,7 @@ describe('Owner portal (e2e)', () => {
       });
     }
     await app.close();
+    await prisma.$disconnect();
   });
 
   describe('who gets in', () => {

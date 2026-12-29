@@ -16,6 +16,8 @@ import {
   PrismaService,
   type TenantPrismaClient,
 } from '../database/prisma.service';
+import { assertActiveAdmin, lockClaimant } from '../claims/lock-claimant';
+import { callerOf } from '../database/tenant-scope';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
 import { StorageService } from '../storage/storage.service';
 import { afterCommit } from './after-commit';
@@ -297,45 +299,52 @@ export class PortalBranchesService {
    * hidden branch).
    *
    * The check needs the restaurant row locked, which takes raw SQL, so this
-   * transaction runs on PrismaService with restaurantId in every where clause.
+   * transaction runs on actingAs() with restaurantId in every where clause. It
+   * needs the caller: without one, row-level security hides the manager.
    */
   async archive(
     membership: EditorScope,
     branchId: string,
   ): Promise<PortalBranchResponse> {
     const { restaurantId } = membership;
-    await this.prisma.$transaction(async (tx) => {
-      // Two archives at once could otherwise each see the other branch open.
-      // NO KEY UPDATE, not UPDATE: a branch save's foreign-key check takes
-      // KEY SHARE on this row while holding the branch, and UPDATE would make
-      // the two wait on each other (a deadlock). Archives still queue.
-      await tx.$queryRaw`SELECT "id" FROM "Restaurant" WHERE "id" = ${restaurantId} FOR NO KEY UPDATE`;
-      const branch = await tx.branch.findFirst({
-        where: { id: branchId, restaurantId },
-        select: {
-          archivedAt: true,
-          _count: { select: { managers: { where: { restaurantId } } } },
-        },
-      });
-      if (!branch) throw new NotFoundException(BRANCH_NOT_FOUND);
-      if (branch.archivedAt) return;
-      if (branch._count.managers > 0) {
-        throw new ConflictException(
-          membership.role === 'ADMIN'
-            ? BRANCH_HAS_MANAGER_ADMIN
-            : BRANCH_HAS_MANAGER,
-        );
-      }
-      const open = await tx.branch.count({
-        where: { restaurantId, archivedAt: null },
-      });
-      if (open <= 1) throw new ConflictException(LAST_BRANCH);
+    await this.prisma
+      .actingAs(callerOf(membership))
+      .$transaction(async (tx) => {
+        // Two archives at once could otherwise each see the other branch open.
+        // NO KEY UPDATE, not UPDATE: a branch save's foreign-key check takes
+        // KEY SHARE on this row while holding the branch, and UPDATE would make
+        // the two wait on each other (a deadlock). Archives still queue.
+        await tx.$queryRaw`SELECT "id" FROM "Restaurant" WHERE "id" = ${restaurantId} FOR NO KEY UPDATE`;
+        if (membership.adminId) {
+          // Suspended while waiting, they would no longer see the manager
+          assertActiveAdmin(await lockClaimant(tx, membership.adminId));
+        }
+        const branch = await tx.branch.findFirst({
+          where: { id: branchId, restaurantId },
+          select: {
+            archivedAt: true,
+            _count: { select: { managers: { where: { restaurantId } } } },
+          },
+        });
+        if (!branch) throw new NotFoundException(BRANCH_NOT_FOUND);
+        if (branch.archivedAt) return;
+        if (branch._count.managers > 0) {
+          throw new ConflictException(
+            membership.role === 'ADMIN'
+              ? BRANCH_HAS_MANAGER_ADMIN
+              : BRANCH_HAS_MANAGER,
+          );
+        }
+        const open = await tx.branch.count({
+          where: { restaurantId, archivedAt: null },
+        });
+        if (open <= 1) throw new ConflictException(LAST_BRANCH);
 
-      await tx.branch.updateMany({
-        where: { id: branchId, restaurantId },
-        data: { archivedAt: new Date() },
+        await tx.branch.updateMany({
+          where: { id: branchId, restaurantId },
+          data: { archivedAt: new Date() },
+        });
       });
-    });
 
     await this.queueBranch(membership, branchId);
     return this.get(membership, branchId);

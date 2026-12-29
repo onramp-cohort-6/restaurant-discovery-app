@@ -20,6 +20,7 @@ const DAY = 24 * 60 * 60 * 1000;
 describe('ReviewsService', () => {
   let service: ReviewsService;
   const prisma = {
+    actingAs: jest.fn(),
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
     $executeRaw: jest.fn<
@@ -37,9 +38,6 @@ describe('ReviewsService', () => {
     },
     reviewSummary: { deleteMany: jest.fn() },
     branchEmbedding: { deleteMany: jest.fn() },
-    branchInsight: { deleteMany: jest.fn() },
-    reviewMention: { deleteMany: jest.fn() },
-    reviewEmbedding: { deleteMany: jest.fn() },
   };
   const embeddings = { queueBranch: jest.fn() };
 
@@ -68,11 +66,24 @@ describe('ReviewsService', () => {
 
   const firstCall = (mock: jest.Mock) =>
     mock.mock.invocationCallOrder[0] ?? NaN;
-  const ratingSql = () => prisma.$executeRaw.mock.calls[0]?.[0].join('?') ?? '';
+  // The raw statement containing `text`: its parameters, and when it ran
+  const rawCall = (text: string) => {
+    const index = prisma.$executeRaw.mock.calls.findIndex(([sql]) =>
+      sql.join('?').includes(text),
+    );
+    const [sql, ...values] = prisma.$executeRaw.mock.calls[index] ?? [];
+    return {
+      sql: sql?.join('?') ?? '',
+      values,
+      order: prisma.$executeRaw.mock.invocationCallOrder[index] ?? NaN,
+    };
+  };
+  const ratingSql = () => rawCall('UPDATE "Branch"').sql;
 
   beforeEach(async () => {
     jest.resetAllMocks();
     jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    prisma.actingAs.mockReturnValue(prisma);
     prisma.$transaction.mockImplementation(
       (run: (tx: typeof prisma) => unknown) => run(prisma),
     );
@@ -267,36 +278,34 @@ describe('ReviewsService', () => {
         prisma.review.update,
         prisma.reviewSummary.deleteMany,
         prisma.branchEmbedding.deleteMany,
-        prisma.branchInsight.deleteMany,
-        prisma.reviewMention.deleteMany,
-        prisma.reviewEmbedding.deleteMany,
-        prisma.$executeRaw,
         embeddings.queueBranch,
       ]) {
         expect(step).toHaveBeenCalledTimes(saves ? 1 : 0);
       }
+      // The insight, the review's analysis and the rating
+      expect(prisma.$executeRaw).toHaveBeenCalledTimes(saves ? 3 : 0);
     });
 
     it('deletes the stored AI output that could quote the old text', async () => {
       await service.update('user-1', 'review-1', changes, NOW);
 
       const branch = { branchId: 'branch-1', restaurantId: 'restaurant-1' };
-      const review = { reviewId: 'review-1', restaurantId: 'restaurant-1' };
       expect(prisma.reviewSummary.deleteMany).toHaveBeenCalledWith({
         where: branch,
       });
       expect(prisma.branchEmbedding.deleteMany).toHaveBeenCalledWith({
         where: branch,
       });
-      expect(prisma.branchInsight.deleteMany).toHaveBeenCalledWith({
-        where: { ...branch, periodStart: new Date('2026-12-01') },
-      });
-      expect(prisma.reviewMention.deleteMany).toHaveBeenCalledWith({
-        where: review,
-      });
-      expect(prisma.reviewEmbedding.deleteMany).toHaveBeenCalledWith({
-        where: review,
-      });
+      // Through functions: row-level security hides these rows from the diner
+      expect(rawCall('clear_branch_insight').values).toEqual([
+        'branch-1',
+        'restaurant-1',
+        '2026-12-01',
+      ]);
+      expect(rawCall('clear_review_analysis').values).toEqual([
+        'review-1',
+        'restaurant-1',
+      ]);
     });
 
     it('refuses a review an admin hid, even while the request waited', async () => {
@@ -327,7 +336,11 @@ describe('ReviewsService', () => {
       await service.remove('user-1', 'review-1', NOW);
       expect(prisma.reviewSummary.deleteMany).toHaveBeenCalledTimes(1);
       expect(prisma.branchEmbedding.deleteMany).toHaveBeenCalledTimes(1);
-      expect(prisma.branchInsight.deleteMany).toHaveBeenCalledTimes(1);
+      expect(rawCall('clear_branch_insight').values).toEqual([
+        'branch-1',
+        'restaurant-1',
+        '2026-12-01',
+      ]);
     });
 
     it('lets the author delete a review an admin hid', async () => {
@@ -351,7 +364,6 @@ describe('ReviewsService', () => {
         prisma.review.update,
         prisma.reviewSummary.deleteMany,
         prisma.branchEmbedding.deleteMany,
-        prisma.branchInsight.deleteMany,
         prisma.$executeRaw,
       ]) {
         expect(lock).toBeLessThan(firstCall(change));

@@ -16,13 +16,12 @@ import {
 import { SessionService } from '../auth/session.service';
 import { escapeLike } from '../branches/branch-search.query';
 import { OPEN_CLAIM_STATUSES } from '../claims/claims.constants';
-import { lockClaimant } from '../claims/lock-claimant';
+import { assertActiveAdmin, lockClaimant } from '../claims/lock-claimant';
 import { PrismaService } from '../database/prisma.service';
 
 export const USER_NOT_FOUND = 'User not found.';
 export const OWN_ACCOUNT =
   'You can’t suspend your own account or change its role. Ask another admin.';
-export const NO_LONGER_ADMIN = 'You no longer have admin access.';
 export const WORKS_FOR_RESTAURANT =
   'This person works for a restaurant, so they can’t be an admin.';
 export const HAS_OPEN_CLAIM =
@@ -71,11 +70,13 @@ export class AdminUsersService {
     private readonly sessions: SessionService,
   ) {}
 
-  async findAll({
-    q,
-    type,
-    page,
-  }: AdminUserListQuery): Promise<AdminUserListResponse> {
+  async findAll(
+    adminId: string,
+    { q, type, page }: AdminUserListQuery,
+  ): Promise<AdminUserListResponse> {
+    // As the admin: without it, row-level security would hide the memberships
+    // and every owner and manager would show as a diner
+    const db = this.prisma.actingAs({ userId: adminId });
     const text = q && {
       contains: escapeLike(q),
       mode: 'insensitive' as const,
@@ -85,7 +86,7 @@ export class AdminUsersService {
       ...(text && { OR: [{ name: text }, { email: text }] }),
     };
     const [rows, total] = await Promise.all([
-      this.prisma.user.findMany({
+      db.user.findMany({
         where,
         // The ID breaks ties, so a user can't repeat on the next page
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
@@ -93,7 +94,7 @@ export class AdminUsersService {
         take: ADMIN_USERS_PAGE_SIZE,
         select: userSelect,
       }),
-      this.prisma.user.count({ where }),
+      db.user.count({ where }),
     ]);
 
     return {
@@ -120,7 +121,7 @@ export class AdminUsersService {
     // After the commit, so a sign-in in between can't outlive the suspension
     await this.sessions.deleteAllUserSessions(userId);
     this.logger.log(`Admin ${adminId} suspended user ${userId}`);
-    return this.findOne(userId);
+    return this.findOne(adminId, userId);
   }
 
   async reinstate(adminId: string, userId: string): Promise<AdminUserResponse> {
@@ -135,7 +136,7 @@ export class AdminUsersService {
       });
     });
     this.logger.log(`Admin ${adminId} reinstated user ${userId}`);
-    return this.findOne(userId);
+    return this.findOne(adminId, userId);
   }
 
   /** Applies from the user's next request: AuthGuard reads the role each time */
@@ -151,7 +152,7 @@ export class AdminUsersService {
       await tx.user.update({ where: { id: userId }, data: { role } });
     });
     this.logger.log(`Admin ${adminId} set user ${userId}'s role to ${role}`);
-    return this.findOne(userId);
+    return this.findOne(adminId, userId);
   }
 
   /**
@@ -169,16 +170,13 @@ export class AdminUsersService {
     ) => Promise<void>,
   ): Promise<void> {
     if (adminId === userId) throw new ForbiddenException(OWN_ACCOUNT);
-    await this.prisma.$transaction(async (tx) => {
+    await this.prisma.actingAs({ userId: adminId }).$transaction(async (tx) => {
       // Always in the same order, so two admins can't deadlock
       const locked = new Map<string, LockedAccount | undefined>();
       for (const id of [adminId, userId].sort()) {
         locked.set(id, await lockClaimant(tx, id));
       }
-      const admin = locked.get(adminId);
-      if (admin?.role !== 'SUPER_ADMIN' || admin.suspendedAt) {
-        throw new ForbiddenException(NO_LONGER_ADMIN);
-      }
+      assertActiveAdmin(locked.get(adminId));
       const account = locked.get(userId);
       if (!account) throw new NotFoundException(USER_NOT_FOUND);
       await change(tx, account);
@@ -203,11 +201,16 @@ export class AdminUsersService {
     if (claim) throw new ConflictException(HAS_OPEN_CLAIM);
   }
 
-  private async findOne(id: string): Promise<AdminUserResponse> {
-    const user = await this.prisma.user.findUnique({
-      where: { id },
-      select: userSelect,
-    });
+  private async findOne(
+    adminId: string,
+    id: string,
+  ): Promise<AdminUserResponse> {
+    const user = await this.prisma
+      .actingAs({ userId: adminId })
+      .user.findUnique({
+        where: { id },
+        select: userSelect,
+      });
     if (!user) throw new NotFoundException(USER_NOT_FOUND);
     return toAdminUser(user);
   }

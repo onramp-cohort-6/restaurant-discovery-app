@@ -7,22 +7,27 @@ import {
 
 describe('VectorSearchService', () => {
   const prisma = {
+    actingAs: jest.fn(),
     $transaction: jest.fn(),
     $executeRaw: jest.fn(),
-    $queryRaw: jest.fn((sql: unknown) => sql),
+    $queryRaw: jest.fn(),
   };
   const service = new VectorSearchService(prisma as unknown as PrismaService);
   const vector = Array<number>(1536).fill(0.5);
   const sqlOf = () => {
-    const [[, select]] = prisma.$transaction.mock.calls[0] as [
-      [unknown, { sql: string; values: unknown[] }],
+    const [[select]] = prisma.$queryRaw.mock.calls as [
+      [{ sql: string; values: unknown[] }],
     ];
     return select;
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    prisma.$transaction.mockResolvedValue([0, [{ id: 'x', distance: '0.25' }]]);
+    jest.resetAllMocks();
+    prisma.actingAs.mockReturnValue(prisma);
+    prisma.$transaction.mockImplementation(
+      (run: (tx: typeof prisma) => unknown) => run(prisma),
+    );
+    prisma.$queryRaw.mockResolvedValue([{ id: 'x', distance: '0.25' }]);
   });
 
   it.each([
@@ -72,6 +77,7 @@ describe('VectorSearchService', () => {
     // A constant, not a parameter, so Postgres can use the partial index
     expect(sql).toContain(`e."model" = 'text-embedding-3-small'`);
     expect(sql).not.toContain('"restaurantId" =');
+    expect(prisma.actingAs).not.toHaveBeenCalled();
   });
 
   it('keeps a restaurant search to that restaurant and to visible reviews', async () => {
@@ -81,6 +87,9 @@ describe('VectorSearchService', () => {
       { limit: 5, ids: ['review-1'] },
     );
 
+    expect(prisma.actingAs).toHaveBeenCalledWith({
+      restaurantId: 'restaurant-1',
+    });
     const { sql, values } = sqlOf();
     expect(sql).toContain('FROM "ReviewEmbedding" e');
     expect(sql).toContain('JOIN "VisibleReview" r');

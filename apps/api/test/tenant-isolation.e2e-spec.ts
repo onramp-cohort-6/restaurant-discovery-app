@@ -296,10 +296,10 @@ describe('Tenant isolation (e2e)', () => {
         await db.membership.findMany({ where: { restaurantId: sole.id } }),
       ).toEqual([]);
 
-      // ...and still sees its own, in a batch transaction too
-      const [reviews, branches] = await db.$transaction([
-        db.review.count(),
-        db.branch.count(),
+      // ...and still sees its own, in a transaction too
+      const [reviews, branches] = await db.$transaction(async (tx) => [
+        await tx.review.count(),
+        await tx.branch.count(),
       ]);
       expect(reviews).toBe(
         await prisma.review.count({ where: { restaurantId: cedar.id } }),

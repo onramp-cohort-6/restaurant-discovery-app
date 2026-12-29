@@ -43,7 +43,7 @@ Rules and where they're enforced:
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | One owner per restaurant, no co-owners                  | Partial unique index: one OWNER membership per restaurant                                |
 | One restaurant per owner                                | Partial unique index: one OWNER membership per user                                      |
-| A manager works for one restaurant only                 | Service check: one membership per user                                                   |
+| A manager works for one restaurant only                 | Service check: one membership per user, across restaurants (`has_membership()`)          |
 | A manager manages exactly one branch; an owner has none | CHECK on `Membership`: MANAGER ⇒ `branchId` set, OWNER ⇒ `branchId` null                 |
 | A manager's branch belongs to their restaurant          | Composite foreign key: `(branchId, restaurantId)` must match a branch of that restaurant |
 
@@ -143,7 +143,19 @@ Why it's built this way:
 
    Last, it refuses writes the staff may not make: deleting a branch (it's archived, because a delete would take its reviews with it) or the restaurant, changing a review (staff can only reply and report), and moving a reply to another review. A manager's client can read `Membership` but not change it, because managing the staff is the owner's job.
 
-2. **Row-level security (RLS) in Postgres** (decided 11 Dec: it's in the plan, as PR 7) on the private tenant tables (Membership, ReviewEmbedding, ReviewMention, BranchInsight). The app connects as a non-superuser role, so even raw SQL is filtered. Users can always read their own memberships, so a request can find its restaurant. Admins pass on `Membership` but never on the insight tables.
+2. **Row-level security (RLS) in Postgres** (decided 11 Dec: it's in the plan, as PR 7) on the private tenant tables (Membership, ReviewEmbedding, ReviewMention, BranchInsight). The API connects as a restricted role, `restaurant_discovery_app_api`, so even raw SQL is filtered. Migrations, the seed, imports and foreign-key cascades run as the owner, which skips RLS.
+
+   | Who the API acts for | `Membership`           | ReviewEmbedding, ReviewMention, BranchInsight |
+   | -------------------- | ---------------------- | --------------------------------------------- |
+   | Nobody set           | nothing                | nothing                                       |
+   | A person             | reads their own        | nothing                                       |
+   | An admin             | everything             | nothing, even when acting for a restaurant    |
+   | A restaurant         | that restaurant's rows | that restaurant's rows                        |
+   - **Who is asking is set per transaction** (`app.user_id` or `app.restaurant_id`, by `actingAs()` and `forTenant()`), so a pooled connection never carries it to the next request. Users can always read their own membership, so a request can find its restaurant. Whether someone is an admin is read from `User`, not from a setting.
+   - **Hidden rows give no error,** they just aren't there. Three functions that run as the owner do what a caller must do to rows they can't see, and return no row: `has_membership()`, because an owner hiring someone must know if they work elsewhere, and `clear_branch_insight()` and `clear_review_analysis()`, because a diner editing or deleting a review, or an admin hiding one, must remove the output that quotes it.
+   - **The role has no password in the migration:** `npm run db:role` sets it from `APP_DATABASE_URL`.
+   - **It separates restaurants, not branches or public tables.** Keeping a manager to their branch, and staff from editing another restaurant's branches or replying to its reviews, is the Prisma extension's job. The database also trusts the restaurant the API sets.
+
 3. **`vectorSearch()`:** the only way to run a vector search, and it refuses a call without a scope (public, or one restaurant).
 
 Plus two ways to keep the data itself consistent:

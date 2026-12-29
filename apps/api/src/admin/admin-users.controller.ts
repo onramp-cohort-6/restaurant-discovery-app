@@ -30,10 +30,11 @@ export class AdminUsersController {
 
   @Get()
   findAll(
+    @CurrentUser() admin: User,
     @Query(new ZodValidationPipe(adminUserListQuerySchema))
     query: AdminUserListQuery,
   ): Promise<AdminUserListResponse> {
-    return this.users.findAll(query);
+    return this.users.findAll(admin.id, query);
   }
 
   @Post(':id/suspend')

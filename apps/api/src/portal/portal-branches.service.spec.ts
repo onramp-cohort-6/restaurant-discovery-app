@@ -9,6 +9,7 @@ import { Prisma } from '@repo/db';
 import { PrismaService } from '../database/prisma.service';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
 import { StorageService } from '../storage/storage.service';
+import { NO_LONGER_ADMIN } from '../claims/lock-claimant';
 import { adminScope } from './editor-scope';
 import { PortalCatalogueService } from './portal-catalogue.service';
 import {
@@ -54,6 +55,7 @@ describe('PortalBranchesService', () => {
   // PrismaService itself: the archive transaction and the shared lists
   const prisma = {
     forTenant: jest.fn(),
+    actingAs: jest.fn(),
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
     branch: { findFirst: jest.fn(), count: jest.fn(), updateMany: jest.fn() },
@@ -86,6 +88,7 @@ describe('PortalBranchesService', () => {
     db.$transaction.mockImplementation((run: (tx: typeof db) => unknown) =>
       run(db),
     );
+    prisma.actingAs.mockReturnValue(prisma);
     prisma.$transaction.mockImplementation(
       (run: (tx: typeof prisma) => unknown) => run(prisma),
     );
@@ -383,7 +386,7 @@ describe('PortalBranchesService', () => {
       db.branchTag.findMany.mockResolvedValue([
         { id: 'row-quiet', tagId: 'tag-quiet', active: false },
       ]);
-      const scope = adminScope('restaurant-1');
+      const scope = adminScope('admin-1', 'restaurant-1');
       await service.update(scope, 'branch-1', {
         ...edit,
         tagSlugs: ['quiet', 'terrace'],
@@ -433,6 +436,10 @@ describe('PortalBranchesService', () => {
       });
       prisma.branch.count.mockResolvedValue(2);
       prisma.branch.updateMany.mockResolvedValue({ count: 1 });
+      // The locked restaurant, then an admin's locked account
+      prisma.$queryRaw.mockResolvedValue([
+        { role: 'SUPER_ADMIN', suspendedAt: null },
+      ]);
     });
 
     it('locks the restaurant, archives within it and queues the branch', async () => {
@@ -459,6 +466,16 @@ describe('PortalBranchesService', () => {
         'branch-1',
         'restaurant-1',
       );
+    });
+
+    // Row-level security would hide the branch's manager otherwise
+    it('acts for the restaurant, or for the admin who archives', async () => {
+      await service.archive(owner, 'branch-1');
+      expect(prisma.actingAs).toHaveBeenLastCalledWith({
+        restaurantId: 'restaurant-1',
+      });
+      await service.archive(adminScope('admin-1', 'restaurant-1'), 'branch-1');
+      expect(prisma.actingAs).toHaveBeenLastCalledWith({ userId: 'admin-1' });
     });
 
     it('answers 404 for another restaurant’s branch', async () => {
@@ -493,8 +510,21 @@ describe('PortalBranchesService', () => {
         _count: { managers: 1 },
       });
       await expect(
-        service.archive(adminScope('restaurant-1'), 'branch-1'),
+        service.archive(adminScope('admin-1', 'restaurant-1'), 'branch-1'),
       ).rejects.toThrow(BRANCH_HAS_MANAGER_ADMIN);
+      expect(prisma.branch.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['suspended', { role: 'SUPER_ADMIN', suspendedAt: new Date() }],
+      ['demoted', { role: 'MEMBER', suspendedAt: null }],
+    ])('refuses an admin %s meanwhile', async (_name, account) => {
+      prisma.$queryRaw
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([account]);
+      await expect(
+        service.archive(adminScope('admin-1', 'restaurant-1'), 'branch-1'),
+      ).rejects.toThrow(NO_LONGER_ADMIN);
       expect(prisma.branch.updateMany).not.toHaveBeenCalled();
     });
 

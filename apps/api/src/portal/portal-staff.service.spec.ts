@@ -35,9 +35,10 @@ describe('PortalStaffService', () => {
       deleteMany: jest.fn(),
     },
   };
-  // PrismaService itself: adding and moving, which need locks
+  // actingAs(): adding and moving, which need locks
   const prisma = {
     forTenant: jest.fn(),
+    actingAs: jest.fn(),
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
     branch: { findFirst: jest.fn() },
@@ -52,6 +53,8 @@ describe('PortalStaffService', () => {
 
   // The account as the lock reads it
   let account: { role: string; suspendedAt: Date | null } | undefined;
+  // What has_membership() answers, across all restaurants
+  let worksSomewhere: boolean;
   // What the transaction did, in order
   let steps: string[];
 
@@ -60,12 +63,18 @@ describe('PortalStaffService', () => {
   beforeEach(async () => {
     jest.resetAllMocks();
     account = { role: 'MEMBER', suspendedAt: null };
+    worksSomewhere = false;
     steps = [];
     prisma.forTenant.mockReturnValue(db);
+    prisma.actingAs.mockReturnValue(prisma);
     prisma.$transaction.mockImplementation(
       (run: (tx: typeof prisma) => unknown) => run(prisma),
     );
     prisma.$queryRaw.mockImplementation((sql: TemplateStringsArray) => {
+      if (sql.join('').includes('has_membership')) {
+        steps.push('check other restaurants');
+        return Promise.resolve([{ found: worksSomewhere }]);
+      }
       // FOR UPDATE would deadlock with a review write's foreign-key checks
       expect(sql.join('?')).toMatch(/ FOR NO KEY UPDATE$/);
       const table = sql.join('').includes('"Restaurant"')
@@ -164,6 +173,7 @@ describe('PortalStaffService', () => {
         'check branch',
         'lock user',
         'check membership',
+        'check other restaurants',
         'check claim',
       ]);
     });
@@ -189,21 +199,17 @@ describe('PortalStaffService', () => {
     });
 
     it('refuses someone already on the staff', async () => {
-      prisma.membership.findFirst.mockResolvedValue({
-        restaurantId: 'restaurant-1',
-      });
+      prisma.membership.findFirst.mockResolvedValue({ id: 'membership-2' });
+      worksSomewhere = true;
       await refusesToAdd(new ConflictException(ALREADY_ON_STAFF));
     });
 
     it('refuses someone who works for another restaurant', async () => {
-      prisma.membership.findFirst.mockResolvedValue({
-        restaurantId: 'restaurant-2',
-      });
+      worksSomewhere = true;
       await refusesToAdd(new ConflictException(WORKS_ELSEWHERE));
-      // Looked up across all restaurants
-      expect(prisma.membership.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { userId: 'user-1' } }),
-      );
+      expect(prisma.actingAs).toHaveBeenCalledWith({
+        restaurantId: 'restaurant-1',
+      });
     });
 
     it('refuses someone with an open claim', async () => {

@@ -47,8 +47,8 @@ type OwnReview = Prisma.ReviewGetPayload<{ select: typeof ownReviewSelect }>;
  * A diner's own reviews: writing, editing, deleting and listing them. The
  * reviews on a branch page are read by BranchesService.
  *
- * Diners write across restaurants, so this runs on PrismaService, not on a
- * tenant client: every write has restaurantId in its where clause, and reviews
+ * Diners write across restaurants, so this acts for the diner, not for a
+ * restaurant: every write has restaurantId in its where clause, and reviews
  * are read by the diner's own userId.
  */
 @Injectable()
@@ -67,27 +67,29 @@ export class ReviewsService {
     input: ReviewCreateRequest,
     now: Date = new Date(),
   ): Promise<MyReview> {
-    const review = await this.prisma.$transaction(async (tx) => {
-      const branch = await lockBranch(tx, branchId);
-      if (!branch || branch.archivedAt) {
-        throw new NotFoundException(BRANCH_NOT_FOUND);
-      }
-      const { restaurantId } = branch;
+    const review = await this.prisma
+      .actingAs({ userId })
+      .$transaction(async (tx) => {
+        const branch = await lockBranch(tx, branchId);
+        if (!branch || branch.archivedAt) {
+          throw new NotFoundException(BRANCH_NOT_FOUND);
+        }
+        const { restaurantId } = branch;
 
-      if (await this.isStaff(tx, userId, restaurantId)) {
-        throw new ForbiddenException(OWN_RESTAURANT);
-      }
-      if (await this.findRecent(tx, userId, branchId, now)) {
-        throw new ConflictException(TOO_SOON);
-      }
+        if (await this.isStaff(tx, userId, restaurantId)) {
+          throw new ForbiddenException(OWN_RESTAURANT);
+        }
+        if (await this.findRecent(tx, userId, branchId, now)) {
+          throw new ConflictException(TOO_SOON);
+        }
 
-      const created = await tx.review.create({
-        data: { ...input, userId, branchId, restaurantId },
-        select: myReviewSelect,
+        const created = await tx.review.create({
+          data: { ...input, userId, branchId, restaurantId },
+          select: myReviewSelect,
+        });
+        await recalculateRating(tx, branch);
+        return created;
       });
-      await recalculateRating(tx, branch);
-      return created;
-    });
     // Nothing to embed again: a branch's vector holds its summary, not its
     // reviews, and no stored output quotes a new review
     return toMyReview(review);
@@ -99,27 +101,29 @@ export class ReviewsService {
     changes: ReviewUpdateRequest,
     now: Date = new Date(),
   ): Promise<MyReview> {
-    const { review, updated } = await this.prisma.$transaction(async (tx) => {
-      const review = await this.lockOwnReview(tx, userId, id);
-      if (review.hiddenAt) {
-        throw new ConflictException(HIDDEN);
-      }
-      // The same review sent again would delete the AI output, and pay to embed
-      // the branch again, for nothing
-      if (!isChanged(review, changes)) {
-        return { review, updated: null };
-      }
+    const { review, updated } = await this.prisma
+      .actingAs({ userId })
+      .$transaction(async (tx) => {
+        const review = await this.lockOwnReview(tx, userId, id);
+        if (review.hiddenAt) {
+          throw new ConflictException(HIDDEN);
+        }
+        // The same review sent again would delete the AI output, and pay to embed
+        // the branch again, for nothing
+        if (!isChanged(review, changes)) {
+          return { review, updated: null };
+        }
 
-      const updated = await tx.review.update({
-        where: { id, restaurantId: review.restaurantId },
-        data: { ...changes, editedAt: now },
-        select: myReviewSelect,
+        const updated = await tx.review.update({
+          where: { id, restaurantId: review.restaurantId },
+          data: { ...changes, editedAt: now },
+          select: myReviewSelect,
+        });
+        await deleteOutputFrom(tx, review);
+        await deleteAnalysisOf(tx, review);
+        await recalculateRating(tx, branchOf(review));
+        return { review, updated };
       });
-      await deleteOutputFrom(tx, review);
-      await deleteAnalysisOf(tx, review);
-      await recalculateRating(tx, branchOf(review));
-      return { review, updated };
-    });
     if (!updated) return toMyReview(review);
 
     void this.queueBranch(review);
@@ -131,18 +135,20 @@ export class ReviewsService {
     id: string,
     now: Date = new Date(),
   ): Promise<void> {
-    const review = await this.prisma.$transaction(async (tx) => {
-      const review = await this.lockOwnReview(tx, userId, id);
+    const review = await this.prisma
+      .actingAs({ userId })
+      .$transaction(async (tx) => {
+        const review = await this.lockOwnReview(tx, userId, id);
 
-      await tx.review.update({
-        where: { id, restaurantId: review.restaurantId },
-        data: { deletedAt: now },
-        select: { id: true },
+        await tx.review.update({
+          where: { id, restaurantId: review.restaurantId },
+          data: { deletedAt: now },
+          select: { id: true },
+        });
+        await deleteOutputFrom(tx, review);
+        await recalculateRating(tx, branchOf(review));
+        return review;
       });
-      await deleteOutputFrom(tx, review);
-      await recalculateRating(tx, branchOf(review));
-      return review;
-    });
 
     void this.queueBranch(review);
   }
@@ -190,7 +196,9 @@ export class ReviewsService {
     }
     const { restaurantId, ...summary } = branch;
 
-    if (await this.isStaff(this.prisma, userId, restaurantId)) {
+    if (
+      await this.isStaff(this.prisma.actingAs({ userId }), userId, restaurantId)
+    ) {
       return {
         branch: summary,
         status: 'OWN_RESTAURANT',

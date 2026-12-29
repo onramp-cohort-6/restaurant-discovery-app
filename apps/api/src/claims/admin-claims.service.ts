@@ -168,72 +168,75 @@ export class AdminClaimsService {
     seen: ClaimVersion,
   ): Promise<string> {
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        const claim = await tx.claim.findUnique({
-          where: { id },
-          select: { restaurantId: true, claimantId: true },
-        });
-        if (!claim) throw new NotFoundException('Claim not found.');
-        const { restaurantId, claimantId } = claim;
+      // As the admin, who may read and create any membership
+      return await this.prisma
+        .actingAs({ userId: adminId })
+        .$transaction(async (tx) => {
+          const claim = await tx.claim.findUnique({
+            where: { id },
+            select: { restaurantId: true, claimantId: true },
+          });
+          if (!claim) throw new NotFoundException('Claim not found.');
+          const { restaurantId, claimantId } = claim;
 
-        // First, because it locks the restaurant: of two approvals racing, the
-        // second waits here and then finds claimedAt already set
-        const claimed = await tx.restaurant.updateMany({
-          where: { id: restaurantId, claimedAt: null },
-          data: { claimedAt: new Date() },
-        });
-        if (claimed.count === 0) {
-          throw new ConflictException(
-            'This restaurant has already been claimed.',
-          );
-        }
+          // First, because it locks the restaurant: of two approvals racing, the
+          // second waits here and then finds claimedAt already set
+          const claimed = await tx.restaurant.updateMany({
+            where: { id: restaurantId, claimedAt: null },
+            data: { claimedAt: new Date() },
+          });
+          if (claimed.count === 0) {
+            throw new ConflictException(
+              'This restaurant has already been claimed.',
+            );
+          }
 
-        const claimant = await lockClaimant(tx, claimantId);
+          const claimant = await lockClaimant(tx, claimantId);
 
-        // After both locks: a claim that changed since the admin opened it
-        // rolls the whole approval back
-        const approved = await tx.claim.updateMany({
-          where: {
-            id,
-            status: { in: OPEN_CLAIM_STATUSES },
-            updatedAt: new Date(seen.updatedAt),
-          },
-          data: decision('APPROVED', adminId, null),
-        });
-        if (approved.count === 0) {
-          await this.throwRefusal(tx, id, OPEN_CLAIM_STATUSES);
-        }
+          // After both locks: a claim that changed since the admin opened it
+          // rolls the whole approval back
+          const approved = await tx.claim.updateMany({
+            where: {
+              id,
+              status: { in: OPEN_CLAIM_STATUSES },
+              updatedAt: new Date(seen.updatedAt),
+            },
+            data: decision('APPROVED', adminId, null),
+          });
+          if (approved.count === 0) {
+            await this.throwRefusal(tx, id, OPEN_CLAIM_STATUSES);
+          }
 
-        // The claimant's account may have changed since they sent the claim
-        const membership = await tx.membership.findFirst({
-          where: { userId: claimantId },
-          select: { id: true },
-        });
-        if (membership) {
-          throw new ConflictException(
-            'The claimant already belongs to a restaurant.',
-          );
-        }
-        if (claimant?.role !== 'MEMBER' || claimant.suspendedAt) {
-          throw new ConflictException(
-            "The claimant's account can't own a restaurant: it is suspended or an admin.",
-          );
-        }
+          // The claimant's account may have changed since they sent the claim
+          const membership = await tx.membership.findFirst({
+            where: { userId: claimantId },
+            select: { id: true },
+          });
+          if (membership) {
+            throw new ConflictException(
+              'The claimant already belongs to a restaurant.',
+            );
+          }
+          if (claimant?.role !== 'MEMBER' || claimant.suspendedAt) {
+            throw new ConflictException(
+              "The claimant's account can't own a restaurant: it is suspended or an admin.",
+            );
+          }
 
-        await tx.membership.create({
-          data: { userId: claimantId, restaurantId, role: 'OWNER' },
-        });
-        await tx.claim.updateMany({
-          where: {
-            restaurantId,
-            id: { not: id },
-            status: { in: OPEN_CLAIM_STATUSES },
-          },
-          data: decision('REJECTED', adminId, ANOTHER_CLAIM_APPROVED),
-        });
+          await tx.membership.create({
+            data: { userId: claimantId, restaurantId, role: 'OWNER' },
+          });
+          await tx.claim.updateMany({
+            where: {
+              restaurantId,
+              id: { not: id },
+              status: { in: OPEN_CLAIM_STATUSES },
+            },
+            data: decision('REJECTED', adminId, ANOTHER_CLAIM_APPROVED),
+          });
 
-        return restaurantId;
-      });
+          return restaurantId;
+        });
     } catch (error) {
       // Membership_one_owner_per_user or _per_restaurant
       if (

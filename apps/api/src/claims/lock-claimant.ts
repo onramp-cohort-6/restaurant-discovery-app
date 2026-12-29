@@ -1,4 +1,7 @@
+import { ForbiddenException } from '@nestjs/common';
 import type { Prisma, User } from '@repo/db';
+
+export const NO_LONGER_ADMIN = 'You no longer have admin access.';
 
 /**
  * Locks the claimant's account until the transaction ends, so submitting a
@@ -19,4 +22,17 @@ export async function lockClaimant(
     Pick<User, 'role' | 'suspendedAt'>[]
   >`SELECT "role", "suspendedAt" FROM "User" WHERE "id" = ${claimantId} FOR NO KEY UPDATE`;
   return claimant;
+}
+
+/**
+ * Checks an admin's own account, once locked: they may have been suspended or
+ * demoted since the request came in. Row-level security would then hide the
+ * memberships a rule depends on, and the rule would pass.
+ */
+export function assertActiveAdmin(
+  admin: Pick<User, 'role' | 'suspendedAt'> | undefined,
+): void {
+  if (admin?.role !== 'SUPER_ADMIN' || admin.suspendedAt) {
+    throw new ForbiddenException(NO_LONGER_ADMIN);
+  }
 }

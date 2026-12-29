@@ -68,42 +68,45 @@ export class ClaimsService {
     const claimId = randomUUID();
     return this.withUploads(claimId, files, async (documents) => {
       try {
-        return await this.prisma.$transaction(async (tx) => {
-          // Waits for an approval in progress, and makes the next one wait for
-          // this claim, so no open claim is left on a claimed restaurant
-          const [restaurant] = await tx.$queryRaw<
-            { claimedAt: Date | null }[]
-          >`SELECT "claimedAt" FROM "Restaurant" WHERE "id" = ${input.restaurantId} FOR SHARE`;
-          if (!restaurant) throw new NotFoundException('Restaurant not found.');
-          if (restaurant.claimedAt) {
-            throw new ConflictException(ALREADY_CLAIMED);
-          }
+        return await this.prisma
+          .actingAs({ userId: claimantId })
+          .$transaction(async (tx) => {
+            // Waits for an approval in progress, and makes the next one wait for
+            // this claim, so no open claim is left on a claimed restaurant
+            const [restaurant] = await tx.$queryRaw<
+              { claimedAt: Date | null }[]
+            >`SELECT "claimedAt" FROM "Restaurant" WHERE "id" = ${input.restaurantId} FOR SHARE`;
+            if (!restaurant)
+              throw new NotFoundException('Restaurant not found.');
+            if (restaurant.claimedAt) {
+              throw new ConflictException(ALREADY_CLAIMED);
+            }
 
-          // Their other claim may have been approved during the upload
-          const claimant = await lockClaimant(tx, claimantId);
-          if (claimant?.suspendedAt) {
-            throw new ForbiddenException('This account is suspended.');
-          }
-          // Or an admin may have made them one
-          if (claimant?.role !== 'MEMBER') {
-            throw new ForbiddenException(ADMIN_CLAIMANT);
-          }
-          const membership = await tx.membership.findFirst({
-            where: { userId: claimantId },
-            select: { id: true },
-          });
-          if (membership) throw new ForbiddenException(ALREADY_A_MEMBER);
+            // Their other claim may have been approved during the upload
+            const claimant = await lockClaimant(tx, claimantId);
+            if (claimant?.suspendedAt) {
+              throw new ForbiddenException('This account is suspended.');
+            }
+            // Or an admin may have made them one
+            if (claimant?.role !== 'MEMBER') {
+              throw new ForbiddenException(ADMIN_CLAIMANT);
+            }
+            const membership = await tx.membership.findFirst({
+              where: { userId: claimantId },
+              select: { id: true },
+            });
+            if (membership) throw new ForbiddenException(ALREADY_A_MEMBER);
 
-          return tx.claim.create({
-            data: {
-              id: claimId,
-              claimantId,
-              ...input,
-              documents: { create: documents },
-            },
-            select: claimSelect,
+            return tx.claim.create({
+              data: {
+                id: claimId,
+                claimantId,
+                ...input,
+                documents: { create: documents },
+              },
+              select: claimSelect,
+            });
           });
-        });
       } catch (error) {
         // Claim_one_open_claim_per_user: a second request won the race
         if (
@@ -192,7 +195,7 @@ export class ClaimsService {
         where: { id: restaurantId },
         select: { claimedAt: true },
       }),
-      this.prisma.membership.findFirst({
+      this.prisma.actingAs({ userId: claimantId }).membership.findFirst({
         where: { userId: claimantId },
         select: { id: true },
       }),

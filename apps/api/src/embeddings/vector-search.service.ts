@@ -81,10 +81,14 @@ export class VectorSearchService {
     // The HNSW index looks at the nearest 40 vectors and filters afterwards,
     // so a filter could leave fewer results than asked for. Iterative scans
     // (pgvector 0.8) keep reading until the limit is met, in exact order.
-    const [, rows] = await this.prisma.$transaction([
-      this.prisma.$executeRaw`SET LOCAL hnsw.iterative_scan = strict_order`,
-      this.prisma.$queryRaw<VectorMatch[]>(select),
-    ]);
+    const db =
+      scope.kind === 'public'
+        ? this.prisma
+        : this.prisma.actingAs({ restaurantId: scope.restaurantId });
+    const rows = await db.$transaction(async (tx) => {
+      await tx.$executeRaw`SET LOCAL hnsw.iterative_scan = strict_order`;
+      return tx.$queryRaw<VectorMatch[]>(select);
+    });
     return rows.map(({ id, distance }) => ({ id, distance: Number(distance) }));
   }
 

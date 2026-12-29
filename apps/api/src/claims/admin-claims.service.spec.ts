@@ -9,6 +9,7 @@ import { CLAIMS_QUEUE } from './claims.constants';
 describe('AdminClaimsService', () => {
   let service: AdminClaimsService;
   const prisma = {
+    actingAs: jest.fn(),
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
     restaurant: { updateMany: jest.fn() },
@@ -40,6 +41,7 @@ describe('AdminClaimsService', () => {
   beforeEach(async () => {
     jest.resetAllMocks();
     jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    prisma.actingAs.mockReturnValue(prisma);
     prisma.$transaction.mockImplementation(
       (run: (tx: typeof prisma) => unknown) => run(prisma),
     );
