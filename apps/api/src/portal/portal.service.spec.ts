@@ -18,6 +18,7 @@ describe('PortalService', () => {
     $transaction: jest.fn(),
     restaurant: { findUnique: jest.fn(), update: jest.fn() },
     branch: { count: jest.fn(), findUnique: jest.fn() },
+    review: { count: jest.fn() },
   };
   // The logo transaction locks the row on PrismaService, not the tenant client
   const lockTx = { $queryRaw: jest.fn(), restaurant: db.restaurant };
@@ -55,6 +56,7 @@ describe('PortalService', () => {
     lockTx.$queryRaw.mockResolvedValue([{ logoPath: current.logoPath }]);
     db.restaurant.findUnique.mockResolvedValue(current);
     db.branch.count.mockResolvedValue(2);
+    db.review.count.mockResolvedValue(3);
     storage.getDownloadUrl.mockResolvedValue('https://files/logo');
     storage.upload.mockResolvedValue({
       key: 'restaurants/restaurant-1/logo/new',
@@ -94,6 +96,7 @@ describe('PortalService', () => {
           branchCount: 1,
         },
         branch: { id: 'b-1', name: 'Hamra' },
+        needsReplyCount: 3,
       });
       expect(prisma.forTenant).toHaveBeenCalledWith(manager);
     });

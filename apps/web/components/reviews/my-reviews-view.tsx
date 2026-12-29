@@ -14,7 +14,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { DeleteReviewDialog } from './delete-review-dialog';
 import { RatingBadge } from './rating-badge';
 import { ReviewForm } from './review-form';
-import { SCORES } from './scores';
+import { ReviewReplyBox } from './review-reply';
+import { ScoreChips } from './score-chips';
 import { GHOST_BUTTON, PRIMARY_BUTTON } from './styles';
 
 const CARD = 'rounded-[20px] border border-line bg-white p-5';
@@ -200,7 +201,6 @@ function ReviewCard({
   onDelete: (review: MyReview) => Promise<void>;
 }) {
   const { branch } = review;
-  const scores = SCORES.filter(({ field }) => review[field] !== null);
 
   return (
     <article className="flex flex-col gap-3">
@@ -234,18 +234,7 @@ function ReviewCard({
         </RatingBadge>
       </div>
 
-      {scores.length > 0 && (
-        <ul aria-label="Scores" className="flex flex-wrap gap-1.5">
-          {scores.map(({ field, label }) => (
-            <li
-              key={field}
-              className="inline-flex h-[26px] items-center rounded-full bg-sand px-2.5 text-[13px] font-medium whitespace-nowrap text-[#4a3e35]"
-            >
-              {label} {review[field]}
-            </li>
-          ))}
-        </ul>
-      )}
+      <ScoreChips review={review} />
 
       {review.hidden && (
         <p className="rounded-[14px] bg-terracotta-soft px-4 py-3 text-sm">
@@ -256,7 +245,7 @@ function ReviewCard({
       <p className="text-[15px] leading-[1.55] wrap-anywhere whitespace-pre-line">
         {review.body}
       </p>
-      {/* The restaurant's reply goes here (Reviews inbox and replies, M2) */}
+      {review.reply && <ReviewReplyBox reply={review.reply} />}
 
       {isOwnRestaurant ? (
         <p className="text-sm text-ink-muted">

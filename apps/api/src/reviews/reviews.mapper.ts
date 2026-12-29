@@ -1,5 +1,6 @@
 import type { Prisma } from '@repo/db';
 import type { MyReview } from '@repo/contracts';
+import { replySelect, toReviewReply } from './review-reply';
 
 export const myReviewSelect = {
   id: true,
@@ -15,6 +16,7 @@ export const myReviewSelect = {
   hiddenAt: true,
   createdAt: true,
   editedAt: true,
+  reply: { select: replySelect },
 } satisfies Prisma.ReviewSelect;
 
 type MyReviewRow = Prisma.ReviewGetPayload<{ select: typeof myReviewSelect }>;
@@ -37,5 +39,6 @@ export function toMyReview(row: MyReviewRow): MyReview {
     hidden: row.hiddenAt !== null,
     createdAt: row.createdAt,
     editedAt: row.editedAt,
+    reply: row.reply && toReviewReply(row.reply),
   };
 }

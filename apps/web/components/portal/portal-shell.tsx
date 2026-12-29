@@ -30,9 +30,9 @@ interface PortalPage {
   ownerOnly?: boolean;
 }
 
-// The design's portal pages. Settings, branches and staff exist; the others
-// are listed so the portal reads as the design does, and link once they land:
-// the dashboard, reviews and analytics (Dev 2).
+// The design's portal pages. Settings, branches, reviews and staff exist; the
+// others are listed so the portal reads as the design does, and link once they
+// land: the dashboard and analytics (Dev 2).
 const PAGES: PortalPage[] = [
   {
     title: 'Restaurant settings',
@@ -41,11 +41,11 @@ const PAGES: PortalPage[] = [
     ownerOnly: true,
   },
   { title: 'Branches', url: '/portal/branches', icon: MapPin },
+  { title: 'Reviews', url: '/portal/reviews', icon: MessageSquare },
   { title: 'Staff', url: '/portal/staff', icon: Users, ownerOnly: true },
 ];
 const COMING: PortalPage[] = [
   { title: 'Dashboard', url: '/portal/dashboard', icon: LayoutDashboard },
-  { title: 'Reviews', url: '/portal/reviews', icon: MessageSquare },
   {
     title: 'Analytics and insights',
     url: '/portal/analytics',
@@ -162,6 +162,8 @@ function PortalSidebar({
         {context &&
           PAGES.filter(visible).map(({ title, url, icon: Icon }) => {
             const active = pathname.startsWith(url);
+            const waiting =
+              url === '/portal/reviews' ? context.needsReplyCount : 0;
             return (
               <Link
                 key={url}
@@ -174,6 +176,12 @@ function PortalSidebar({
               >
                 <Icon className="size-4" aria-hidden />
                 {title}
+                {waiting > 0 && (
+                  <span className="ml-auto rounded-full bg-terracotta px-2 py-0.5 text-xs font-bold text-white">
+                    {waiting}
+                    <span className="sr-only"> waiting for a reply</span>
+                  </span>
+                )}
               </Link>
             );
           })}

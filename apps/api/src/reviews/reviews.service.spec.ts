@@ -60,6 +60,7 @@ describe('ReviewsService', () => {
     hiddenAt: null,
     createdAt: new Date('2026-12-19T12:00:00Z'),
     editedAt: null,
+    reply: null,
   };
   // The review as lockOwnReview() reads it under the lock
   const own = { ...row, branchId: 'branch-1', restaurantId: 'restaurant-1' };
@@ -448,6 +449,24 @@ describe('ReviewsService', () => {
       );
       expect(result).toMatchObject({ total: 11, page: 2, pageSize: 10 });
       expect(result.items[0]?.hidden).toBe(true);
+    });
+
+    it('shows the restaurant’s reply, with who wrote it', async () => {
+      const reply = { body: 'Thank you!', createdAt: NOW };
+      prisma.review.findMany.mockResolvedValue([
+        { ...row, reply: { ...reply, author: { name: 'Rami Aoun' } } },
+        { ...row, reply: { ...reply, author: null } }, // Account deleted
+        row,
+      ]);
+      prisma.review.count.mockResolvedValue(3);
+
+      const { items } = await service.findMine('user-1', { page: 1 });
+
+      expect(items.map((item) => item.reply)).toEqual([
+        { ...reply, authorName: 'Rami' },
+        { ...reply, authorName: null },
+        null,
+      ]);
     });
   });
 

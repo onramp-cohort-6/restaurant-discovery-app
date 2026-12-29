@@ -1,6 +1,6 @@
 import { Prisma } from '@repo/db';
 import type { Review, ReviewSort } from '@repo/contracts';
-import { reviewAuthorName } from './review-author';
+import { replyAuthorName, reviewAuthorName } from './review-author';
 
 // Reviews on a branch page, read through VisibleReview (not deleted, not
 // hidden) like every public review read
@@ -88,12 +88,8 @@ export function toReview(row: ReviewRow): Review {
         ? {
             body: row.replyBody,
             createdAt: row.replyCreatedAt,
-            authorName: firstName(row.replyAuthorName),
+            authorName: replyAuthorName(row.replyAuthorName),
           }
         : null,
   };
-}
-
-function firstName(name: string | null): string | null {
-  return name?.trim().split(/\s+/)[0] || null;
 }
