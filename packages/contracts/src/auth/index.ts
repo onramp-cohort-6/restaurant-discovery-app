@@ -3,3 +3,5 @@ export * from './magic-link.response';
 export * from './magic-link-verify.request';
 export * from './magic-link-verify.response';
 export * from './logout.response';
+export * from './sign-up.request';
+export * from './sign-up.response';

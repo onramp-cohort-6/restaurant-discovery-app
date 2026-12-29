@@ -12,7 +12,7 @@ import { SessionService } from './session.service';
 import { MAIL_QUEUE, MAIL_JOBS } from '../mail/mail.constants';
 import { toUserResponse } from './to-user-response';
 import type { TenantMembership } from './membership.service';
-import type { MeResponse, UserResponse } from '@repo/contracts';
+import type { MeResponse, SignUpRequest, UserResponse } from '@repo/contracts';
 import type { User } from '@repo/db';
 
 const MAGIC_LINK_EXPIRY_MINUTES = 15;
@@ -26,6 +26,35 @@ export class AuthService {
     private readonly sessionService: SessionService,
     @InjectQueue(MAIL_QUEUE) private readonly mailQueue: Queue,
   ) {}
+
+  /**
+   * Creates an unconfirmed diner account and emails its first sign-in link.
+   * An email that already has an account gets the same answer, so sign-up
+   * can't be used to find out who is registered.
+   */
+  async signUp({
+    firstName,
+    lastName,
+    email,
+  }: SignUpRequest): Promise<{ success: boolean }> {
+    const name = `${firstName} ${lastName}`;
+    // One statement, so two sign-ups at once can't both create the account
+    const { count } = await this.prisma.user.createMany({
+      data: [{ email, name }],
+      skipDuplicates: true,
+    });
+
+    if (count === 0) {
+      // Nobody has proved they own an unconfirmed address, so the latest
+      // sign-up wins. A confirmed account is never changed here.
+      await this.prisma.user.updateMany({
+        where: { email, isConfirmed: false, suspendedAt: null },
+        data: { name },
+      });
+    }
+
+    return this.requestMagicLink(email);
+  }
 
   /**
    * Request a magic link for the given email
@@ -82,7 +111,9 @@ export class AuthService {
     await this.mailQueue.add(MAIL_JOBS.SEND_MAGIC_LINK, {
       email: user.email,
       magicLink: magicLinkUrl,
-      userName: user.name,
+      // Anyone can type a name and someone else's email at sign-up, so the name
+      // stays out of the email until the address is confirmed
+      userName: user.isConfirmed ? user.name : undefined,
     });
 
     this.logger.log(`Magic link queued for user ${user.id}`);
@@ -154,13 +185,21 @@ export class AuthService {
 
   /**
    * The signed-in user for /auth/me, with the restaurant they work for (the
-   * membership the AuthGuard loaded), so the web app can tell staff apart
+   * membership the AuthGuard loaded), so the web app can tell staff apart, and
+   * whether a diner still has to pick favourite cuisines
    */
   async getMe(
     user: User,
     membership: TenantMembership | null,
   ): Promise<MeResponse> {
-    if (!membership) return { ...toUserResponse(user), membership: null };
+    if (!membership) {
+      const needsCuisines =
+        user.role === 'MEMBER' &&
+        (await this.prisma.userCuisine.count({
+          where: { userId: user.id },
+        })) === 0;
+      return { ...toUserResponse(user), membership: null, needsCuisines };
+    }
 
     const restaurant = await this.prisma.restaurant.findUniqueOrThrow({
       where: { id: membership.restaurantId },
@@ -173,6 +212,7 @@ export class AuthService {
         restaurantName: restaurant.name,
         role: membership.role,
       },
+      needsCuisines: false,
     };
   }
 

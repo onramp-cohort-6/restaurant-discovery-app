@@ -20,12 +20,15 @@ import {
 import {
   magicLinkRequestSchema,
   magicLinkVerifyRequestSchema,
+  signUpRequestSchema,
   type LogoutResponse,
   type MagicLinkRequest,
   type MagicLinkResponse,
   type MagicLinkVerifyRequest,
   type MagicLinkVerifyResponse,
   type MeResponse,
+  type SignUpRequest,
+  type SignUpResponse,
 } from '@repo/contracts';
 import type { User } from '@repo/db';
 import { ZodValidationPipe } from '../common/pipes';
@@ -34,6 +37,17 @@ import { RateLimit } from '../rate-limit';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  // Sends the same email as sign-in, so they share one limit
+  @Public()
+  @RateLimit('magic-link')
+  @Post('sign-up')
+  @HttpCode(HttpStatus.OK)
+  async signUp(
+    @Body(new ZodValidationPipe(signUpRequestSchema)) body: SignUpRequest,
+  ): Promise<SignUpResponse> {
+    return this.authService.signUp(body);
+  }
 
   @Public()
   @RateLimit('magic-link')
