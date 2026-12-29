@@ -10,22 +10,9 @@ import type {
 } from '@repo/contracts';
 import { PORTAL_STAFF_KEY } from '@/hooks/use-portal-staff';
 import { apiDelete, apiPatch } from '@/lib/api';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { PickMenu } from '@/components/discover/pick-menu';
 import { branchOptions } from './add-manager-form';
-import {
-  PRIMARY_BUTTON,
-  SECONDARY_BUTTON,
-  Spinner,
-  errorMessage,
-} from './portal-ui';
+import { ConfirmDialog } from './confirm-dialog';
 
 interface ManagerDialogProps {
   member: PortalStaffMember;
@@ -45,7 +32,7 @@ export function MoveManagerDialog({
   const target = branches.find((branch) => branch.id === branchId);
 
   return (
-    <ManagerDialog
+    <ConfirmDialog
       title={`Move ${member.name}`}
       description="They manage one branch at a time. The change applies at once: they lose access to the old branch."
       action="Move manager"
@@ -70,7 +57,7 @@ export function MoveManagerDialog({
         onChange={setBranchId}
         className="min-h-11 w-full"
       />
-    </ManagerDialog>
+    </ConfirmDialog>
   );
 }
 
@@ -81,7 +68,7 @@ export function RemoveManagerDialog({
   onCloseAutoFocus,
 }: ManagerDialogProps) {
   return (
-    <ManagerDialog
+    <ConfirmDialog
       title={`Remove ${member.name}?`}
       description={`They lose access to ${member.branch?.name ?? 'the restaurant'} at once. Their Tawla account stays, and you can add them again.`}
       action="Remove manager"
@@ -96,69 +83,5 @@ export function RemoveManagerDialog({
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
     />
-  );
-}
-
-function ManagerDialog({
-  title,
-  description,
-  action,
-  disabled = false,
-  run,
-  onClose,
-  onCloseAutoFocus,
-  children,
-}: {
-  title: string;
-  description: string;
-  action: string;
-  disabled?: boolean;
-  run: () => Promise<void>;
-  onClose: () => void;
-  onCloseAutoFocus: (event: Event) => void;
-  children?: React.ReactNode;
-}) {
-  const [busy, setBusy] = useState(false);
-
-  const confirm = async () => {
-    setBusy(true);
-    try {
-      await run();
-      onClose();
-    } catch (error) {
-      toast.error(errorMessage(error));
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        {children}
-        <DialogFooter>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onClose}
-            className={SECONDARY_BUTTON}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={busy || disabled}
-            onClick={() => void confirm()}
-            className={PRIMARY_BUTTON}
-          >
-            <Spinner show={busy} />
-            {action}
-          </button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

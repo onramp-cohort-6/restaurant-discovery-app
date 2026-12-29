@@ -15,3 +15,9 @@ export function reviewAuthorName(row: {
   const [first = '', last = ''] = row.userName.trim().split(/\s+/);
   return last ? `${first} ${last.charAt(0).toUpperCase()}.` : first || null;
 }
+
+// How the staff member who replied appears: their first name, or null once
+// their account is deleted
+export function replyAuthorName(name: string | null): string | null {
+  return name?.trim().split(/\s+/)[0] || null;
+}

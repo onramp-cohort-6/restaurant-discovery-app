@@ -13,5 +13,6 @@ export const portalContextResponseSchema = z.object({
   }),
   // A manager's branch; null for an owner
   branch: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  needsReplyCount: z.number().int(), // Reviews waiting for a reply
 });
 export type PortalContextResponse = z.infer<typeof portalContextResponseSchema>;

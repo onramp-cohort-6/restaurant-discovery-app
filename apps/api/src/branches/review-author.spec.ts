@@ -1,4 +1,4 @@
-import { reviewAuthorName } from './review-author';
+import { replyAuthorName, reviewAuthorName } from './review-author';
 
 describe('reviewAuthorName', () => {
   const diner = (userName: string | null) =>
@@ -26,5 +26,16 @@ describe('reviewAuthorName', () => {
         userName: null,
       }),
     ).toBe('Karl M.');
+  });
+});
+
+describe('replyAuthorName', () => {
+  it('shows the first name of the staff member who replied', () => {
+    expect(replyAuthorName(' Rami  Aoun ')).toBe('Rami');
+  });
+
+  it('is null once their account is deleted', () => {
+    expect(replyAuthorName(null)).toBeNull();
+    expect(replyAuthorName('  ')).toBeNull();
   });
 });

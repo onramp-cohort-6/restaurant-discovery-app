@@ -77,6 +77,17 @@ export function formatDate(date: string | Date): string {
   return reviewDate.format(new Date(date));
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// "Today", "Yesterday" or "Dec 1, 2026", by Beirut's calendar
+export function formatDay(date: string | Date): string {
+  const day = formatDate(date);
+  const now = new Date();
+  if (day === formatDate(now)) return 'Today';
+  const yesterday = formatDate(new Date(now.getTime() - DAY_MS));
+  return day === yesterday ? 'Yesterday' : day;
+}
+
 // "820 KB", "1.2 MB": a file's size, as the claim form shows it
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;

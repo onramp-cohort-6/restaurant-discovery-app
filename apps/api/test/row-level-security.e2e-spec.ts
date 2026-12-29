@@ -461,7 +461,7 @@ describe('Row-level security (e2e)', () => {
       expect(await db.reviewEmbedding.count()).toBe(0);
     });
 
-    // Dev 2's reply endpoint isn't there yet, so this tests the client it will use
+    // The client itself: portal-reviews.e2e-spec.ts tests the reply endpoints
     it('keeps A’s staff from replying to B’s reviews', async () => {
       for (const branchId of [null, a.branchId]) {
         const db = api.forTenant({ restaurantId: a.id, branchId });

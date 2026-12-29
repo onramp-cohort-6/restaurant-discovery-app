@@ -11,6 +11,7 @@ import { StorageService } from '../storage/storage.service';
 import { afterCommit } from './after-commit';
 import type { EditorScope } from './editor-scope';
 import { PortalCatalogueService } from './portal-catalogue.service';
+import { inboxTab } from './portal-reviews.service';
 
 const RESTAURANT_NOT_FOUND = 'Restaurant not found.';
 
@@ -33,19 +34,21 @@ export class PortalService {
     membership: TenantMembership,
   ): Promise<PortalContextResponse> {
     const db = this.prisma.forTenant(membership);
-    const [restaurant, branchCount, branch] = await Promise.all([
-      db.restaurant.findUnique({
-        where: { id: membership.restaurantId },
-        select: { id: true, name: true, logoPath: true },
-      }),
-      db.branch.count({ where: { archivedAt: null } }),
-      membership.branchId
-        ? db.branch.findUnique({
-            where: { id: membership.branchId },
-            select: { id: true, name: true },
-          })
-        : null,
-    ]);
+    const [restaurant, branchCount, branch, needsReplyCount] =
+      await Promise.all([
+        db.restaurant.findUnique({
+          where: { id: membership.restaurantId },
+          select: { id: true, name: true, logoPath: true },
+        }),
+        db.branch.count({ where: { archivedAt: null } }),
+        membership.branchId
+          ? db.branch.findUnique({
+              where: { id: membership.branchId },
+              select: { id: true, name: true },
+            })
+          : null,
+        db.review.count({ where: inboxTab('NEEDS_REPLY') }),
+      ]);
     if (!restaurant) throw new NotFoundException(RESTAURANT_NOT_FOUND);
 
     return {
@@ -57,6 +60,7 @@ export class PortalService {
         branchCount,
       },
       branch,
+      needsReplyCount,
     };
   }
 

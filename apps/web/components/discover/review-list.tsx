@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { ReviewReplyBox } from '@/components/reviews/review-reply';
 import { StarIcon } from './icons';
 
 const SORT_LABELS: Record<ReviewSort, string> = {
@@ -212,15 +213,7 @@ function ReviewItem({ review }: { review: Review }) {
         {review.body}
       </p>
       {review.reply && (
-        <div className="flex max-w-[68ch] flex-col gap-1.5 rounded-[14px] bg-[#F6F1EA] px-4 py-3.5 text-sm leading-normal">
-          <span className="text-[13px] font-semibold">
-            Reply from {review.reply.authorName ?? 'the restaurant'} ·{' '}
-            {formatDate(review.reply.createdAt)}
-          </span>
-          <span className="wrap-break-word whitespace-pre-line">
-            {review.reply.body}
-          </span>
-        </div>
+        <ReviewReplyBox reply={review.reply} className="max-w-[68ch]" />
       )}
       {/* Dev 2's "Report and moderation" adds the Report button here */}
     </article>

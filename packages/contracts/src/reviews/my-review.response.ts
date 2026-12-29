@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { dateSchema } from '../common/date.schema';
+import { reviewReplySchema } from './review-reply.response';
 
 const ratingSchema = z.number().int().min(1).max(5);
 
@@ -23,5 +24,6 @@ export const myReviewSchema = z.object({
   hidden: z.boolean(),
   createdAt: dateSchema,
   editedAt: dateSchema.nullable(),
+  reply: reviewReplySchema.nullable(),
 });
 export type MyReview = z.infer<typeof myReviewSchema>;

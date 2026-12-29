@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { dateSchema } from '../common/date.schema';
+import { reviewReplySchema } from './review-reply.response';
 
 // One review as diners see it on a branch page
 export const reviewSchema = z.object({
@@ -12,13 +13,6 @@ export const reviewSchema = z.object({
   rating: z.number().int().min(1).max(5),
   body: z.string(),
   createdAt: dateSchema,
-  // The restaurant's public reply, if any
-  reply: z
-    .object({
-      body: z.string(),
-      createdAt: dateSchema,
-      authorName: z.string().nullable(), // First name, null once deleted
-    })
-    .nullable(),
+  reply: reviewReplySchema.nullable(),
 });
 export type Review = z.infer<typeof reviewSchema>;
