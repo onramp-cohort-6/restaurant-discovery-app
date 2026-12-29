@@ -2,11 +2,11 @@
 
 import { useRef, useState } from 'react';
 import type {
-  DateField,
   PortalReview,
   PortalReviewListResponse,
   PortalReviewReplyRequest,
   PortalReviewReplyUpdateRequest,
+  PortalReviewReplyVersion,
   PortalReviewStatus,
 } from '@repo/contracts';
 import { useUser } from '@/hooks/use-auth';
@@ -42,7 +42,21 @@ const TABS: {
 
 const ALL_BRANCHES = 'ALL';
 
+type Reply = NonNullable<PortalReview['reply']>;
+
 const authorOf = (review: PortalReview) => review.authorName ?? 'Former diner';
+
+// The version of a reply the user saw: its edit or delete is refused if someone
+// else has changed it since
+const versionOf = ({ updatedAt }: Reply): PortalReviewReplyVersion => ({
+  updatedAt: new Date(updatedAt).toISOString(),
+});
+
+// Gives `element` the keyboard focus once the control that had it is gone, such
+// as a form that was sent. Someone already typing in another form keeps it.
+function catchFocus(element: HTMLElement | null, options?: FocusOptions) {
+  if (document.activeElement === document.body) element?.focus(options);
+}
 
 // "Reviews", design Option A: what diners wrote, and the restaurant's one
 // public reply to each. An owner sees every branch, a manager their own.
@@ -73,7 +87,11 @@ function Inbox({ userId }: { userId: string }) {
   const actions = useReplyActions();
   // Unfinished replies by review, so a look at another tab doesn't lose one
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [deleting, setDeleting] = useState<PortalReview | null>(null);
+  // The reply to delete, as it was when Delete was clicked
+  const [deleting, setDeleting] = useState<{
+    review: PortalReview;
+    reply: Reply;
+  } | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement>(null); // The Delete button of the dialog
 
@@ -81,7 +99,7 @@ function Inbox({ userId }: { userId: string }) {
     setDrafts((all) => ({ ...all, [review.id]: text }));
   // A review that changes tab takes the focused button with it, so the title
   // gets the keyboard focus, without scrolling away from the list
-  const focusTitle = () => title.current?.focus({ preventScroll: true });
+  const focusTitle = () => catchFocus(title.current, { preventScroll: true });
 
   const post = async (
     review: PortalReview,
@@ -91,6 +109,19 @@ function Inbox({ userId }: { userId: string }) {
     setDraft(review, '');
     toast.success('Your reply is posted.');
     focusTitle();
+  };
+
+  const remove = async (review: PortalReview, seen: Reply) => {
+    try {
+      await actions.remove(review, versionOf(seen));
+    } catch (error) {
+      // Someone else changed or deleted it: show how it is now instead of asking
+      if (error instanceof ApiError && [404, 409].includes(error.status)) {
+        setDeleting(null);
+      }
+      throw error;
+    }
+    toast.success('The reply is deleted.');
   };
 
   return (
@@ -175,9 +206,9 @@ function Inbox({ userId }: { userId: string }) {
                 onDraft={(text) => setDraft(review, text)}
                 onPost={(reply) => post(review, reply)}
                 onEdit={(reply) => actions.edit(review, reply)}
-                onDelete={(button) => {
+                onDelete={(reply, button) => {
                   opener.current = button;
-                  setDeleting(review);
+                  setDeleting({ review, reply });
                 }}
               />
             </li>
@@ -198,12 +229,9 @@ function Inbox({ userId }: { userId: string }) {
       {deleting && (
         <ConfirmDialog
           title="Delete this reply?"
-          description={`Diners stop seeing it at once, and the review by ${authorOf(deleting)} goes back to “Needs reply”.`}
+          description={`Diners stop seeing it at once, and the review by ${authorOf(deleting.review)} goes back to “Needs reply”.`}
           action="Delete reply"
-          run={async () => {
-            await actions.remove(deleting);
-            toast.success('The reply is deleted.');
-          }}
+          run={() => remove(deleting.review, deleting.reply)}
           onClose={() => setDeleting(null)}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -229,7 +257,7 @@ function InboxReview({
   onDraft: (text: string) => void;
   onPost: (reply: PortalReviewReplyRequest) => Promise<void>;
   onEdit: (reply: PortalReviewReplyUpdateRequest) => Promise<void>;
-  onDelete: (button: HTMLElement) => void;
+  onDelete: (reply: Reply, button: HTMLElement) => void;
 }) {
   const { reply } = review;
   // The reply as it was when Edit was clicked: a list that reloads meanwhile
@@ -238,9 +266,9 @@ function InboxReview({
   const [edited, setEdited] = useState<typeof reply>();
   const author = authorOf(review);
 
-  const edit = async (changes: PortalReviewReplyRequest, seen: DateField) => {
+  const edit = async (changes: PortalReviewReplyRequest, seen: Reply) => {
     try {
-      await onEdit({ ...changes, updatedAt: new Date(seen).toISOString() });
+      await onEdit({ ...changes, ...versionOf(seen) });
     } catch (error) {
       // Someone else changed it: show their version instead of the form
       if (error instanceof ApiError && error.status === 409) setEdited(null);
@@ -284,7 +312,7 @@ function InboxReview({
           reviewId={review.id}
           author={author}
           text={edited.body}
-          onSave={(changes) => edit(changes, edited.updatedAt)}
+          onSave={(changes) => edit(changes, edited)}
           onCancel={() => setEdited(null)}
         />
       ) : (
@@ -293,7 +321,7 @@ function InboxReview({
           <div className="flex items-center gap-4">
             <button
               type="button"
-              autoFocus={edited === null}
+              ref={edited === null ? catchFocus : undefined}
               onClick={() => setEdited(reply)}
               aria-label={`Edit the reply to ${author}`}
               className={cn(SECONDARY_BUTTON, 'min-h-9 text-sm')}
@@ -302,7 +330,7 @@ function InboxReview({
             </button>
             <button
               type="button"
-              onClick={(event) => onDelete(event.currentTarget)}
+              onClick={(event) => onDelete(reply, event.currentTarget)}
               aria-label={`Delete the reply to ${author}`}
               className="min-h-9 text-sm font-semibold text-terracotta-dark hover:underline"
             >

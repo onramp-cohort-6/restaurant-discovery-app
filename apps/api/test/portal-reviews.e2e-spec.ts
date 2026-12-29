@@ -102,26 +102,37 @@ describe('Reviews inbox (e2e)', () => {
       .post(`/portal/reviews/${reviewId}/reply`)
       .set('Cookie', cookie)
       .send({ body });
-  // An edit by someone who saw the reply as it was at `updatedAt`
+  // An edit or a delete by someone who saw the reply as it was at `updatedAt`
   const editFrom = (
     { cookie }: Account,
     reviewId: string,
-    updatedAt: Date | undefined,
+    updatedAt = new Date(),
     body = 'Come back!',
   ) =>
     http()
       .patch(`/portal/reviews/${reviewId}/reply`)
       .set('Cookie', cookie)
-      .send({ body, updatedAt: updatedAt ?? new Date() });
-  // An edit by someone who has just opened it, so only the rules can refuse it
+      .send({ body, updatedAt });
+  const removeFrom = (
+    { cookie }: Account,
+    reviewId: string,
+    updatedAt = new Date(),
+  ) =>
+    http()
+      .delete(`/portal/reviews/${reviewId}/reply`)
+      .query({ updatedAt: updatedAt.toISOString() })
+      .set('Cookie', cookie);
+  // By someone who has just opened it, so only the rules can refuse it
   const edit = (account: Account, reviewId: string, body?: string) => ({
-    expect: async (status: number) => {
-      const [reply] = await storedReplies(reviewId);
-      return editFrom(account, reviewId, reply?.updatedAt, body).expect(status);
-    },
+    expect: async (status: number) =>
+      editFrom(account, reviewId, await versionOf(reviewId), body).expect(
+        status,
+      ),
   });
-  const remove = ({ cookie }: Account, reviewId: string) =>
-    http().delete(`/portal/reviews/${reviewId}/reply`).set('Cookie', cookie);
+  const remove = (account: Account, reviewId: string) => ({
+    expect: async (status: number) =>
+      removeFrom(account, reviewId, await versionOf(reviewId)).expect(status),
+  });
 
   const inbox = async (account: Account, query = '') =>
     portalReviewListResponseSchema.parse(
@@ -143,6 +154,8 @@ describe('Reviews inbox (e2e)', () => {
         updatedAt: true,
       },
     });
+  const versionOf = async (reviewId: string) =>
+    (await storedReplies(reviewId))[0]?.updatedAt;
 
   beforeAll(async () => {
     const moduleFixture = await Test.createTestingModule({
@@ -274,7 +287,7 @@ describe('Reviews inbox (e2e)', () => {
     const { hamra, owner, manager } = await createRestaurant();
     const review = await createReview(hamra);
     await reply(owner, review.id, 'Sorry about the wiat.').expect(201);
-    const opened = (await storedReplies(review.id))[0]?.updatedAt;
+    const opened = await versionOf(review.id);
 
     // Both open it, the manager saves first
     await editFrom(manager, review.id, opened, 'We hired two people.').expect(
@@ -288,11 +301,39 @@ describe('Reviews inbox (e2e)', () => {
     ]);
 
     // Having seen the manager's text, the owner can change it
-    const latest = (await storedReplies(review.id))[0]?.updatedAt;
+    const latest = await versionOf(review.id);
     const results = await Promise.all(
       ['One', 'Two'].map((text) => editFrom(owner, review.id, latest, text)),
     );
     expect(results.map(({ status }) => status).sort()).toEqual([200, 409]);
+  });
+
+  it('refuses to delete a reply a colleague has rewritten', async () => {
+    const { hamra, owner, manager } = await createRestaurant();
+    const review = await createReview(hamra);
+    await reply(owner, review.id, 'Sorry about the wait.').expect(201);
+    const opened = await versionOf(review.id);
+
+    // The owner still sees their own text when they delete it
+    await edit(manager, review.id, 'We hired two people.').expect(200);
+    await removeFrom(owner, review.id, opened).expect(409);
+    expect(await storedReplies(review.id)).toMatchObject([
+      { body: 'We hired two people.', authorId: manager.id },
+    ]);
+
+    // At the same moment, the first one wins and the other one is told
+    const latest = await versionOf(review.id);
+    const [edited, removed] = await Promise.all([
+      editFrom(manager, review.id, latest, 'We hired three.'),
+      removeFrom(owner, review.id, latest),
+    ]);
+    expect([
+      [200, 409],
+      [404, 204],
+    ]).toContainEqual([edited.status, removed.status]);
+    expect(await storedReplies(review.id)).toHaveLength(
+      edited.status === 200 ? 1 : 0,
+    );
   });
 
   describe('who gets in', () => {
@@ -467,12 +508,19 @@ describe('Reviews inbox (e2e)', () => {
       await reply(owner, review.id, body).expect(400);
       await edit(owner, review.id, body).expect(400);
     }
-    // An edit names the version it is based on
+    // An edit and a delete name the version they are based on
+    const path = `/portal/reviews/${review.id}/reply`;
     await http()
-      .patch(`/portal/reviews/${review.id}/reply`)
+      .patch(path)
       .set('Cookie', owner.cookie)
       .send({ body: 'Hi' })
       .expect(400);
+    for (const query of ['', '?updatedAt=yesterday']) {
+      await http()
+        .delete(path + query)
+        .set('Cookie', owner.cookie)
+        .expect(400);
+    }
     await reply(owner, 'not-an-id').expect(400);
     await reply(owner, randomUUID()).expect(404);
     expect(await storedReplies(review.id)).toEqual([]);

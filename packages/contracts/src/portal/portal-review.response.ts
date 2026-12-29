@@ -18,7 +18,7 @@ export const portalReviewSchema = z.object({
   body: z.string(),
   createdAt: dateSchema,
   editedAt: dateSchema.nullable(),
-  // Its updatedAt goes back with an edit
+  // Its updatedAt goes back with an edit or a delete
   reply: reviewReplySchema.extend({ updatedAt: dateSchema }).nullable(),
 });
 export type PortalReview = z.infer<typeof portalReviewSchema>;

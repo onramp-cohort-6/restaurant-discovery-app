@@ -15,11 +15,13 @@ import {
   portalReviewListQuerySchema,
   portalReviewReplyRequestSchema,
   portalReviewReplyUpdateRequestSchema,
+  portalReviewReplyVersionSchema,
   type PortalReview,
   type PortalReviewListQuery,
   type PortalReviewListResponse,
   type PortalReviewReplyRequest,
   type PortalReviewReplyUpdateRequest,
+  type PortalReviewReplyVersion,
 } from '@repo/contracts';
 import {
   CurrentMembership,
@@ -73,7 +75,9 @@ export class PortalReviewsController {
   removeReply(
     @CurrentMembership() membership: TenantMembership,
     @Param('id', ParseUUIDPipe) id: string,
+    @Query(new ZodValidationPipe(portalReviewReplyVersionSchema))
+    version: PortalReviewReplyVersion,
   ): Promise<void> {
-    return this.reviews.removeReply(membership, id);
+    return this.reviews.removeReply(membership, id, version);
   }
 }

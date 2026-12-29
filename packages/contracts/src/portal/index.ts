@@ -15,6 +15,7 @@ export * from './portal-review.response';
 export * from './portal-review-list.request';
 export * from './portal-review-list.response';
 export * from './portal-review-reply.request';
+export * from './portal-review-reply-version.request';
 export * from './portal-review-reply-update.request';
 export * from './portal-staff.response';
 export * from './portal-staff-add.request';

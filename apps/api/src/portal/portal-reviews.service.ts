@@ -11,6 +11,7 @@ import {
   type PortalReviewListResponse,
   type PortalReviewReplyRequest,
   type PortalReviewReplyUpdateRequest,
+  type PortalReviewReplyVersion,
   type PortalReviewStatus,
 } from '@repo/contracts';
 import type { TenantMembership } from '../auth/membership.service';
@@ -25,7 +26,7 @@ export const NOT_IN_INBOX = 'This review isn’t in your inbox any more.';
 export const ALREADY_REPLIED = 'This review already has a reply.';
 export const REPLY_NOT_FOUND = 'This reply isn’t there any more.';
 export const REPLY_CHANGED =
-  'This reply changed since you opened it. It now shows the latest version: make your change again.';
+  'This reply changed since you opened it. It now shows the latest version: check it, then try again.';
 
 /**
  * The reviews staff see and can answer: the ones diners see, on open branches.
@@ -162,19 +163,20 @@ export class PortalReviewsService {
     });
     const review = await this.find(db, reviewId);
     if (count === 1) return review;
-    throw review.reply
-      ? new ConflictException(REPLY_CHANGED)
-      : new NotFoundException(REPLY_NOT_FOUND);
+    throw refusal(review);
   }
 
+  /** Refused like an edit, so nobody deletes a text they haven't seen */
   async removeReply(
     membership: TenantMembership,
     reviewId: string,
+    { updatedAt }: PortalReviewReplyVersion,
   ): Promise<void> {
-    const { count } = await this.prisma
-      .forTenant(membership)
-      .reviewReply.deleteMany({ where: { reviewId, review: inInbox } });
-    if (count === 0) throw new NotFoundException(REPLY_NOT_FOUND);
+    const db = this.prisma.forTenant(membership);
+    const { count } = await db.reviewReply.deleteMany({
+      where: { reviewId, updatedAt: new Date(updatedAt), review: inInbox },
+    });
+    if (count === 0) throw refusal(await this.find(db, reviewId));
   }
 
   /** Answers 404 for a review of another restaurant or branch, like a hidden one */
@@ -190,6 +192,12 @@ export class PortalReviewsService {
     return toPortalReview(review);
   }
 }
+
+/** Why an edit or a delete matched no reply: it changed, or it is gone */
+const refusal = ({ reply }: PortalReview) =>
+  reply
+    ? new ConflictException(REPLY_CHANGED)
+    : new NotFoundException(REPLY_NOT_FOUND);
 
 function toPortalReview({
   source,

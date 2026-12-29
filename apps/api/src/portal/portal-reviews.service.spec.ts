@@ -270,19 +270,39 @@ describe('PortalReviewsService', () => {
   });
 
   describe('removeReply', () => {
-    const remove = () => service.removeReply(manager, 'review-1');
+    // As the caller saw the reply when they chose to delete it
+    const remove = () =>
+      service.removeReply(manager, 'review-1', {
+        updatedAt: REPLIED_AT.toISOString(),
+      });
 
     it('deletes the reply', async () => {
       await remove();
       expect(db.reviewReply.deleteMany).toHaveBeenCalledWith({
-        where: { reviewId: 'review-1', review: inInbox },
+        where: {
+          reviewId: 'review-1',
+          updatedAt: REPLIED_AT,
+          review: inInbox,
+        },
       });
     });
 
-    it('answers 404 once the reply is gone', async () => {
+    it('refuses to delete a text the caller hasn’t seen', async () => {
+      db.reviewReply.deleteMany.mockResolvedValue({ count: 0 });
+      db.review.findFirst.mockResolvedValue({ ...row, reply: replyRow });
+      await expect(remove()).rejects.toEqual(
+        new ConflictException(REPLY_CHANGED),
+      );
+    });
+
+    it('answers 404 once the reply, or its review, is gone', async () => {
       db.reviewReply.deleteMany.mockResolvedValue({ count: 0 });
       await expect(remove()).rejects.toEqual(
         new NotFoundException(REPLY_NOT_FOUND),
+      );
+      db.review.findFirst.mockResolvedValue(null);
+      await expect(remove()).rejects.toEqual(
+        new NotFoundException(NOT_IN_INBOX),
       );
     });
   });

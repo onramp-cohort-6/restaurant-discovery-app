@@ -8,6 +8,7 @@ import type {
   PortalReviewListResponse,
   PortalReviewReplyRequest,
   PortalReviewReplyUpdateRequest,
+  PortalReviewReplyVersion,
 } from '@repo/contracts';
 import { ApiError, apiDelete, apiPatch, apiPost, fetcher } from '@/lib/api';
 
@@ -66,7 +67,8 @@ export function useReplyActions() {
         run(apiPost(path(review), reply)),
       edit: (review: PortalReview, reply: PortalReviewReplyUpdateRequest) =>
         run(apiPatch(path(review), reply)),
-      remove: (review: PortalReview) => run(apiDelete(path(review))),
+      remove: (review: PortalReview, version: PortalReviewReplyVersion) =>
+        run(apiDelete(`${path(review)}?${new URLSearchParams(version)}`)),
     };
   }, [mutate]);
 }
