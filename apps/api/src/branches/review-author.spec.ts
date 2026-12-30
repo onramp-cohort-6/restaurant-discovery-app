@@ -15,6 +15,10 @@ describe('reviewAuthorName', () => {
     expect(diner('Layla', 'el Khoury')).toBe('Layla E.');
   });
 
+  it('keeps a character outside the basic Unicode range whole', () => {
+    expect(diner('Marie Claire', '𠮷田')).toBe('Marie Claire 𠮷.');
+  });
+
   it('shows the first name alone when there is no last name', () => {
     expect(diner('Maya', '')).toBe('Maya');
   });

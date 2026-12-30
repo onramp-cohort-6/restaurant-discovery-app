@@ -29,7 +29,10 @@ import { LogoIcon } from './icons';
 export const SITE_NAME = 'Tawla';
 
 function initials(firstName: string, lastName: string): string {
-  return (firstName.charAt(0) + lastName.charAt(0)).toUpperCase() || '?';
+  // Not charAt(0), which cuts a character such as 𠮷 in half
+  const [first = ''] = firstName;
+  const [last = ''] = lastName;
+  return (first + last).toUpperCase() || '?';
 }
 
 // Header of the diner site, for visitors and signed-in users alike

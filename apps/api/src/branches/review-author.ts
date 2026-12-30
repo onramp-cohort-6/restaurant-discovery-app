@@ -13,7 +13,7 @@ export function reviewAuthorName(row: {
   if (!row.firstName) {
     return null;
   }
-  return row.lastName
-    ? `${row.firstName} ${row.lastName.charAt(0).toUpperCase()}.`
-    : row.firstName;
+  // Not charAt(0), which cuts a character such as 𠮷 in half
+  const [initial] = row.lastName ?? '';
+  return initial ? `${row.firstName} ${initial.toUpperCase()}.` : row.firstName;
 }
