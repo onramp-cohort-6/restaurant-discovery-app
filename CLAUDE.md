@@ -58,7 +58,7 @@ Update your row in every PR, written as it will read once the PR merges: Done if
 | Discovery          | Area filter: A to Z, only areas with branches, counts                                          | Dev 1 | M3        | Done    | #30           |
 | Discovery          | AI search: page, reasons, follow-ups, daily limit                                              | Dev 1 | M2        | Done    | #41, #44, #46 |
 | Discovery          | Sign-up API and favourite cuisines                                                             | Dev 1 | M2        | Done    | #49           |
-| Foundation         | Schema: first and last name in place of `User.name`                                            | Dev 1 | M2        | Done    | —             |
+| Foundation         | Schema: first and last name in place of `User.name`                                            | Dev 1 | M2        | Done    | #50           |
 | Discovery          | Sign-up pages, profile and settings                                                            | Dev 1 | M2        | Planned | —             |
 | Discovery          | Favourites and For You                                                                         | Dev 1 | M3        | Planned | —             |
 | Discovery          | Import logs page (admin)                                                                       | Dev 1 | M3        | Planned | —             |
