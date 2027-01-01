@@ -173,7 +173,8 @@ describe('Tenant isolation (e2e)', () => {
     const suspendedUser = await prisma.user.create({
       data: {
         email: `suspended-${randomUUID()}@example.com`,
-        name: 'Suspended diner',
+        firstName: 'Suspended',
+        lastName: 'Diner',
       },
     });
     suspendedUserId = suspendedUser.id;

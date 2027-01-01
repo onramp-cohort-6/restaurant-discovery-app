@@ -121,13 +121,21 @@ describe('PortalStaffService', () => {
         {
           id: 'membership-1',
           role: 'OWNER',
-          user: { name: 'Karim', email: 'karim@example.com' },
+          user: {
+            firstName: 'Karim',
+            lastName: 'Aoun',
+            email: 'karim@example.com',
+          },
           branch: null,
         },
         {
           id: 'membership-2',
           role: 'MANAGER',
-          user: { name: 'Lina', email: 'lina@example.com' },
+          user: {
+            firstName: 'Lina',
+            lastName: 'Fares',
+            email: 'lina@example.com',
+          },
           branch,
         },
       ]);
@@ -136,14 +144,14 @@ describe('PortalStaffService', () => {
           {
             id: 'membership-1',
             role: 'OWNER',
-            name: 'Karim',
+            name: 'Karim Aoun',
             email: 'karim@example.com',
             branch: null,
           },
           {
             id: 'membership-2',
             role: 'MANAGER',
-            name: 'Lina',
+            name: 'Lina Fares',
             email: 'lina@example.com',
             branch,
           },

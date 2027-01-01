@@ -19,7 +19,13 @@ interface BranchSeed {
   price: number; // average price per person, USD
   hours: HoursPreset;
   tags: string[];
-  manager?: { email: string; name: string };
+  manager?: StaffSeed;
+}
+
+interface StaffSeed {
+  email: string;
+  firstName: string;
+  lastName: string;
 }
 
 interface RestaurantSeed {
@@ -27,7 +33,7 @@ interface RestaurantSeed {
   name: string;
   cuisine: string;
   description: string;
-  owner?: { email: string; name: string }; // claimed when set
+  owner?: StaffSeed; // claimed when set
   branches: BranchSeed[];
 }
 
@@ -38,7 +44,11 @@ const RESTAURANTS: RestaurantSeed[] = [
     cuisine: 'lebanese',
     description:
       'Lebanese home cooking: mezze, charcoal grills and manakish baked to order.',
-    owner: { email: 'owner.cedar@example.com', name: 'Rami Aoun' },
+    owner: {
+      email: 'owner.cedar@example.com',
+      firstName: 'Rami',
+      lastName: 'Aoun',
+    },
     branches: [
       {
         key: 'cedar-achrafieh',
@@ -59,7 +69,11 @@ const RESTAURANTS: RestaurantSeed[] = [
         price: 18,
         hours: 'standard',
         tags: ['lively', 'family-friendly'],
-        manager: { email: 'manager.cedar@example.com', name: 'Lina Fares' },
+        manager: {
+          email: 'manager.cedar@example.com',
+          firstName: 'Lina',
+          lastName: 'Fares',
+        },
       },
     ],
   },
@@ -69,7 +83,11 @@ const RESTAURANTS: RestaurantSeed[] = [
     cuisine: 'italian',
     description:
       'Fresh pasta, wood-fired pizza and a short list of Italian wines.',
-    owner: { email: 'owner.sole@example.com', name: 'Marco Haddad' },
+    owner: {
+      email: 'owner.sole@example.com',
+      firstName: 'Marco',
+      lastName: 'Haddad',
+    },
     branches: [
       {
         key: 'sole-gemmayzeh',
@@ -90,7 +108,11 @@ const RESTAURANTS: RestaurantSeed[] = [
         price: 32,
         hours: 'lunchDinner',
         tags: ['family-friendly', 'vegan-friendly'],
-        manager: { email: 'manager.sole@example.com', name: 'Nour Khalil' },
+        manager: {
+          email: 'manager.sole@example.com',
+          firstName: 'Nour',
+          lastName: 'Khalil',
+        },
       },
     ],
   },
@@ -225,27 +247,32 @@ const RESTAURANTS: RestaurantSeed[] = [
 const DINERS = [
   {
     email: 'member@example.com',
-    name: 'Maya Member',
+    firstName: 'Maya',
+    lastName: 'Member',
     cuisines: ['lebanese', 'italian', 'japanese'],
   },
   {
     email: 'jad@example.com',
-    name: 'Jad Mansour',
+    firstName: 'Jad',
+    lastName: 'Mansour',
     cuisines: ['american', 'mexican', 'lebanese'],
   },
   {
     email: 'rita@example.com',
-    name: 'Rita Saab',
+    firstName: 'Rita',
+    lastName: 'Saab',
     cuisines: ['french', 'italian', 'indian'],
   },
   {
     email: 'hadi@example.com',
-    name: 'Hadi Nasr',
+    firstName: 'Hadi',
+    lastName: 'Nasr',
     cuisines: ['italian', 'armenian', 'japanese'],
   },
   {
     email: 'yasmine@example.com',
-    name: 'Yasmine Khoury',
+    firstName: 'Yasmine',
+    lastName: 'Khoury',
     cuisines: ['italian', 'french', 'lebanese'],
   },
 ];
@@ -529,9 +556,10 @@ async function seedRestaurantRows(prisma: Prisma.TransactionClient) {
     ...r.branches.flatMap((b) => (b.manager ? [b.manager] : [])),
   ]);
   await prisma.user.createMany({
-    data: [...DINERS, ...staff].map(({ email, name }) => ({
+    data: [...DINERS, ...staff].map(({ email, firstName, lastName }) => ({
       email,
-      name,
+      firstName,
+      lastName,
       isConfirmed: true,
       role: 'MEMBER' as const,
     })),

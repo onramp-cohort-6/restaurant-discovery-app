@@ -14,6 +14,11 @@ import {
   type AdminUserResponse,
 } from '@repo/contracts';
 import { SessionService } from '../auth/session.service';
+import {
+  fullName,
+  nameContains,
+  personNameSelect,
+} from '../common/person-name';
 import { escapeLike } from '../branches/branch-search.query';
 import { OPEN_CLAIM_STATUSES } from '../claims/claims.constants';
 import { assertActiveAdmin, lockClaimant } from '../claims/lock-claimant';
@@ -31,7 +36,7 @@ export const SUSPENDED_ACCOUNT =
 
 const userSelect = {
   id: true,
-  name: true,
+  ...personNameSelect,
   email: true,
   role: true,
   suspendedAt: true,
@@ -77,19 +82,20 @@ export class AdminUsersService {
     // As the admin: without it, row-level security would hide the memberships
     // and every owner and manager would show as a diner
     const db = this.prisma.actingAs({ userId: adminId });
-    const text = q && {
-      contains: escapeLike(q),
-      mode: 'insensitive' as const,
-    };
     const where: Prisma.UserWhereInput = {
       ...(type && OF_TYPE[type]),
-      ...(text && { OR: [{ name: text }, { email: text }] }),
+      ...(q && {
+        OR: [
+          nameContains(q),
+          { email: { contains: escapeLike(q), mode: 'insensitive' } },
+        ],
+      }),
     };
     const [rows, total] = await Promise.all([
       db.user.findMany({
         where,
         // The ID breaks ties, so a user can't repeat on the next page
-        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }, { id: 'asc' }],
         skip: (page - 1) * ADMIN_USERS_PAGE_SIZE,
         take: ADMIN_USERS_PAGE_SIZE,
         select: userSelect,
@@ -219,12 +225,15 @@ export class AdminUsersService {
 function toAdminUser({
   memberships,
   claims,
+  firstName,
+  lastName,
   ...user
 }: UserRow): AdminUserResponse {
   const membership = memberships[0];
   const claim = claims[0];
   return {
     ...user,
+    name: fullName({ firstName, lastName }),
     membership: membership
       ? {
           role: membership.role,

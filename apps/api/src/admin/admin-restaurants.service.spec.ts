@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../database/prisma.service';
 import { PortalService } from '../portal/portal.service';
+import { nameContains } from '../common/person-name';
 import { AdminRestaurantsService } from './admin-restaurants.service';
 
 describe('AdminRestaurantsService', () => {
@@ -80,14 +81,21 @@ describe('AdminRestaurantsService', () => {
         ...row,
         claimedAt: at,
         memberships: [
-          { user: { name: 'Rami', email: 'r@example.com', suspendedAt: at } },
+          {
+            user: {
+              firstName: 'Rami',
+              lastName: 'Aoun',
+              email: 'r@example.com',
+              suspendedAt: at,
+            },
+          },
         ],
         importItems: [{ action: 'SKIPPED_CLAIMED', createdAt: at }],
       },
     ]);
     const { items } = await service.findAll('admin-1', { page: 1 });
     expect(items[0]).toMatchObject({
-      owner: { name: 'Rami', email: 'r@example.com', suspended: true },
+      owner: { name: 'Rami Aoun', email: 'r@example.com', suspended: true },
       lastImport: { at, skippedAsClaimed: true },
     });
   });
@@ -117,7 +125,7 @@ describe('AdminRestaurantsService', () => {
             memberships: {
               some: {
                 role: 'OWNER',
-                user: { OR: [{ name: text }, { email: text }] },
+                user: { OR: [nameContains('100%'), { email: text }] },
               },
             },
           },

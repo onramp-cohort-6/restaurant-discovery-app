@@ -73,7 +73,12 @@ describe('Row-level security (e2e)', () => {
 
   async function newUser(role: 'MEMBER' | 'SUPER_ADMIN' = 'MEMBER') {
     const { id } = await owner.user.create({
-      data: { email: `rls-${randomUUID()}@example.com`, name: 'RLS', role },
+      data: {
+        email: `rls-${randomUUID()}@example.com`,
+        firstName: 'RLS',
+        lastName: 'Test',
+        role,
+      },
     });
     userIds.push(id);
     return id;

@@ -37,10 +37,9 @@ export class AuthService {
     lastName,
     email,
   }: SignUpRequest): Promise<{ success: boolean }> {
-    const name = `${firstName} ${lastName}`;
     // One statement, so two sign-ups at once can't both create the account
     const { count } = await this.prisma.user.createMany({
-      data: [{ email, name }],
+      data: [{ email, firstName, lastName }],
       skipDuplicates: true,
     });
 
@@ -49,7 +48,7 @@ export class AuthService {
       // sign-up wins. A confirmed account is never changed here.
       await this.prisma.user.updateMany({
         where: { email, isConfirmed: false, suspendedAt: null },
-        data: { name },
+        data: { firstName, lastName },
       });
     }
 

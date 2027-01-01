@@ -30,7 +30,8 @@ describe('Claims (e2e)', () => {
     const user = await prisma.user.create({
       data: {
         email: `claims-${randomUUID()}@example.com`,
-        name: 'Claims test',
+        firstName: 'Claims',
+        lastName: 'Test',
         role,
       },
     });

@@ -16,6 +16,7 @@ import {
   PrismaService,
   type TenantPrismaClient,
 } from '../database/prisma.service';
+import { fullName, personNameSelect } from '../common/person-name';
 import { assertActiveAdmin, lockClaimant } from '../claims/lock-claimant';
 import { callerOf } from '../database/tenant-scope';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
@@ -109,7 +110,7 @@ export class PortalBranchesService {
       }),
       db.membership.findMany({
         where: { role: 'MANAGER' },
-        select: { branchId: true, user: { select: { name: true } } },
+        select: { branchId: true, user: { select: personNameSelect } },
         orderBy: { createdAt: 'asc' },
       }),
     ]);
@@ -120,7 +121,7 @@ export class PortalBranchesService {
         archived: archivedAt !== null,
         managers: managers
           .filter((manager) => manager.branchId === branch.id)
-          .map((manager) => ({ name: manager.user.name })),
+          .map((manager) => ({ name: fullName(manager.user) })),
         coverUrl: photos[0]
           ? await this.storage.getDownloadUrl(photos[0].path, `${branch.name}`)
           : null,

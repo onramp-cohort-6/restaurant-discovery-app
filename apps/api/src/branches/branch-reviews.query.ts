@@ -1,6 +1,6 @@
 import { Prisma } from '@repo/db';
 import type { Review, ReviewSort } from '@repo/contracts';
-import { replyAuthorName, reviewAuthorName } from './review-author';
+import { reviewAuthorName } from './review-author';
 
 // Reviews on a branch page, read through VisibleReview (not deleted, not
 // hidden) like every public review read
@@ -9,7 +9,8 @@ export interface ReviewRow {
   id: string;
   source: 'DINER' | 'IMPORT';
   authorName: string | null;
-  userName: string | null;
+  firstName: string | null;
+  lastName: string | null;
   authorReviewCount: number | null;
   rating: number;
   body: string;
@@ -47,13 +48,13 @@ export function reviewPageSql(
 ): Prisma.Sql {
   return Prisma.sql`
     SELECT r.id, r.source::text AS source, r."authorName",
-      u.name AS "userName",
+      u."firstName", u."lastName",
       CASE WHEN r."userId" IS NULL THEN NULL ELSE (
         SELECT count(*)::int FROM "VisibleReview" v WHERE v."userId" = r."userId"
       ) END AS "authorReviewCount",
       r.rating, r.body, r."createdAt",
       rr.body AS "replyBody", rr."createdAt" AS "replyCreatedAt",
-      ru.name AS "replyAuthorName"
+      ru."firstName" AS "replyAuthorName"
     FROM "VisibleReview" r
     LEFT JOIN "User" u ON u.id = r."userId"
     LEFT JOIN "ReviewReply" rr
@@ -88,7 +89,7 @@ export function toReview(row: ReviewRow): Review {
         ? {
             body: row.replyBody,
             createdAt: row.replyCreatedAt,
-            authorName: replyAuthorName(row.replyAuthorName),
+            authorName: row.replyAuthorName,
           }
         : null,
   };

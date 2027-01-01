@@ -38,7 +38,7 @@ describe('PortalReviewsService', () => {
     branch: { id: 'branch-1', name: 'Hamra' },
     source: 'DINER',
     authorName: null,
-    user: { name: 'Maya Member' },
+    user: { firstName: 'Maya', lastName: 'Member' },
     rating: 2,
     foodRating: 4,
     serviceRating: 1,
@@ -53,7 +53,7 @@ describe('PortalReviewsService', () => {
     body: 'Sorry about the wait.',
     createdAt: REPLIED_AT,
     updatedAt: REPLIED_AT,
-    author: { name: 'Rami Aoun' },
+    author: { firstName: 'Rami' },
   };
   const reply = {
     body: 'Sorry about the wait.',
@@ -236,7 +236,11 @@ describe('PortalReviewsService', () => {
     it('changes the text, signed by whoever edited it', async () => {
       db.review.findFirst.mockResolvedValue({
         ...row,
-        reply: { ...replyRow, body: 'Come back.', author: { name: 'Lina' } },
+        reply: {
+          ...replyRow,
+          body: 'Come back.',
+          author: { firstName: 'Lina' },
+        },
       });
       expect(await edit()).toMatchObject({
         reply: { body: 'Come back.', authorName: 'Lina' },

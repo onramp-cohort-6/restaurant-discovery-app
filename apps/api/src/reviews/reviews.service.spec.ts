@@ -454,7 +454,7 @@ describe('ReviewsService', () => {
     it('shows the restaurant’s reply, with who wrote it', async () => {
       const reply = { body: 'Thank you!', createdAt: NOW };
       prisma.review.findMany.mockResolvedValue([
-        { ...row, reply: { ...reply, author: { name: 'Rami Aoun' } } },
+        { ...row, reply: { ...reply, author: { firstName: 'Rami' } } },
         { ...row, reply: { ...reply, author: null } }, // Account deleted
         row,
       ]);

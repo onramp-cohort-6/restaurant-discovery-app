@@ -25,17 +25,19 @@ In the Tables tab: blue header = public tenant data, orange header = private ten
 
 ## Identity and tenancy
 
-| Table                  | What it is                                                                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `User`                 | The account: email, name, platform role (SUPER_ADMIN or MEMBER), suspended or not. Everyone has one: diners, owners, managers, admins |
-| `UserProfile`          | Optional personal details (phone, address, bio). From the starter kit                                                                 |
-| `Session`, `MagicLink` | Login, from the kit. In the `private` Postgres schema                                                                                 |
-| `Membership`           | A person's **job** at one restaurant: OWNER, or MANAGER of exactly one branch (`branchId`)                                            |
-| `UserCuisine`          | A diner's 3 favourite cuisines, or none (picking is optional); "For You" starts from them                                             |
+| Table                  | What it is                                                                                                                                           |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `User`                 | The account: email, first and last name, platform role (SUPER_ADMIN or MEMBER), suspended or not. Everyone has one: diners, owners, managers, admins |
+| `UserProfile`          | Optional personal details (phone, address, bio). From the starter kit                                                                                |
+| `Session`, `MagicLink` | Login, from the kit. In the `private` Postgres schema                                                                                                |
+| `Membership`           | A person's **job** at one restaurant: OWNER, or MANAGER of exactly one branch (`branchId`)                                                           |
+| `UserCuisine`          | A diner's 3 favourite cuisines, or none (picking is optional); "For You" starts from them                                                            |
 
 **Account vs job.** `User` is the passport, `Membership` is the employee badge. Maria has both. Sara the diner has only the account. Owners and managers are still diners too: they browse and review other restaurants.
 
 **Platform roles and suspension.** The starter kit had a third platform role, ORG_ADMIN; it went with the `Organization` table. The migration that removed it first turns any ORG_ADMIN user into a MEMBER, because changing the enum fails while a row still holds the old value (only the kit's seed accounts had it). `User.suspendedAt` marks an account an admin has suspended. The request guard refuses the account and ends the session it used, and no new sign-in link is sent or accepted. Admins set it from the admin users page, which also ends the account's other sessions (`SessionService.deleteAllUserSessions()`), and does so again before reinstating: one that isn't used during the suspension would work again after it.
+
+**First and last name are two columns.** Reviews show "Maya M.", replies show "Rami" and the profile page edits the two names separately. A single `name` can't be split reliably: "Marie Claire Haddad" would show as "Marie C.". The migration that split it put the first word in `firstName` and the rest in `lastName`, so an account with a one-word name has an empty `lastName`.
 
 Rules and where they're enforced:
 

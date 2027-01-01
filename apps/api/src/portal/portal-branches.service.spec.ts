@@ -150,7 +150,10 @@ describe('PortalBranchesService', () => {
         },
       ]);
       db.membership.findMany.mockResolvedValue([
-        { branchId: 'branch-1', user: { name: 'Lina Fares' } },
+        {
+          branchId: 'branch-1',
+          user: { firstName: 'Lina', lastName: 'Fares' },
+        },
       ]);
       const { items } = await service.list(owner);
       expect(items.map((item) => [item.id, item.archived])).toEqual([

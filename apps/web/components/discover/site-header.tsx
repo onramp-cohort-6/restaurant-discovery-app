@@ -28,9 +28,11 @@ import { LogoIcon } from './icons';
 
 export const SITE_NAME = 'Tawla';
 
-function initials(name: string): string {
-  const [first = '', second = ''] = name.split(' ').filter(Boolean);
-  return (first.charAt(0) + second.charAt(0)).toUpperCase() || '?';
+function initials(firstName: string, lastName: string): string {
+  // Not charAt(0), which cuts a character such as 𠮷 in half
+  const [first = ''] = firstName;
+  const [last = ''] = lastName;
+  return (first + last).toUpperCase() || '?';
 }
 
 // Header of the diner site, for visitors and signed-in users alike
@@ -81,11 +83,9 @@ export function SiteHeader() {
               aria-label={`Account menu, ${user.name}`}
             >
               <span className="inline-flex size-10 items-center justify-center rounded-full bg-[#e9d3b8] text-sm font-bold text-[#5a3322]">
-                {initials(user.name)}
+                {initials(user.firstName, user.lastName)}
               </span>
-              <span className="hidden sm:inline">
-                {user.name.split(' ')[0]}
-              </span>
+              <span className="hidden sm:inline">{user.firstName}</span>
               <ChevronDown className="size-4 text-ink-muted" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">

@@ -53,7 +53,8 @@ describe('branch reviews query', () => {
       id: 'rev1',
       source: 'IMPORT',
       authorName: 'Karl M.',
-      userName: null,
+      firstName: null,
+      lastName: null,
       authorReviewCount: null,
       rating: 4,
       body: 'Good',
@@ -80,7 +81,7 @@ describe('branch reviews query', () => {
         ...row,
         replyBody: 'Thank you!',
         replyCreatedAt: new Date('2026-12-02'),
-        replyAuthorName: 'Rami Haddad',
+        replyAuthorName: 'Rami',
       });
       expect(replied.reply).toEqual({
         body: 'Thank you!',
