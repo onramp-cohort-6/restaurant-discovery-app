@@ -4,16 +4,20 @@ import type { NextRequest } from 'next/server';
 const SESSION_COOKIE_NAME = 'restaurant_discovery_app_session';
 
 // Sign-in pages: signed-in users are sent on to the app
-const authRoutes = ['/login', '/auth/verify'];
+const authRoutes = ['/login', '/sign-up'];
 
-// The diner site: open to everyone, signed in or not
-const publicRoutes = ['/search', '/restaurants', '/branches'];
+// Open to everyone, signed in or not: the diner site
+const publicRoutes = [
+  '/search',
+  '/restaurants',
+  '/branches',
+  // An emailed link works while signed in too: it may be for another account
+  '/auth/verify',
+];
 
-// Where '/' leads, for everyone (the Home page with For You replaces it in M3)
+// Where '/' and a signed-in user on a sign-in page lead (the Home page with For
+// You replaces it in M3)
 const HOME_ROUTE = '/search';
-
-// Default landing page for authenticated users
-const DEFAULT_AUTHENTICATED_ROUTE = '/dashboard';
 
 function matches(routes: string[], pathname: string): boolean {
   return routes.some(
@@ -37,7 +41,7 @@ export function proxy(request: NextRequest) {
   // Redirect authenticated users away from the sign-in pages
   if (matches(authRoutes, pathname)) {
     return isAuthenticated
-      ? NextResponse.redirect(new URL(DEFAULT_AUTHENTICATED_ROUTE, request.url))
+      ? NextResponse.redirect(new URL(HOME_ROUTE, request.url))
       : NextResponse.next();
   }
 

@@ -1,116 +1,90 @@
 'use client';
 
-import { useEffect, useRef, useState, Suspense } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
-import { useAuth } from '@/hooks/use-auth';
-import { ApiError } from '@/lib/api';
+import { SiteLogo } from '@/components/discover/site-logo';
+import { PRIMARY_BUTTON } from '@/components/reviews/styles';
+import { useAuth, useUser } from '@/hooks/use-auth';
+import { errorMessage } from '@/lib/api';
+import { hasSkippedCuisines } from '@/lib/cuisines-skipped';
 
-type VerifyStatus = 'loading' | 'success' | 'error';
-
+// Where an emailed link leads. It works while signed in too, and then switches
+// to the link's account.
 function VerifyContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const token = useSearchParams().get('token');
+  const { user } = useUser({ redirectOnUnauthenticated: false });
   const { verifyMagicLink } = useAuth();
-  const [status, setStatus] = useState<VerifyStatus>('loading');
-  const [errorMessage, setErrorMessage] = useState<string>('');
+  const [failure, setFailure] = useState<string>();
   const verifiedToken = useRef<string | null>(null);
 
   useEffect(() => {
-    const token = searchParams.get('token');
-
-    if (!token) {
-      setStatus('error');
-      setErrorMessage('Invalid or missing token');
-      return;
-    }
-
     // Links are single-use, and React Strict Mode runs effects twice in dev
-    if (verifiedToken.current === token) return;
+    if (!token || verifiedToken.current === token) return;
     verifiedToken.current = token;
 
     const verify = async () => {
+      setFailure(undefined);
       try {
-        await verifyMagicLink({ token });
-        setStatus('success');
-        toast.success('Successfully logged in!');
-        // Small delay to show success state before redirecting
-        setTimeout(() => {
-          router.replace('/dashboard');
-        }, 1000);
+        const me = await verifyMagicLink({ token });
+        toast.success(me ? `Signed in as ${me.email}` : 'You’re signed in.');
+        const offerCuisines = me?.needsCuisines && !hasSkippedCuisines(me.id);
+        router.replace(offerCuisines ? '/welcome' : '/search');
       } catch (error) {
-        setStatus('error');
-        if (error instanceof ApiError) {
-          setErrorMessage(error.message);
-          toast.error(error.message);
-        } else {
-          setErrorMessage('Verification failed. Please try again.');
-          toast.error('Verification failed. Please try again.');
-        }
+        setFailure(errorMessage(error));
       }
     };
+    void verify();
+  }, [token, verifyMagicLink, router]);
 
-    verify();
-  }, [searchParams, verifyMagicLink, router]);
+  const problem = token ? failure : 'This link is incomplete.';
+  if (!problem) return <Verifying />;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="text-center">
-        {status === 'loading' && (
-          <>
-            <Loader2 className="mx-auto h-12 w-12 animate-spin text-primary-base" />
-            <h1 className="mt-4 text-xl font-semibold text-foreground">
-              Verifying your magic link...
-            </h1>
-            <p className="mt-2 text-muted-foreground">
-              Please wait while we log you in.
-            </p>
-          </>
-        )}
+    <div role="alert" className="flex flex-col items-center gap-3">
+      <h1 className="font-display text-3xl font-bold tracking-[-0.02em]">
+        This link didn’t work
+      </h1>
+      <p className="text-ink-muted">{problem}</p>
+      {user ? (
+        // An old link, opened by someone who is already in
+        <>
+          <p className="text-ink-muted">
+            You’re still signed in as{' '}
+            <strong className="break-words text-ink">{user.email}</strong>.
+          </p>
+          <Link href="/search" className={PRIMARY_BUTTON}>
+            Continue
+          </Link>
+        </>
+      ) : (
+        <Link href="/login" className={PRIMARY_BUTTON}>
+          Get a new link
+        </Link>
+      )}
+    </div>
+  );
+}
 
-        {status === 'success' && (
-          <>
-            <CheckCircle2 className="mx-auto h-12 w-12 text-primary-base" />
-            <h1 className="mt-4 text-xl font-semibold text-foreground">
-              Successfully verified!
-            </h1>
-            <p className="mt-2 text-muted-foreground">
-              Redirecting to dashboard...
-            </p>
-          </>
-        )}
-
-        {status === 'error' && (
-          <>
-            <XCircle className="mx-auto h-12 w-12 text-destructive" />
-            <h1 className="mt-4 text-xl font-semibold text-foreground">
-              Verification failed
-            </h1>
-            <p className="mt-2 text-muted-foreground">{errorMessage}</p>
-            <a
-              href="/login"
-              className="mt-4 inline-block text-primary-base hover:underline"
-            >
-              Back to login
-            </a>
-          </>
-        )}
-      </div>
+function Verifying() {
+  return (
+    <div role="status" className="flex flex-col items-center gap-3">
+      <Loader2 className="size-10 animate-spin text-terracotta" aria-hidden />
+      <p className="text-lg font-semibold">Signing you in…</p>
     </div>
   );
 }
 
 export default function VerifyPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background">
-          <Loader2 className="h-12 w-12 animate-spin text-primary-base" />
-        </div>
-      }
-    >
-      <VerifyContent />
-    </Suspense>
+    <main className="flex min-h-screen flex-col items-center justify-center gap-8 bg-cream px-4 text-center text-ink">
+      <SiteLogo />
+      <Suspense fallback={<Verifying />}>
+        <VerifyContent />
+      </Suspense>
+    </main>
   );
 }

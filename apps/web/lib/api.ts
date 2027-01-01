@@ -10,6 +10,13 @@ export class ApiError extends Error {
   }
 }
 
+// What to tell the user when a form or button fails
+export function errorMessage(error: unknown): string {
+  return error instanceof ApiError
+    ? error.message
+    : 'Something went wrong. Please try again.';
+}
+
 // A request that never got an answer (API down or restarting, no network):
 // status 0, so pages can tell it apart from an HTTP error and offer a retry
 export const NETWORK_ERROR_STATUS = 0;

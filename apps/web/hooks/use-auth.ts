@@ -3,7 +3,7 @@
 import useSWR, { useSWRConfig } from 'swr';
 import { useCallback, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { apiPost, ApiError } from '@/lib/api';
+import { apiPost, ApiError, fetcher } from '@/lib/api';
 import { isPreviousAccountKey, isPrivateKey } from '@/lib/private-keys';
 import type {
   LogoutResponse,
@@ -12,6 +12,8 @@ import type {
   MagicLinkVerifyRequest,
   MagicLinkVerifyResponse,
   MeResponse,
+  SignUpRequest,
+  SignUpResponse,
 } from '@repo/contracts';
 
 interface UseUserOptions {
@@ -28,7 +30,7 @@ interface UseUserReturn {
 }
 
 // Routes where we should NOT redirect on 401
-const AUTH_ROUTES = ['/login', '/auth'];
+const AUTH_ROUTES = ['/login', '/sign-up', '/auth'];
 
 function isAuthRoute(pathname: string): boolean {
   return AUTH_ROUTES.some(
@@ -97,16 +99,23 @@ export function useAuth() {
     return apiPost<MagicLinkResponse>('/auth/magic-link', data);
   }, []);
 
+  const signUp = useCallback(async (data: SignUpRequest) => {
+    return apiPost<SignUpResponse>('/auth/sign-up', data);
+  }, []);
+
+  /**
+   * Opens an emailed link and returns the account it signed in, or undefined
+   * if it couldn't be loaded: the link is spent by then, so that's no failure
+   */
   const verifyMagicLink = useCallback(
     async (data: MagicLinkVerifyRequest) => {
-      const result = await apiPost<MagicLinkVerifyResponse>(
-        '/auth/magic-link/verify',
-        data,
-      );
-      mutate();
-      return result;
+      await apiPost<MagicLinkVerifyResponse>('/auth/magic-link/verify', data);
+      const me = await fetcher<MeResponse>('/auth/me').catch(() => undefined);
+      // Replaces the account this tab had, if it was signed in to another one
+      await mutateCache('/auth/me', me, { revalidate: !me });
+      return me;
     },
-    [mutate],
+    [mutateCache],
   );
 
   const logout = useCallback(async () => {
@@ -118,6 +127,7 @@ export function useAuth() {
 
   return {
     requestMagicLink,
+    signUp,
     verifyMagicLink,
     logout,
   };

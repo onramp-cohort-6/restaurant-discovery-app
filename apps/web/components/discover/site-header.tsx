@@ -17,6 +17,7 @@ import type { LogoutResponse } from '@repo/contracts';
 import { useUser } from '@/hooks/use-auth';
 import { apiPost } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { PRIMARY_BUTTON } from '@/components/reviews/styles';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,9 +25,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LogoIcon } from './icons';
+import { SiteLogo } from './site-logo';
 
-export const SITE_NAME = 'Tawla';
+export { SITE_NAME } from './site-logo';
 
 function initials(firstName: string, lastName: string): string {
   // Not charAt(0), which cuts a character such as 𠮷 in half
@@ -57,15 +58,7 @@ export function SiteHeader() {
   return (
     <header className="border-b border-line bg-cream text-ink">
       <div className="mx-auto flex h-[72px] w-full max-w-[1440px] items-center gap-5 px-4 md:px-8">
-        <Link
-          href="/search"
-          className="inline-flex items-center gap-2.5 font-display text-[26px] font-extrabold tracking-[-0.04em]"
-        >
-          <span className="inline-flex size-[30px] items-center justify-center rounded-full bg-terracotta text-white">
-            <LogoIcon size={16} />
-          </span>
-          {SITE_NAME}
-        </Link>
+        <SiteLogo />
 
         <nav aria-label="Main" className="hidden items-center gap-1 sm:flex">
           <NavLink href="/search" also="/ai-search">
@@ -146,13 +139,21 @@ export function SiteHeader() {
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          // Sign up comes with the sign-up page (M2)
-          <Link
-            href="/login"
-            className="inline-flex min-h-11 items-center px-3 text-[15px] font-semibold hover:text-terracotta"
-          >
-            Sign in
-          </Link>
+          <div className="flex items-center gap-1.5">
+            <Link
+              href="/login"
+              className="inline-flex min-h-11 items-center px-3 text-[15px] font-semibold hover:text-terracotta"
+            >
+              Sign in
+            </Link>
+            {/* On a phone, the sign-in page links to it */}
+            <Link
+              href="/sign-up"
+              className={cn(PRIMARY_BUTTON, 'hidden sm:inline-flex')}
+            >
+              Sign up
+            </Link>
+          </div>
         )}
       </div>
     </header>
