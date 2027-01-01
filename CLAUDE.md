@@ -89,7 +89,7 @@ Remove an item once it's answered, and record the answer where it belongs in thi
 - **`apps/web`** — Next.js 16 (App Router) + React 19 + Tailwind v4 + shadcn/ui on port 3000
 - **`packages/database`** — Prisma 7 + PostgreSQL 18 with pgvector 0.8.7 (image `pgvector/pgvector:0.8.7-pg18-trixie`, pinned; keep the Debian 13 `-trixie` variant to match the OS existing databases were created on), exported as `@repo/db`
 - **`packages/contracts`** — Zod schemas shared by api + web, exported as `@repo/contracts`
-- **AI** — OpenAI `text-embedding-3-small` for embeddings (`vector(1536)`) and `gpt-6-luna` for everything that reads or writes text. One OpenAI organization for the team, with one API key per developer and a separate one for the demo
+- **AI** — OpenAI `text-embedding-3-small` for embeddings (`vector(1536)`) and `gpt-6-luna` for everything that reads or writes text. One OpenAI API key per developer and a separate one for the demo, all created by Dev 1 in one project (no team organization, as the instructor advised)
 - **Docker services** — Postgres :5433, Redis :6380, Mailpit :8025, RustFS (S3-compatible file storage) :9000, console :9001
 - **Name:** the app is called "Tawla": everything users see says Tawla, the email sender (`no-reply@tawla.local`) included. Technical names stay `restaurant-discovery-app`: the package, Docker project, database, bucket, session cookie and seed admin use `restaurant-discovery-app` (`restaurant_discovery_app` where a hyphen isn't allowed). `npm run setup` moves a local setup from the starter kit's old `bootcamp-starter` names.
 
